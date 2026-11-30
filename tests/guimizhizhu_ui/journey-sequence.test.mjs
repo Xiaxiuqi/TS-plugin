@@ -5,6 +5,7 @@ import test from 'node:test';
 import { createSourceFile, ScriptKind } from 'typescript';
 const read = file => readFile(new URL(`../../${file}`, import.meta.url), 'utf8');
 const sources = await Promise.all(['response-normalizer', 'native-floor-source', 'journey-reader', 'journey-sequence'].map(name => read(`public/guimizhizhu_ui/core/${name}.js`)));
+sources.unshift(await read('public/guimizhizhu_ui/shared/save-recovery.js'));
 const original = await read('数据库前端/regex-正文-诡秘之主catiger95-脚本分块/split/35a-js-init-storage-crossfire.txt');
 const [adapterSource, loaderSource, shellSource] = await Promise.all([
   'public/guimizhizhu_ui/shared/host-api.js', 'public/guimizhizhu_ui/loader.js', 'public/guimizhizhu_ui/modules/game-shell/index.js',

@@ -206,7 +206,6 @@
     return issued.transaction;
   }
   function transaction(input, rows, previousUndo, restoring, guard, consume) {
-    let phase = 'pending', busy = false, result, failure;
     const prior = previousUndo ? restores.get(previousUndo) : null;
     const expected = { floors: clone(input.source.floors), pages: expectedPages(input.source.pages, rows) };
     rows.forEach(row => { expected.floors.find(floor => floor.message_id === row.message_id).message = row.message; });
@@ -214,20 +213,28 @@
     const checkPrior = () => {
       if (previousUndo && (!prior || restores.get(previousUndo) !== prior ||
         !same(prior.source.floors, input.source.floors) || !same(prior.source.pages, input.source.pages)))
-        throw Error('恢复原始来源已变化');
+        throw Object.assign(Error('恢复原始来源已变化'), { conflict: true });
     };
-    const confirm = async () => {
-      try { valid(); checkPrior(); } catch (error) { phase = 'conflict'; throw error; }
-      let loaded;
-      try { loaded = await load(input.selected, valid, input.token); }
-      catch (error) {
-        try { valid(); } catch (cancelled) { phase = 'conflict'; throw cancelled; }
-        phase = 'uncertain';
-        throw Error(`保存状态待核对，未重复提交：${error.message || error}`);
-      }
-      valid(); checkPrior();
-      const saved = revisions.get(loaded).source;
-      if (same(saved.floors, expected.floors) && same(saved.pages, expected.pages)) {
+    const operation = modules['cryptLord.saveRecovery'].createChecked({
+      enqueue, valid, prefix: '保存', inspectSaved: false, replay: value => value,
+      busyMessage: '操作正在进行，不能重复提交或核对来源变化',
+      unchanged: failure => `批量提交失败，已核对完全未写入；本次结果已保留，可重试保存。${failure?.message || ''}`,
+      conflict: '批量提交实际结果与原始及预期均不一致，可能部分写入或存在外部修改；未覆盖、未回滚，请重新读取核对',
+      async write(submit) {
+        checkPrior();
+        const host = await verify(input, guard);
+        valid(); checkPrior(); submit();
+        if (rows.length) await host.setChatMessages(clone(rows), { refresh: 'affected' });
+      },
+      async inspect() {
+        checkPrior();
+        const loaded = await load(input.selected, valid, input.token);
+        valid(); checkPrior();
+        const saved = revisions.get(loaded).source;
+        return { saved: same(saved.floors, expected.floors) && same(saved.pages, expected.pages), result: loaded,
+          unchanged: same(saved.floors, input.source.floors) && same(saved.pages, input.source.pages) };
+      },
+      onSaved(loaded, failure) {
         let undo = null;
         if (!restoring && rows.length) {
           const originals = clone(prior?.originals || []);
@@ -239,51 +246,13 @@
           restores.set(undo, { ...revisions.get(loaded), originals });
         } else if (!restoring) undo = previousUndo;
         if (previousUndo && (restoring || rows.length)) restores.delete(previousUndo);
-        phase = 'saved'; consume();
-        result = { loaded, undo, unchanged: !rows.length, changed: input.changes?.length || 0, floors: rows.length,
+        consume();
+        return { loaded, undo, unchanged: !rows.length, changed: input.changes?.length || 0, floors: rows.length,
           messageIds: rows.map(row => row.message_id),
           warning: failure ? `${restoring ? '原始序号已恢复' : '序号已保存'}，宿主响应丢失后已确认：${failure.message || failure}` : '' };
-        return result;
-      }
-      if (same(saved.floors, input.source.floors) && same(saved.pages, input.source.pages)) {
-        phase = 'pending';
-        throw Error(`批量提交失败，已核对完全未写入；本次结果已保留，可重试保存。${failure?.message || ''}`);
-      }
-      phase = 'conflict';
-      throw Error('批量提交实际结果与原始及预期均不一致，可能部分写入或存在外部修改；未覆盖、未回滚，请重新读取核对');
-    };
-    const run = action => {
-      if (busy) return Promise.reject(Error('操作正在进行，不能重复提交或核对来源变化'));
-      busy = true;
-      return enqueue(action).finally(() => { busy = false; });
-    };
-    return Object.freeze({
-      status: () => phase,
-      save: () => run(async () => {
-        if (phase === 'saved') { valid(); return result; }
-        if (phase !== 'pending') throw Error('当前不能重试保存，请先核对保存或重新读取');
-        let host;
-        try {
-          valid(); checkPrior(); host = await verify(input, guard);
-          await verify(input, guard); valid(); checkPrior();
-        } catch (error) {
-          if (error.conflict) phase = 'conflict';
-          try { valid(); checkPrior(); } catch { phase = 'conflict'; }
-          throw error;
-        }
-        // A single message-only batch; partial persistence is never replayed or rolled back.
-        phase = 'uncertain'; failure = null;
-        if (rows.length) {
-          try { await host.setChatMessages(clone(rows), { refresh: 'affected' }); }
-          catch (error) { failure = error; }
-        }
-        return confirm();
-      }),
-      inspect: () => run(async () => {
-        if (phase !== 'uncertain') throw Error('当前无需核对保存');
-        return confirm();
-      }),
+      },
     });
+    return Object.freeze({ ...operation, status: () => operation.status().phase });
   }
   async function legacy(operation) {
     const transaction = operation();

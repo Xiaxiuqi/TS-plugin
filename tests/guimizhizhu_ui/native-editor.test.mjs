@@ -6,6 +6,7 @@ import ts from 'typescript';
 const read = name => readFile(new URL(`../../${name}`, import.meta.url), 'utf8');
 const sources = await Promise.all(['native-floor-source', 'response-normalizer', 'state-store', 'journey-reader', 'native-editor']
   .map(name => read(`public/guimizhizhu_ui/core/${name}.js`)));
+sources.unshift(await read('public/guimizhizhu_ui/shared/save-recovery.js'));
 const originalEditor = await read('数据库前端/regex-正文-诡秘之主catiger95-脚本分块/split/35c-js-backup-load-restore.txt');
 const originalCore = await read('数据库前端/regex-正文-诡秘之主catiger95-脚本分块/split/35b-js-game-manager-core.txt');
 const chronicle = await read('数据库前端/regex-正文-诡秘之主catiger95-脚本分块/split/35a-js-init-storage-crossfire.txt');

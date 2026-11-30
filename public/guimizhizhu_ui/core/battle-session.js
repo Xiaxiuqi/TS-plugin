@@ -53,7 +53,6 @@
         'cryptLord.dynamicStatus', 'cryptLord.audienceImagination', 'cryptLord.grazingState',
         'cryptLord.responseNormalizer', 'cryptLord.gameShell',
     ])].map(key => [key, modules[key]]));
-    let phase = 'ready', pending = null;
     const check = () => {
       if (disposed || modules[KEY] !== api || !guard() ||
         Object.entries(scope).some(([key, value]) => modules[key] !== value))
@@ -70,90 +69,42 @@
     const locked = scope['cryptLord.abilityState']?.locked?.(floor.data);
     const valid = () => {
       check();
-      sourceService.assertIdentity(source, guard);
       if (scope['cryptLord.abilityState']?.locked?.(floor.data) !== locked)
         throw Error('能力锁定已变化，请重新读取。');
       return true;
     };
-    const verify = async () => {
-      try {
-        valid();
-        await sourceService.assert(source, valid);
-        valid();
-      } catch (error) { phase = 'invalid'; throw error; }
-    };
-    const inspect = async writeError => {
-      let fresh;
-      try { valid(); }
-      catch (error) { phase = 'invalid'; throw error; }
-      try { fresh = await sourceService.read(valid); }
-      catch (error) {
-        phase = 'uncertain';
-        throw Error(`保存状态待核对，未重复执行战斗操作：${error.message}`);
-      }
-      try { valid(); }
-      catch (error) { phase = 'invalid'; throw error; }
-      const saved = structuredClone(source);
-      saved.rows.find(row => row.message_id === floor.message_id).data = structuredClone(pending.expected);
-      const page = saved.swipes.find(row => row.message_id === floor.message_id);
-      page.swipes_data[page.swipe_id] = structuredClone(pending.expected);
-      if (sourceService.signature(saved) === sourceService.signature(fresh)) {
-        phase = 'saved';
-        return { ...pending.result, data: structuredClone(pending.expected),
-          warning: writeError ? '保存回执异常，已核对原生楼层并确认保存。' : '' };
-      }
-      if (sourceService.signature(source) === sourceService.signature(fresh)) {
-        phase = 'pending';
-        throw Error(`${writeError?.message || '原生楼层尚未保存'}；本次战斗结果已保留，可重试保存。`);
-      }
-      phase = 'invalid';
-      throw Error('保存后楼层、变量或消息页已变化，未覆盖；请重新读取核对。');
-    };
-    const save = async () => {
-      if (phase !== 'pending') throw Error('当前战斗结果不能重新提交，请核对保存或重新读取。');
-      phase = 'saving';
-      await verify();
-      let writeError, attempted = false;
-      try {
-        await store.writeAssistantData(floor.message_id, pending.result.data, 'affected', verify, valid, {
-          abilityPrepared: pending.result.abilityPrepared, rulePool: pending.result.rulePool,
-          onWriteAttempt(next) { pending.expected = structuredClone(next); attempted = true; },
-        });
-      } catch (error) { writeError = error; }
-      if (!attempted) {
-        if (phase !== 'invalid') phase = 'pending';
-        throw writeError || Error('未收到原生写入凭据，本次结果已保留。');
-      }
-      return inspect(writeError);
-    };
+    // Persistence and recovery reuse the shared native-floor transaction; this layer only adapts
+    // the battle operation contract ({ ok, error, changed }) and lets a rejected move be retried.
+    let operation, rejected = false, cancelled = false, unchanged;
+    const make = () => sourceService.transaction(source, floor.message_id, {
+      guard: valid, dependencies: scope,
+      async compute(data, guardFn, verify) {
+        const result = await operation(data, floor.message, guardFn, verify);
+        if (!result?.ok) {
+          await verify(); rejected = true;
+          throw Error(result?.error || '战斗操作失败。');
+        }
+        if (result.changed === false) { unchanged = result; return { data: floor.data }; }
+        return { ...result, writeOptions: { abilityPrepared: result.abilityPrepared, rulePool: result.rulePool } };
+      },
+    });
+    let inner = make();
     return Object.freeze({
-      status: () => phase,
-      verify,
-      async run(operation) {
-        if (phase !== 'ready') throw Error('本次战斗操作已经执行，不能重复计算。');
-        phase = 'running';
-        await verify();
-        let result;
+      status: () => cancelled ? 'invalid' : inner.status(), verify: () => inner.verify(),
+      async run(next) {
+        if (inner.status() !== 'ready') throw Error('本次战斗操作已经执行，不能重复计算。');
+        operation = next; rejected = false;
         try {
-          result = await operation(structuredClone(floor.data), floor.message,
-            () => { valid(); return true; }, verify);
+          const result = await inner.run();
+          return unchanged ?? result;
         } catch (error) {
-          if (error.name === 'AbortError') phase = 'invalid';
+          if (error?.name === 'AbortError') cancelled = true;
+          else if (rejected) inner = make();
           throw error;
         }
-        await verify();
-        if (!result?.ok) { phase = 'ready'; throw Error(result?.error || '战斗操作失败。'); }
-        if (result.changed === false) { phase = 'saved'; return result; }
-        pending = { result, expected: null };
-        phase = 'pending';
-        return save();
       },
-      save,
-      inspect() {
-        if (phase !== 'uncertain') throw Error('当前无需核对保存。');
-        phase = 'checking';
-        return inspect();
-      },
+      save: () => inner.save(),
+      inspect: () => inner.inspect(),
     });
   }
 

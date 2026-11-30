@@ -69,9 +69,65 @@
     });
   }
 
+  // Editor transactions reject on an unconfirmed save instead of returning a pending UI result.
+  function createChecked({ enqueue, valid, write, inspect, prefix, busyMessage, unchanged, conflict,
+    onSaved = (value, failure) => ({ ...value, recovered: Boolean(failure) }),
+    replay = value => ({ ...value, recovered: true }), inspectSaved = true }) {
+    let phase = 'pending', busy = false, result, failure;
+    const check = () => {
+      try { valid(); } catch (error) { phase = 'conflict'; throw error; }
+    };
+    const confirm = async () => {
+      check();
+      let actual;
+      try { actual = await inspect(); }
+      catch (error) {
+        check(); phase = error.conflict ? 'conflict' : 'uncertain';
+        throw Error(`${prefix}状态待核对，未重复提交：${error.message || error}`);
+      }
+      check();
+      if (actual.saved) {
+        result = onSaved(actual.result, failure); phase = 'saved'; return result;
+      }
+      phase = actual.unchanged ? 'pending' : 'conflict';
+      throw Error(actual.unchanged ? unchanged(failure) : conflict);
+    };
+    const run = action => {
+      if (busy) return Promise.reject(Error(busyMessage));
+      busy = true;
+      return enqueue(action).finally(() => { busy = false; });
+    };
+    return Object.freeze({
+      status: () => ({ phase, busy }),
+      save: () => run(async () => {
+        check();
+        if (phase === 'saved') return replay(result);
+        if (phase !== 'pending') throw Error('当前不能重试保存，请先核对保存或重新读取');
+        phase = 'saving'; failure = null;
+        try {
+          const immediate = await write(() => { check(); phase = 'uncertain'; });
+          if (phase === 'saving') {
+            if (!immediate) throw Error('宿主未执行保存回调，本次结果已保留，可重试保存');
+            phase = 'saved'; result = immediate; return result;
+          }
+        } catch (error) {
+          check();
+          if (phase !== 'uncertain') { phase = error.conflict ? 'conflict' : 'pending'; throw error; }
+          failure = error;
+        }
+        return confirm();
+      }),
+      inspect: () => run(async () => {
+        if (inspectSaved) { check(); if (phase === 'saved') return replay(result); }
+        if (phase !== 'uncertain') throw Error('当前无需核对保存');
+        return confirm();
+      }),
+    });
+  }
+
   const api = Object.freeze({
     status: () => Object.freeze({ key: KEY, ready: true }),
-    create,
+    create, createChecked,
     dispose() {
       try { contract.releaseGlobal(KEY, api); } catch { /* Loader owns final cleanup. */ }
       if (modules[KEY] === api) delete modules[KEY];

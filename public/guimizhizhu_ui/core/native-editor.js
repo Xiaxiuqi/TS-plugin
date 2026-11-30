@@ -181,63 +181,12 @@
   }
   function enqueue(run) { const task = queue.then(run); queue = task.catch(() => {}); return task; }
   function recovery({ valid, verify, write, inspect, prefix }) {
-    let phase = 'pending', busy = false, attempted = false, result, failure;
-    const assertValid = () => {
-      try { return valid(); } catch (error) { phase = 'conflict'; throw error; }
-    };
-    const confirm = async () => {
-      assertValid();
-      let actual;
-      try { actual = await inspect(); }
-      catch (error) {
-        assertValid();
-        phase = error.conflict ? 'conflict' : 'uncertain';
-        throw Error(`${prefix}状态待核对，未重复提交：${error.message || error}`);
-      }
-      assertValid();
-      if (actual.saved) {
-        phase = 'saved'; result = { ...actual.result, recovered: Boolean(failure) };
-        return result;
-      }
-      if (actual.unchanged) {
-        phase = 'pending';
-        throw Error(`${failure?.message || prefix + '尚未保存'}；已核对完全未写入，本次结果已保留，可重试保存。`);
-      }
-      phase = 'conflict';
-      throw Error(`${prefix}实际结果与原始及预期均不一致，正文、变量、消息页或世界书条目已变化；未覆盖，请重新读取核对`);
-    };
-    const run = action => {
-      if (busy) return Promise.reject(Error('操作正在进行，来源可能变化，不能重复保存或核对'));
-      busy = true;
-      return enqueue(action).finally(() => { busy = false; });
-    };
-    return Object.freeze({
-      status: () => ({ phase, busy }),
-      save: () => run(async () => {
-        assertValid();
-        if (phase === 'saved') return { ...result, recovered: true };
-        if (phase !== 'pending') throw Error('当前不能重试保存，请先核对保存或重新读取');
-        attempted = false; failure = null; phase = 'saving';
-        try {
-          await verify(); assertValid();
-          const unchanged = await write(() => { assertValid(); attempted = true; phase = 'uncertain'; });
-          if (!attempted) {
-            if (!unchanged) throw Error('宿主未执行保存回调，本次结果已保留，可重试保存');
-            phase = 'saved'; result = unchanged; return result;
-          }
-        } catch (error) {
-          assertValid();
-          if (!attempted) { phase = error.conflict ? 'conflict' : 'pending'; throw error; }
-          failure = error;
-        }
-        return confirm();
-      }),
-      inspect: () => run(async () => {
-        assertValid();
-        if (phase === 'saved') return { ...result, recovered: true };
-        if (phase !== 'uncertain') throw Error('当前无需核对保存');
-        return confirm();
-      }),
+    return modules['cryptLord.saveRecovery'].createChecked({
+      enqueue, valid, inspect, prefix,
+      async write(submit) { await verify(); valid(); return write(submit); },
+      busyMessage: '操作正在进行，来源可能变化，不能重复保存或核对',
+      unchanged: failure => `${failure?.message || prefix + '尚未保存'}；已核对完全未写入，本次结果已保留，可重试保存。`,
+      conflict: `${prefix}实际结果与原始及预期均不一致，正文、变量、消息页或世界书条目已变化；未覆盖，请重新读取核对`,
     });
   }
   function begin(baseline, message, guard) {

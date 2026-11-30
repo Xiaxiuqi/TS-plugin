@@ -152,7 +152,7 @@
     {
       path: 'shared/save-recovery.js',
       key: 'cryptLord.saveRecovery',
-      validate: api => validateMethods('cryptLord.saveRecovery', api, ['status', 'create', 'dispose']),
+      validate: api => validateMethods('cryptLord.saveRecovery', api, ['status', 'create', 'createChecked', 'dispose']),
     },
     {
       path: 'shared/after-native-host.js',

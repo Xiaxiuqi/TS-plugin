@@ -232,6 +232,17 @@ test('整场原生保存：原结果重试、回执核对、只读恢复及完�
       async begin() { return f.session.transaction(message()); },
       operation(draft) { operations++; draft.stat_data.当前灵性 -= 7; return { ok: true, data: draft }; } };
   }
+  const gate = nativeFixture(), move = await gate.begin();
+  await assert.rejects(move.run(() => ({ ok: false, error: '行动不可用' })), /行动不可用/);
+  assert.equal(move.status(), 'ready');
+  const noop = { ok: true, changed: false };
+  assert.equal(await move.run(() => noop), noop);
+  assert.equal(gate.writes(), 0);
+  const stopped = await gate.begin();
+  await assert.rejects(stopped.run(() => { throw new DOMException('已取消', 'AbortError'); }), /已取消/);
+  assert.equal(stopped.status(), 'invalid');
+  await assert.rejects(stopped.run(gate.operation), /不能重复计算/);
+  assert.equal(gate.operations(), 0);
   const f = nativeFixture(), tx = await f.begin();
   f.flags.failWrite = true;
   await assert.rejects(tx.run(f.operation), /结果已保留/);
