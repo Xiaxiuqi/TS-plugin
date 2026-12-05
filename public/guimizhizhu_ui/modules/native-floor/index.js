@@ -168,7 +168,8 @@
           before.flatMap((row, i) => row.map((v, k) => JSON.stringify(v) !== JSON.stringify(now[i]?.[k])
             ? `${i ? 'assistant' : 'user'}:${['id', 'role', 'message', 'swipe', 'data'][k]}` : '').filter(Boolean)).join(',');
         debugEvent('refusal', 'native-source-changed', `messageId=${id}; ${changed}`, 'warn');
-        abortReason = 'source';
+        // A shrinking chat means the host deleted this floor (regenerate/swipe/delete); no warning needed.
+        abortReason = nowLength < beforeLength ? 'removed' : 'source';
         throw new DOMException('原生生成来源已变化', 'AbortError');
       }
     };
@@ -209,7 +210,7 @@
     } catch (error) {
       if (epoch === state.epoch) state.processedNativeAssistantIds.delete(id);
       if (error?.name === 'AbortError') {
-        if (epoch === state.epoch && !state.disposed && !controller.signal.aborted) {
+        if (epoch === state.epoch && !state.disposed && !controller.signal.aborted && abortReason !== 'removed') {
           const message = abortReason === 'source' ? '原生正文来源已变化，本次检修未覆盖外部修改。'
             : abortReason === 'context' ? '聊天或脚本状态已切换，本次结算已放弃。'
             : `本次结算已取消：${String(error.message || '未知原因')}`;
