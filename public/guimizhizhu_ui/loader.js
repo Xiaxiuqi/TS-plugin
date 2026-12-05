@@ -1384,6 +1384,21 @@
       validate: api => validateMethods('cryptLord.judgmentUi', api, ['status', 'mount', 'scanAll', 'beautifyElement', 'dispose']),
     },
     {
+      path: 'modules/game-shell/battle-panel.js',
+      key: 'cryptLord.gameShellBattlePanel',
+      validate: api => validateMethods('cryptLord.gameShellBattlePanel', api, ['create', 'dispose']),
+    },
+    {
+      path: 'modules/game-shell/pathway-panel.js',
+      key: 'cryptLord.gameShellPathwayPanel',
+      validate: api => validateMethods('cryptLord.gameShellPathwayPanel', api, ['create', 'dispose']),
+    },
+    {
+      path: 'modules/game-shell/inventory-panel.js',
+      key: 'cryptLord.gameShellInventoryPanel',
+      validate: api => validateMethods('cryptLord.gameShellInventoryPanel', api, ['create', 'dispose']),
+    },
+    {
       path: 'modules/game-shell/index.js',
       key: 'cryptLord.gameShell',
       validate: api => validateMethods('cryptLord.gameShell', api, ['status', 'mount', 'refresh', 'dispose']),

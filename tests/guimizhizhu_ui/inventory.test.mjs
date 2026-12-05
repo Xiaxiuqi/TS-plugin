@@ -301,7 +301,8 @@ test('完整原生保存链：只读来源、精确提交、失败重试、最�
   quiet.state.floors.push({message_id: 3, role: 'user', message: '待回复', data: {}});
   await assert.rejects(quiet.api.load(), /assistant/);
   current = await f.api.load(2); f.api.dispose(); await assert.rejects(f.api.commit(current, operation), /取消/);
-  const loader = await read('public/guimizhizhu_ui/loader.js'), shell = await read('public/guimizhizhu_ui/modules/game-shell/index.js');
+  const loader = await read('public/guimizhizhu_ui/loader.js'), shell = await read('public/guimizhizhu_ui/modules/game-shell/index.js') +
+    await read('public/guimizhizhu_ui/modules/game-shell/inventory-panel.js');
   assert.match(loader, /modules\/inventory\/index\.js/); assert.match(loader, /modules\/inventory\/style\.css/);
   assert.match(shell, /inventoryUi'\]\.open\(state\.current\?\.message_id/);
 });
