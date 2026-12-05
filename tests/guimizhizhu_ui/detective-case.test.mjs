@@ -413,4 +413,59 @@ service.dispose();
 assert.equal(service.status().ready, false);
 await assert.rejects(service.load(), /已取消/);
 assert.equal([...listeners.values()].reduce((total, list) => total + list.size, 0), 0);
-console.log('detective-case: 2 focused groups passed (original rules/full lifecycle; native data/config/API boundaries)');
+
+// Quick romance: migrated rules must match the qrOriginal QuickRomanceWindow verbatim.
+const romanceSource = await read('数据库前端/regex-正文-诡秘之主catiger95-脚本分块/split/36b-js-faction-industry-mail-save.txt');
+const romanceTail = source.slice(0, source.indexOf('let quickRomanceWindowInstance'));
+const romanceClass = romanceSource.slice(romanceSource.indexOf('class QuickRomanceWindow')) + romanceTail;
+const romanceContext = { FastRelayWindow: { DEFAULT_JOURNEY_COUNT: 100, clampJourneyCount: n => n } };
+vm.runInNewContext(`${romanceClass};globalThis.qrOriginal = QuickRomanceWindow;`, romanceContext);
+const qrOriginal = new romanceContext.qrOriginal(null);
+vm.runInNewContext(await read('public/guimizhizhu_ui/core/quick-romance-presets.js'), context);
+context.cryptLord.__stage1Modules['cryptLord.quickRomancePresets'] = registered.get('cryptLord.quickRomancePresets');
+vm.runInNewContext(await read('public/guimizhizhu_ui/core/quick-romance-state.js'), context);
+const romance = registered.get('cryptLord.quickRomanceState');
+assert.equal(romance.defaults().armor, romanceContext.qrOriginal.DEFAULT_ARMOR);
+assert.equal(romance.defaults().style, romanceContext.qrOriginal.DEFAULT_STYLE);
+for (const value of [-200, -70, -30, -10, 0, 29, 30, 79, 80, 129, 130, 200])
+  for (const skill of [0, 29, 30, 59, 60, 80, 100])
+    assert.equal(romance.attitudeLabel(value, skill), qrOriginal.attitudeLabel(value, skill));
+for (const value of [0, 29, 30, 59, 60, 89, 90, 100, 101, 149])
+  for (const post of [false, true]) assert.equal(romance.pleasureLabel(value, post), qrOriginal.pleasureLabel(value, post));
+for (const value of [0, 15, 45, 72, 82, 95, 100])
+  assert.equal(JSON.stringify(romance.opennessDetailLines(value)), JSON.stringify(qrOriginal.opennessDetailLines(value)));
+const reply = '正文开头<analysis>算数</analysis>\n<色色状态><角色名="奥黛丽"><好感度>40</好感度><熟练度>12</熟练度><快感度>148</快感度><性开放度>33</性开放度></角色></色色状态>';
+const parsedReply = romance.parseReply(reply);
+assert.deepEqual(JSON.parse(JSON.stringify(parsedReply)), JSON.parse(JSON.stringify(qrOriginal.parseReply(reply))));
+assert.equal(parsedReply.body, '正文开头');
+let romanceSession = romance.applyLimiter({}, '奥黛丽', parsedReply.chars[0].attrs);
+qrOriginal.applyLimiter('奥黛丽', parsedReply.chars[0].attrs);
+for (const attrs of [{ 好感度: 90, 快感度: 200 }, { 快感度: 60 }, { 快感度: 95, 性开放度: -50 }, { 快感度: 150 }]) {
+  romanceSession = romance.applyLimiter(romanceSession, '奥黛丽', attrs);
+  qrOriginal.applyLimiter('奥黛丽', attrs);
+  assert.equal(JSON.stringify(romanceSession.奥黛丽), JSON.stringify(qrOriginal.session.奥黛丽));
+}
+assert.equal(romance.verifiedBlock(romanceSession), qrOriginal.buildVerifiedBlock());
+qrOriginal.turns = [{ body: '第一轮' }];
+const ordered = romance.buildOrdered({ memory: 'M', latestStory: 'L', turns: qrOriginal.turns, session: romanceSession });
+assert.deepEqual([...ordered].map(row => typeof row === 'string' ? row : row.content.slice(0, 12)),
+  ['world_info_before', 'world_info_after', 'M', '<最新剧情>\nL\n</最', 'persona_description',
+    ordered[5].content.slice(0, 12), qrOriginal.systemPrompt().slice(0, 12), '<色色剧情>\n第一轮\n<', qrOriginal.antiRepeatBlock().slice(0, 12),
+    '【前端核定·本场角色状态', 'user_input']);
+assert.equal(ordered[6].content, qrOriginal.systemPrompt());
+assert.match(romance.exportReport([{ body: '片段<think>x</think>' }]), /【色色剧情记录】\n片段$/);
+assert.throws(() => romance.exportReport([]), /没有可导出/);
+settings = { useCustomApi: true, apiUrl: 'http://side', apiKey: 'k', model: 'm' };
+host.generateRaw = async config => { requests.push(config); return reply; };
+host.getCharWorldbookNames = async () => ({ primary: null, additional: [] });
+context.cryptLord.__stage1Modules['cryptLord.journeyReader'] = { async load() { return { books: [], native: null }; } };
+const turnResult = await romance.runTurn({ userText: '靠近', session: {}, config: romance.defaults() });
+assert.equal(requests.at(-1).custom_api.model, 'm');
+assert.equal(requests.at(-1).user_input, '靠近');
+assert.equal(turnResult.session.奥黛丽.快感度, 148);
+entries.splice(0);
+const savedRomance = await romance.saveConfig({ ...romance.defaults(), armor: '甲', foldTags: ['<think>', '色色状态'], journeyCount: 999 });
+assert.deepEqual([savedRomance.armor, [...savedRomance.foldTags], savedRomance.journeyCount], ['甲', ['think'], 500]);
+assert.equal(entries[0].enabled, false);
+romance.dispose();
+console.log('detective-case: 3 focused groups passed (original rules/full lifecycle; native data/config/API boundaries; quick romance parity)');

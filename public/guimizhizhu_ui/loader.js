@@ -77,6 +77,7 @@
     'modules/random-events/style.css',
     'modules/event-generator/style.css',
     'modules/detective-case/style.css',
+    'modules/quick-romance/style.css',
     'modules/divination/style.css',
     'modules/original-plot-guide/style.css',
     'modules/journey-reader/style.css',
@@ -464,6 +465,19 @@
         'newInvestigation', 'removeCase', 'drawCase', 'promptFor', 'applyStage', 'request', 'exportChronicle',
         'configuration', 'saveConfiguration', 'customFor', 'normalizeConfig', 'validateCase', 'saveCases',
         'load', 'assertSource', 'prepareOperation', 'commitOperation', 'assertConfig', 'dispose',
+      ]),
+    },
+    {
+      path: 'core/quick-romance-presets.js',
+      key: 'cryptLord.quickRomancePresets',
+      validate: api => validateMethods('cryptLord.quickRomancePresets', api, ['status', 'dispose']),
+    },
+    {
+      path: 'core/quick-romance-state.js',
+      key: 'cryptLord.quickRomanceState',
+      validate: api => validateMethods('cryptLord.quickRomanceState', api, [
+        'status', 'defaults', 'parseReply', 'applyLimiter', 'attitudeLabel', 'pleasureLabel', 'opennessRow',
+        'opennessDetailLines', 'buildOrdered', 'exportReport', 'loadConfig', 'saveConfig', 'latestStory', 'runTurn', 'dispose',
       ]),
     },
     {
@@ -1298,6 +1312,11 @@
       path: 'modules/detective-case/index.js',
       key: 'cryptLord.detectiveCaseUi',
       validate: api => validateMethods('cryptLord.detectiveCaseUi', api, ['status', 'mount', 'open', 'close', 'dispose']),
+    },
+    {
+      path: 'modules/quick-romance/index.js',
+      key: 'cryptLord.quickRomanceUi',
+      validate: api => validateMethods('cryptLord.quickRomanceUi', api, ['status', 'mount', 'open', 'close', 'dispose']),
     },
     {
       path: 'modules/divination/index.js',

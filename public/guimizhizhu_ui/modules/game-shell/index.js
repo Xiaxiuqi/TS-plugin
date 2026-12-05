@@ -40,6 +40,7 @@
   const RANDOM_EVENTS_KEY = 'cryptLord.randomEventsUi';
   const EVENT_GENERATOR_KEY = 'cryptLord.eventGeneratorUi';
   const DETECTIVE_CASE_KEY = 'cryptLord.detectiveCaseUi';
+  const QUICK_ROMANCE_KEY = 'cryptLord.quickRomanceUi';
   const DIVINATION_UI_KEY = 'cryptLord.divinationUi';
   const ORIGINAL_PLOT_GUIDE_KEY = 'cryptLord.originalPlotGuideUi';
   const JOURNEY_READER_KEY = 'cryptLord.journeyReaderUi';
@@ -87,6 +88,7 @@
     Object.freeze({ id: 'actions', label: '行动选项', keys: ['cryptLord.actions'] }),
     Object.freeze({ id: 'pathway-play', label: '途径玩法', keys: ['途径专属', '放牧', '秘偶', '分身'] }),
     Object.freeze({ id: 'detective', label: '事件真相', keys: ['案件', '破案', '侦探', '线索'] }),
+    Object.freeze({ id: 'quick-romance', label: '快速色色（NSFW）', keys: [] }),
     Object.freeze({ id: 'journey', label: '本周目经历', keys: [] }),
     Object.freeze({ id: 'journey-sequence', label: '经历序号修正', keys: [] }),
     Object.freeze({ id: 'current-clues', label: '当前线索', keys: [] }),
@@ -1204,6 +1206,7 @@
     if (feature.id === 'battle') return void renderBattleSystem();
     if (feature.id === 'pathway-play') return renderPathwayPlay();
     if (feature.id === 'detective') return void contract.waitGlobalInitialized(DETECTIVE_CASE_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开事件真相失败：${error?.message || error}`, 'error'));
+    if (feature.id === 'quick-romance') return void contract.waitGlobalInitialized(QUICK_ROMANCE_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开快速色色失败：${error?.message || error}`, 'error'));
     if (feature.id === 'custom-content') return void contract.waitGlobalInitialized(CUSTOM_CONTENT_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开自建内容生成器失败：${error?.message || error}`, 'error'));
     if (feature.id === 'image-generation') return void contract.waitGlobalInitialized(IMAGE_GENERATION_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开图像生成失败：${error?.message || error}`, 'error'));
     if (feature.id === 'random-events') return void contract.waitGlobalInitialized(RANDOM_EVENTS_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开随机事件失败：${error?.message || error}`, 'error'));
