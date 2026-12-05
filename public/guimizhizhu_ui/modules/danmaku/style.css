@@ -4,8 +4,8 @@
 .crypt-lord-danmaku-layer[hidden], .crypt-lord-danmaku-dialog[hidden] { display: none; }
 .crypt-lord-danmaku-layer .crypt-lord-danmaku-pill {
   position: absolute; left: 100%; width: max-content; max-width: 1200px; white-space: nowrap;
-  padding: 6px 18px; border: 1px solid #71867d; border-radius: 24px;
-  background: #18231eef; color: #f3f6f4; font: 600 16px/1.5 sans-serif;
+  padding: 6px 18px; border: 1px solid var(--cl-line-strong); border-radius: 24px;
+  background: color-mix(in srgb, var(--cl-ink-2) 94%, transparent); color: var(--cl-text); font: 600 16px/1.5 sans-serif;
   pointer-events: none; letter-spacing: 0; opacity: 0; will-change: transform;
   box-shadow: 0 2px 8px #0004;
 }
@@ -13,30 +13,26 @@
   left: 16px; max-width: calc(100% - 32px); box-sizing: border-box; white-space: normal;
   overflow: hidden; max-height: 34px; padding: 4px 10px; font-size: 14px; opacity: 1; will-change: auto;
 }
-.crypt-lord-danmaku-layer .dm-theme-gold, .crypt-lord-danmaku-layer .dm-theme-amber { color: #f6d486; border-color: #b99b58; }
-.crypt-lord-danmaku-layer .dm-theme-cyan, .crypt-lord-danmaku-layer .dm-theme-blue { color: #9edcf3; border-color: #529bb5; }
-.crypt-lord-danmaku-layer .dm-theme-pink, .crypt-lord-danmaku-layer .dm-theme-red { color: #f2a8b0; border-color: #ad6876; }
-.crypt-lord-danmaku-layer .dm-theme-emerald, .crypt-lord-danmaku-layer .dm-theme-olive { color: #a4dfb1; border-color: #649a75; }
-.crypt-lord-danmaku-layer .dm-theme-purple { color: #d2b8ec; border-color: #9884b2; }
-.crypt-lord-danmaku-layer .dm-theme-silver, .crypt-lord-danmaku-layer .dm-theme-slate { color: #dae3e7; border-color: #8d9ea5; }
-.crypt-lord-danmaku-layer .dm-theme-copper, .crypt-lord-danmaku-layer .dm-theme-coffee { color: #ecc5a4; border-color: #b28f74; }
+.crypt-lord-danmaku-layer .dm-theme-gold, .crypt-lord-danmaku-layer .dm-theme-amber { color: var(--cl-brass); border-color: var(--cl-brass); }
+.crypt-lord-danmaku-layer .dm-theme-cyan, .crypt-lord-danmaku-layer .dm-theme-blue { color: var(--cl-info); border-color: var(--cl-info); }
+.crypt-lord-danmaku-layer .dm-theme-pink, .crypt-lord-danmaku-layer .dm-theme-red { color: var(--cl-danger); border-color: var(--cl-danger); }
+.crypt-lord-danmaku-layer .dm-theme-emerald, .crypt-lord-danmaku-layer .dm-theme-olive { color: var(--cl-sage); border-color: var(--cl-sage); }
+.crypt-lord-danmaku-layer .dm-theme-purple { color: var(--cl-arcane); border-color: var(--cl-arcane); }
+.crypt-lord-danmaku-layer .dm-theme-silver, .crypt-lord-danmaku-layer .dm-theme-slate { color: var(--cl-text); border-color: var(--cl-line-strong); }
+.crypt-lord-danmaku-layer .dm-theme-copper, .crypt-lord-danmaku-layer .dm-theme-coffee { color: var(--cl-text); border-color: var(--cl-brass); }
 .crypt-lord-danmaku-floor-tool {
   display: inline-flex; align-items: center; gap: 6px; min-height: 30px; margin: 6px 0;
   padding: 4px 8px; background: transparent; border: 0; border-radius: 4px;
   color: inherit; font: inherit; cursor: pointer;
 }
-.crypt-lord-danmaku-floor-tool[aria-pressed="true"] { color: #28764e; background: #2d60442b; }
-.crypt-lord-danmaku-floor-tool[data-theme="dark"][aria-pressed="true"] { color: #91d6b2; }
+.crypt-lord-danmaku-floor-tool[aria-pressed="true"] { color: var(--cl-sage); background: color-mix(in srgb, var(--cl-sage) 17%, transparent); }
 .crypt-lord-danmaku-dialog {
-  --dm-bg: #f5f7f6; --dm-fg: #25372e; --dm-border: #d6dfda; --dm-muted: #5f7267;
+  --dm-bg: var(--cl-ink); --dm-fg: var(--cl-text); --dm-border: var(--cl-line-strong); --dm-muted: var(--cl-text-soft);
   position: fixed; inset: 72px 24px auto auto; z-index: 10020;
   display: flex; flex-direction: column; width: 580px; max-width: calc(100vw - 24px);
   max-height: calc(100dvh - 96px); background: var(--dm-bg); color: var(--dm-fg);
   border: 1px solid var(--dm-border); border-radius: 6px; box-shadow: 0 12px 40px #0003;
   font: 14px/1.6 sans-serif; letter-spacing: 0; box-sizing: border-box;
-}
-.crypt-lord-danmaku-dialog[data-theme="dark"] {
-  --dm-bg: #232e28; --dm-fg: #edf2ef; --dm-border: #43574a; --dm-muted: #b2c2b8;
 }
 .crypt-lord-danmaku-dialog header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; }
 .crypt-lord-danmaku-dialog header strong { font-size: 16px; }
@@ -60,13 +56,13 @@
   display: inline-flex; justify-content: center; align-items: center; width: 32px; height: 32px;
   border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: pointer;
 }
-.crypt-lord-danmaku-dialog button:hover, .crypt-lord-danmaku-settings button:hover { background: #66877720; }
+.crypt-lord-danmaku-dialog button:hover, .crypt-lord-danmaku-settings button:hover { background: color-mix(in srgb, var(--cl-ink-3) 13%, transparent); }
 .crypt-lord-danmaku-dialog button:disabled, .crypt-lord-danmaku-settings button:disabled { opacity: .45; cursor: default; }
-.crypt-lord-danmaku-settings { padding: 12px 16px; border-top: 1px solid var(--dm-border, #71827745); font: inherit; }
+.crypt-lord-danmaku-settings { padding: 12px 16px; border-top: 1px solid var(--dm-border, color-mix(in srgb, var(--cl-line-strong) 27%, transparent)); font: inherit; }
 .crypt-lord-danmaku-settings h3 { margin: 0 0 10px; font-size: 14px; }
 .crypt-lord-danmaku-settings > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
 .crypt-lord-danmaku-settings [role="status"] { min-width: 0; overflow-wrap: anywhere; font-size: 12px; color: var(--dm-muted, inherit); }
-.crypt-lord-danmaku-settings input, .crypt-lord-danmaku-dialog input { accent-color: #358265; width: 18px; height: 18px; flex-shrink: 0; }
+.crypt-lord-danmaku-settings input, .crypt-lord-danmaku-dialog input { accent-color: var(--cl-sage); width: 18px; height: 18px; flex-shrink: 0; }
 @media (max-width: 768px) {
   .crypt-lord-danmaku-layer .crypt-lord-danmaku-pill { font-size: 14px; padding: 4px 14px; }
   .crypt-lord-danmaku-dialog { inset: 32px 12px auto; max-height: calc(100dvh - 64px); width: auto; }

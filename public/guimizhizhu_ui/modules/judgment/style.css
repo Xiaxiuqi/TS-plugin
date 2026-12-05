@@ -3,50 +3,50 @@
     /* CSS变量定义 - 诡秘之主视觉升级版 */
     .crypt-lord-judgment-mount {
       /* 基础色调 */
-      --judgment-bg-primary: rgba(15, 10, 8, 0.95);
-      --judgment-bg-secondary: rgba(30, 20, 15, 0.92);
-      --judgment-border-color: rgba(139, 69, 19, 0.5);
-      --judgment-text-primary: #f5deb3;
-      --judgment-text-secondary: #a09c91;
-      --judgment-text-muted: #8b7d6b;
-      --judgment-accent-gold: #daa520;
-      --judgment-accent-bronze: #8b4513;
+      --judgment-bg-primary: color-mix(in srgb, var(--cl-ink) 95%, transparent);
+      --judgment-bg-secondary: color-mix(in srgb, var(--cl-ink) 92%, transparent);
+      --judgment-border-color: color-mix(in srgb, var(--cl-brass) 50%, transparent);
+      --judgment-text-primary: var(--cl-text);
+      --judgment-text-secondary: var(--cl-text-soft);
+      --judgment-text-muted: var(--cl-text-soft);
+      --judgment-accent-gold: var(--cl-brass);
+      --judgment-accent-bronze: var(--cl-brass);
 
       /* 命运的眷顾 (大成功) - 白金金色主题 */
-      --fate-blessing-primary: #ffd700;
-      --fate-blessing-secondary: #ffffff;
-      --fate-blessing-glow: rgba(255, 215, 0, 0.6);
+      --fate-blessing-primary: var(--cl-brass);
+      --fate-blessing-secondary: var(--cl-text-soft);
+      --fate-blessing-glow: color-mix(in srgb, var(--cl-brass) 60%, transparent);
 
       /* 完美掌控 (完胜) - 琥珀黄主题 */
-      --perfect-control-primary: #ffbf00;
-      --perfect-control-secondary: #8b4513;
-      --perfect-control-glow: rgba(255, 191, 0, 0.5);
+      --perfect-control-primary: var(--cl-brass);
+      --perfect-control-secondary: var(--cl-text-soft);
+      --perfect-control-glow: color-mix(in srgb, var(--cl-brass) 50%, transparent);
 
       /* 勉力成功 (险胜) - 灰棕色主题 */
-      --narrow-success-primary: #8b7355;
-      --narrow-success-secondary: #5a4a3a;
-      --narrow-success-glow: rgba(139, 115, 85, 0.4);
+      --narrow-success-primary: var(--cl-brass);
+      --narrow-success-secondary: var(--cl-text-soft);
+      --narrow-success-glow: color-mix(in srgb, var(--cl-brass) 40%, transparent);
 
       /* 尝试失败 (失败) - 黑色边框主题 */
-      --attempt-failure-primary: #1a1a1a;
-      --attempt-failure-secondary: #2a2a2a;
-      --attempt-failure-glow: rgba(26, 26, 26, 0.5);
+      --attempt-failure-primary: var(--cl-brass);
+      --attempt-failure-secondary: var(--cl-text-soft);
+      --attempt-failure-glow: color-mix(in srgb, var(--cl-ink) 50%, transparent);
 
       /* 失控预兆 (大失败) - 血月红主题 */
-      --loss-control-primary: #dc143c;
-      --loss-control-secondary: #8b008b;
-      --loss-control-glow: rgba(220, 20, 60, 0.7);
+      --loss-control-primary: var(--cl-danger);
+      --loss-control-secondary: var(--cl-text-soft);
+      --loss-control-glow: color-mix(in srgb, var(--cl-danger) 70%, transparent);
 
       /* 旧版结果类型颜色（保持兼容） */
-      --judgment-critical-success: #ffd700;
-      --judgment-perfect: #f0e68c;
-      --judgment-success: #90ee90;
-      --judgment-failure: #a9a9a9;
-      --judgment-critical-failure: #dc143c;
+      --judgment-critical-success: var(--cl-brass);
+      --judgment-perfect: var(--cl-brass);
+      --judgment-success: var(--cl-sage);
+      --judgment-failure: var(--cl-text-soft);
+      --judgment-critical-failure: var(--cl-danger);
 
       /* 属性变动颜色 */
-      --judgment-positive: #90ee90;
-      --judgment-negative: #ff6b6b;
+      --judgment-positive: var(--cl-sage);
+      --judgment-negative: var(--cl-danger);
 
       /* 间距和尺寸 - 移动端进一步优化 */
       --judgment-spacing-sm: 4px;
@@ -72,7 +72,7 @@
       border-radius: var(--judgment-border-radius);
       margin-bottom: var(--judgment-spacing-md);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4),
-        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        inset 0 1px 0 color-mix(in srgb, var(--cl-text) 5%, transparent);
       overflow: hidden;
       transition: var(--judgment-transition);
       position: relative;
@@ -81,8 +81,8 @@
 
     :where(.crypt-lord-judgment-mount) .judgment-block:hover {
       border-color: var(--judgment-accent-gold);
-      box-shadow: 0 4px 16px rgba(218, 165, 32, 0.3),
-        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--cl-brass) 30%, transparent),
+        inset 0 1px 0 color-mix(in srgb, var(--cl-text) 8%, transparent);
       transform: translateY(-1px);
     }
 
@@ -90,11 +90,11 @@
 
     /* 折叠状态：所有判定块统一显示为神秘灰色，隐藏结果 */
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="true"] {
-      border: 2px solid rgba(128, 128, 128, 0.4) !important;
+      border: 2px solid color-mix(in srgb, var(--cl-line-strong) 40%, transparent) !important;
       background: linear-gradient(135deg,
-        rgba(40, 40, 45, 0.85) 0%,
-        rgba(30, 30, 35, 0.9) 50%,
-        rgba(25, 25, 30, 0.95) 100%) !important;
+        color-mix(in srgb, var(--cl-ink-2) 85%, transparent) 0%,
+        color-mix(in srgb, var(--cl-ink-2) 90%, transparent) 50%,
+        color-mix(in srgb, var(--cl-ink) 95%, transparent) 100%) !important;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6),
         inset 0 0 20px rgba(0, 0, 0, 0.4) !important;
       animation: none !important;
@@ -103,9 +103,9 @@
 
     /* 折叠状态悬停：轻微的神秘光芒 */
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="true"]:hover {
-      border-color: rgba(160, 160, 165, 0.6) !important;
-      box-shadow: 0 4px 12px rgba(128, 128, 128, 0.3),
-        inset 0 0 25px rgba(128, 128, 128, 0.15) !important;
+      border-color: var(--cl-line-strong) !important;
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--cl-text) 30%, transparent),
+        inset 0 0 25px color-mix(in srgb, var(--cl-text) 15%, transparent) !important;
       transform: translateY(-1px);
     }
 
@@ -117,17 +117,17 @@
 
     /* 折叠状态：文字颜色统一为灰色 */
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="true"] .judgment-type {
-      color: #b0b0b0 !important;
-      text-shadow: 0 0 5px rgba(128, 128, 128, 0.5) !important;
+      color: var(--cl-text-soft) !important;
+      text-shadow: 0 0 5px color-mix(in srgb, var(--cl-text) 50%, transparent) !important;
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="true"] .judgment-scenario {
-      color: #909090 !important;
+      color: var(--cl-text-soft) !important;
       text-shadow: none !important;
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="true"] .judgment-icon {
-      color: #a0a0a0 !important;
+      color: var(--cl-text-soft) !important;
       opacity: 0.7;
     }
 
@@ -192,11 +192,11 @@
       left: 50%;
       width: 100%;
       height: 100%;
-      background: radial-gradient(circle, rgba(139, 0, 0, 0.8) 0%, rgba(80, 0, 0, 0.5) 30%, transparent 70%);
+      background: radial-gradient(circle, color-mix(in srgb, var(--cl-danger) 14%, var(--cl-ink-2)) 0%, color-mix(in srgb, var(--cl-danger) 9%, var(--cl-ink-2)) 30%, transparent 70%);
       box-shadow:
-        0 0 40px rgba(139, 0, 0, 0.9),
-        0 0 80px rgba(80, 0, 0, 0.6),
-        0 0 120px rgba(139, 0, 0, 0.4);
+        0 0 40px color-mix(in srgb, var(--cl-danger) 90%, transparent),
+        0 0 80px color-mix(in srgb, var(--cl-danger) 60%, transparent),
+        0 0 120px color-mix(in srgb, var(--cl-danger) 40%, transparent);
       transform: translate(-50%, -50%) scale(0);
       animation: abyss-burst 0.8s ease-out forwards;
       pointer-events: none;
@@ -241,17 +241,17 @@
 
     /* 1. 命运的眷顾 (critical_success) - 神圣白金主题 */
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing {
-      border: 3px solid #ffffff;
+      border: 3px solid var(--cl-line-strong);
       background:
         radial-gradient(circle at center,
-        rgba(255, 255, 255, 0.35) 0%,
-        rgba(255, 215, 0, 0.25) 40%,
-        rgba(139, 69, 19, 0.15) 70%,
+        color-mix(in srgb, var(--cl-text) 35%, transparent) 0%,
+        color-mix(in srgb, var(--cl-brass) 25%, transparent) 40%,
+        color-mix(in srgb, var(--cl-brass) 15%, transparent) 70%,
         var(--judgment-bg-primary) 100%);
       box-shadow:
-        0 0 40px rgba(255, 255, 255, 0.6),
+        0 0 40px color-mix(in srgb, var(--cl-text) 60%, transparent),
         0 0 20px var(--fate-blessing-glow),
-        inset 0 0 30px rgba(255, 255, 255, 0.15);
+        inset 0 0 30px color-mix(in srgb, var(--cl-text) 15%, transparent);
       position: relative;
       overflow: hidden;
     }
@@ -264,11 +264,11 @@
       position: absolute;
       inset: -50%;
       background:
-        radial-gradient(circle at 30% 40%, rgba(255, 255, 255, 0.15) 0%, transparent 20%),
-        radial-gradient(circle at 70% 60%, rgba(255, 215, 0, 0.12) 0%, transparent 22%),
-        radial-gradient(circle at 50% 20%, rgba(255, 255, 255, 0.1) 0%, transparent 18%),
-        radial-gradient(circle at 20% 80%, rgba(255, 215, 0, 0.08) 0%, transparent 15%),
-        radial-gradient(circle at 80% 30%, rgba(255, 255, 255, 0.12) 0%, transparent 20%);
+        radial-gradient(circle at 30% 40%, color-mix(in srgb, var(--cl-text) 15%, transparent) 0%, transparent 20%),
+        radial-gradient(circle at 70% 60%, color-mix(in srgb, var(--cl-brass) 12%, transparent) 0%, transparent 22%),
+        radial-gradient(circle at 50% 20%, color-mix(in srgb, var(--cl-text) 10%, transparent) 0%, transparent 18%),
+        radial-gradient(circle at 20% 80%, color-mix(in srgb, var(--cl-brass) 8%, transparent) 0%, transparent 15%),
+        radial-gradient(circle at 80% 30%, color-mix(in srgb, var(--cl-text) 12%, transparent) 0%, transparent 20%);
       animation: divine-shimmer 6s ease-in-out infinite;
       pointer-events: none;
       z-index: 0;
@@ -306,48 +306,48 @@
 
     /* 命运的眷顾 - 文字颜色 */
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .judgment-type {
-      color: #ffffff;
-      text-shadow: 0 0 10px rgba(255, 215, 0, 0.9), 0 0 5px rgba(255, 255, 255, 0.6);
+      color: var(--cl-text);
+      text-shadow: 0 0 10px color-mix(in srgb, var(--cl-brass) 90%, transparent), 0 0 5px color-mix(in srgb, var(--cl-text) 60%, transparent);
       font-weight: bold;
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .judgment-scenario {
-      color: #fff8e7;
-      text-shadow: 0 0 5px rgba(255, 215, 0, 0.5);
+      color: var(--cl-text);
+      text-shadow: 0 0 5px color-mix(in srgb, var(--cl-brass) 50%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .judgment-section h4 {
-      color: #ffd700;
-      text-shadow: 0 0 8px rgba(255, 215, 0, 0.8);
+      color: var(--cl-brass);
+      text-shadow: 0 0 8px color-mix(in srgb, var(--cl-brass) 80%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .request-info,
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .calculation-step,
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .result-summary,
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .judgment-details {
-      color: #f5e6d3;
+      color: var(--cl-text);
     }
 
     /* 命运的眷顾 - 高亮文字 */
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .highlight {
-      color: #ffd700;
-      text-shadow: 0 0 10px rgba(255, 215, 0, 0.8);
+      color: var(--cl-brass);
+      text-shadow: 0 0 10px color-mix(in srgb, var(--cl-brass) 80%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .info-label {
-      color: #f5deb3;
+      color: var(--cl-text);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .info-value {
-      color: #ffffff;
+      color: var(--cl-text);
     }
 
     /* 命运的眷顾 - 悬停效果（白金色）*/
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing:hover {
-      border-color: #ffffff;
-      box-shadow: 0 4px 20px rgba(255, 255, 255, 0.5),
-        0 0 30px rgba(255, 215, 0, 0.4),
-        inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      border-color: var(--cl-line-strong);
+      box-shadow: 0 4px 20px color-mix(in srgb, var(--cl-text) 50%, transparent),
+        0 0 30px color-mix(in srgb, var(--cl-brass) 40%, transparent),
+        inset 0 1px 0 color-mix(in srgb, var(--cl-text) 20%, transparent);
     }
 
     /* 2. 完美掌控 (perfect) - 琥珀黄主题（移除烛光闪烁特效）*/
@@ -355,57 +355,57 @@
       border: 2px solid var(--perfect-control-primary);
       background:
         radial-gradient(ellipse at center,
-        rgba(255, 191, 0, 0.25) 0%,
-        rgba(255, 191, 0, 0.12) 40%,
+        color-mix(in srgb, var(--cl-brass) 25%, transparent) 0%,
+        color-mix(in srgb, var(--cl-brass) 12%, transparent) 40%,
         var(--judgment-bg-primary) 80%);
       box-shadow:
         0 0 20px var(--perfect-control-glow),
-        inset 0 1px 0 rgba(255, 191, 0, 0.2);
+        inset 0 1px 0 color-mix(in srgb, var(--cl-brass) 20%, transparent);
       position: relative;
     }
 
     /* 完美掌控 - 文字颜色（琥珀黄主题）*/
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .judgment-type {
-      color: #ffbf00;
-      text-shadow: 0 0 8px rgba(255, 191, 0, 0.8);
+      color: var(--cl-brass);
+      text-shadow: 0 0 8px color-mix(in srgb, var(--cl-brass) 80%, transparent);
       font-weight: bold;
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .judgment-scenario {
-      color: #f5deb3;
+      color: var(--cl-text);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .judgment-section h4 {
-      color: #ffd700;
-      text-shadow: 0 0 6px rgba(255, 191, 0, 0.6);
+      color: var(--cl-brass);
+      text-shadow: 0 0 6px color-mix(in srgb, var(--cl-brass) 60%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .request-info,
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .calculation-step,
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .result-summary,
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .judgment-details {
-      color: #e0d2b0;
+      color: var(--cl-text);
     }
 
     /* 完美掌控 - 高亮文字 */
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .highlight {
-      color: #ffbf00;
-      text-shadow: 0 0 8px rgba(255, 191, 0, 0.7);
+      color: var(--cl-brass);
+      text-shadow: 0 0 8px color-mix(in srgb, var(--cl-brass) 70%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .info-label {
-      color: #d2b48c;
+      color: var(--cl-brass);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .info-value {
-      color: #ffd700;
+      color: var(--cl-brass);
     }
 
     /* 完美掌控 - 悬停效果（琥珀黄色）*/
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control:hover {
-      border-color: #ffd700;
-      box-shadow: 0 4px 16px rgba(255, 191, 0, 0.4),
-        inset 0 1px 0 rgba(255, 191, 0, 0.15);
+      border-color: var(--cl-brass);
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--cl-brass) 40%, transparent),
+        inset 0 1px 0 color-mix(in srgb, var(--cl-brass) 15%, transparent);
     }
 
     /* 3. 勉力成功 (success) - 灰棕色主题（移除网格扫描特效）*/
@@ -413,8 +413,8 @@
       border: 2px solid var(--narrow-success-primary);
       background:
         radial-gradient(ellipse at center,
-        rgba(139, 115, 85, 0.15) 0%,
-        rgba(139, 115, 85, 0.08) 50%,
+        color-mix(in srgb, var(--cl-brass) 15%, transparent) 0%,
+        color-mix(in srgb, var(--cl-brass) 8%, transparent) 50%,
         var(--judgment-bg-primary) 100%);
       box-shadow: 0 0 20px var(--narrow-success-glow);
       position: relative;
@@ -427,46 +427,46 @@
 
     /* 勉力成功 - 文字颜色（灰棕色主题）*/
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .judgment-type {
-      color: #c9a876;
-      text-shadow: 0 0 8px rgba(139, 115, 85, 0.8);
+      color: var(--cl-brass);
+      text-shadow: 0 0 8px color-mix(in srgb, var(--cl-brass) 80%, transparent);
       font-weight: bold;
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .judgment-scenario {
-      color: #b8a488;
+      color: var(--cl-brass);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .judgment-section h4 {
-      color: #a89968;
-      text-shadow: 0 0 6px rgba(139, 115, 85, 0.6);
+      color: var(--cl-brass);
+      text-shadow: 0 0 6px color-mix(in srgb, var(--cl-brass) 60%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .request-info,
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .calculation-step,
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .result-summary,
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .judgment-details {
-      color: #d0c4b0;
+      color: var(--cl-text);
     }
 
     /* 勉力成功 - 高亮文字 */
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .highlight {
-      color: #c9a876;
-      text-shadow: 0 0 8px rgba(139, 115, 85, 0.7);
+      color: var(--cl-brass);
+      text-shadow: 0 0 8px color-mix(in srgb, var(--cl-brass) 70%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .info-label {
-      color: #a89968;
+      color: var(--cl-brass);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .info-value {
-      color: #c9a876;
+      color: var(--cl-brass);
     }
 
     /* 勉力成功 - 悬停效果（灰棕色）*/
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success:hover {
-      border-color: #a89968;
-      box-shadow: 0 4px 16px rgba(139, 115, 85, 0.4),
-        inset 0 1px 0 rgba(139, 115, 85, 0.15);
+      border-color: var(--cl-brass);
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--cl-brass) 40%, transparent),
+        inset 0 1px 0 color-mix(in srgb, var(--cl-brass) 15%, transparent);
     }
 
     /* 特效已交换：完美掌控用烛光闪烁（琥珀黄），勉力成功用网格扫描（青色）*/
@@ -481,9 +481,9 @@
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure {
       border: 2px solid var(--attempt-failure-primary);
       background: linear-gradient(135deg,
-        rgba(26, 26, 26, 0.25) 0%,
-        rgba(42, 42, 42, 0.18) 50%,
-        rgba(20, 20, 20, 0.12) 100%);
+        color-mix(in srgb, var(--cl-ink) 25%, transparent) 0%,
+        color-mix(in srgb, var(--cl-ink-3) 18%, transparent) 50%,
+        color-mix(in srgb, var(--cl-ink) 12%, transparent) 100%);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.8),
         inset 0 0 20px rgba(0, 0, 0, 0.5);
       position: relative;
@@ -500,45 +500,45 @@
 
     /* 尝试失败 - 文字颜色（黑色边框主题）*/
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .judgment-type {
-      color: #808080;
-      text-shadow: 0 0 5px rgba(128, 128, 128, 0.6);
+      color: var(--cl-text-faint);
+      text-shadow: 0 0 5px color-mix(in srgb, var(--cl-text) 60%, transparent);
       font-weight: bold;
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .judgment-scenario {
-      color: #707070;
+      color: var(--cl-text-faint);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .judgment-section h4 {
-      color: #909090;
+      color: var(--cl-text-soft);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .request-info,
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .calculation-step,
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .result-summary,
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .judgment-details {
-      color: #a0a0a0;
+      color: var(--cl-text-soft);
     }
 
     /* 尝试失败 - 高亮文字 */
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .highlight {
-      color: #909090;
-      text-shadow: 0 0 5px rgba(128, 128, 128, 0.5);
+      color: var(--cl-text-soft);
+      text-shadow: 0 0 5px color-mix(in srgb, var(--cl-text) 50%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .info-label {
-      color: #707070;
+      color: var(--cl-text-faint);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .info-value {
-      color: #909090;
+      color: var(--cl-text-soft);
     }
 
     /* 尝试失败 - 悬停效果（黑色边框）*/
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure:hover {
-      border-color: #000000;
+      border-color: var(--cl-line);
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6),
-        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        inset 0 1px 0 color-mix(in srgb, var(--cl-text) 5%, transparent);
     }
 
     /* 悬停时无动画（动画已移交给大失败）*/
@@ -586,13 +586,13 @@
       border: 3px solid var(--loss-control-primary);
       background:
         radial-gradient(ellipse at 30% 40%,
-        rgba(220, 20, 60, 0.25) 0%,
-        rgba(139, 0, 139, 0.12) 30%,
-        rgba(0, 0, 0, 0.6) 60%,
-        rgba(0, 0, 0, 0.85) 100%);
+        color-mix(in srgb, var(--cl-danger) 25%, transparent) 0%,
+        color-mix(in srgb, var(--cl-arcane) 12%, transparent) 30%,
+        color-mix(in srgb, var(--cl-ink) 60%, transparent) 60%,
+        color-mix(in srgb, var(--cl-ink) 85%, transparent) 100%);
       box-shadow:
         0 0 40px var(--loss-control-glow),
-        0 0 20px rgba(220, 20, 60, 0.5),
+        0 0 20px color-mix(in srgb, var(--cl-danger) 50%, transparent),
         inset 0 0 30px rgba(0, 0, 0, 0.8);
       animation: abyss-pulse 2s ease-in-out infinite;
       position: relative;
@@ -604,14 +604,14 @@
       0%,
       100% {
         box-shadow: 0 0 40px var(--loss-control-glow),
-          0 0 20px rgba(220, 20, 60, 0.5),
-          inset 0 0 30px rgba(220, 20, 60, 0.15);
+          0 0 20px color-mix(in srgb, var(--cl-danger) 50%, transparent),
+          inset 0 0 30px color-mix(in srgb, var(--cl-danger) 15%, transparent);
       }
 
       50% {
         box-shadow: 0 0 60px var(--loss-control-glow),
-          0 0 30px rgba(220, 20, 60, 0.7),
-          inset 0 0 40px rgba(220, 20, 60, 0.2);
+          0 0 30px color-mix(in srgb, var(--cl-danger) 70%, transparent),
+          inset 0 0 40px color-mix(in srgb, var(--cl-danger) 20%, transparent);
       }
     }
 
@@ -621,9 +621,9 @@
       position: absolute;
       inset: -50%;
       background:
-        radial-gradient(circle at 20% 30%, rgba(220, 20, 60, 0.3) 0%, transparent 25%),
-        radial-gradient(circle at 80% 70%, rgba(139, 0, 139, 0.3) 0%, transparent 25%),
-        radial-gradient(circle at 50% 50%, rgba(220, 20, 60, 0.25) 0%, transparent 35%);
+        radial-gradient(circle at 20% 30%, color-mix(in srgb, var(--cl-danger) 30%, transparent) 0%, transparent 25%),
+        radial-gradient(circle at 80% 70%, color-mix(in srgb, var(--cl-arcane) 30%, transparent) 0%, transparent 25%),
+        radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--cl-danger) 25%, transparent) 0%, transparent 35%);
       animation: shadow-crawl 8s ease-in-out infinite;
       pointer-events: none;
       z-index: 0;
@@ -658,47 +658,47 @@
 
     /* 失控预兆 - 文字颜色（黑红主题）*/
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .judgment-type {
-      color: #ff4444;
-      text-shadow: 0 0 12px rgba(220, 20, 60, 1.0), 0 0 6px rgba(0, 0, 0, 0.8);
+      color: var(--cl-danger);
+      text-shadow: 0 0 12px var(--cl-danger), 0 0 6px rgba(0, 0, 0, 0.8);
       font-weight: bold;
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .judgment-scenario {
-      color: #d8a0a0;
+      color: var(--cl-danger);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .judgment-section h4 {
-      color: #ff6b6b;
-      text-shadow: 0 0 10px rgba(220, 20, 60, 0.9);
+      color: var(--cl-danger);
+      text-shadow: 0 0 10px color-mix(in srgb, var(--cl-danger) 90%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .request-info,
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .calculation-step,
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .result-summary,
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .judgment-details {
-      color: #c8b0b0;
+      color: var(--cl-text-soft);
     }
 
     /* 失控预兆 - 高亮文字 */
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .highlight {
-      color: #ff6b6b;
-      text-shadow: 0 0 12px rgba(220, 20, 60, 0.9);
+      color: var(--cl-danger);
+      text-shadow: 0 0 12px color-mix(in srgb, var(--cl-danger) 90%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .info-label {
-      color: #d8a0a0;
+      color: var(--cl-danger);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .info-value {
-      color: #ff4444;
+      color: var(--cl-danger);
     }
 
     /* 失控预兆 - 悬停效果（血红色）+ 故障抖动动画（从失败移交）*/
     :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control:hover {
-      border-color: #ff0000;
-      box-shadow: 0 4px 20px rgba(220, 20, 60, 0.6),
-        0 0 30px rgba(220, 20, 60, 0.4),
-        inset 0 0 30px rgba(220, 20, 60, 0.2);
+      border-color: var(--cl-danger);
+      box-shadow: 0 4px 20px color-mix(in srgb, var(--cl-danger) 60%, transparent),
+        0 0 30px color-mix(in srgb, var(--cl-danger) 40%, transparent),
+        inset 0 0 30px color-mix(in srgb, var(--cl-danger) 20%, transparent);
       animation: abyss-pulse 2s ease-in-out infinite, glitch-shake 0.3s ease-in-out;
     }
 
@@ -725,34 +725,34 @@
     /* 使用简单边框替代阴影来表示状态 */
     .crypt-lord-judgment-mount.simplified-mode .judgment-block {
       border-width: 2px !important;
-      background: #1a1a1a !important;
+      background: var(--cl-ink) !important;
       /* 纯色背景替代渐变 */
     }
 
     /* 保留关键信息的可视化区别 - 五种主题 */
     .crypt-lord-judgment-mount.simplified-mode .theme-fate-blessing {
-      border-color: #ffffff !important;
-      background: linear-gradient(135deg, rgba(255, 255, 255, 0.15), rgba(218, 165, 32, 0.15)) !important;
+      border-color: var(--cl-line-strong) !important;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-text) 15%, transparent), color-mix(in srgb, var(--cl-brass) 15%, transparent)) !important;
     }
 
     .crypt-lord-judgment-mount.simplified-mode .theme-perfect-control {
-      border-color: #ffbf00 !important;
-      background: linear-gradient(135deg, rgba(255, 191, 0, 0.15), rgba(139, 69, 19, 0.15)) !important;
+      border-color: var(--cl-brass) !important;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-brass) 15%, transparent), color-mix(in srgb, var(--cl-brass) 15%, transparent)) !important;
     }
 
     .crypt-lord-judgment-mount.simplified-mode .theme-narrow-success {
-      border-color: #8b7355 !important;
-      background: linear-gradient(135deg, rgba(139, 115, 85, 0.15), rgba(90, 61, 43, 0.15)) !important;
+      border-color: var(--cl-brass) !important;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-brass) 15%, transparent), color-mix(in srgb, var(--cl-brass) 15%, transparent)) !important;
     }
 
     .crypt-lord-judgment-mount.simplified-mode .theme-attempt-failure {
-      border-color: #1a1a1a !important;
-      background: linear-gradient(135deg, rgba(26, 26, 26, 0.25), rgba(0, 0, 0, 0.18)) !important;
+      border-color: var(--cl-line) !important;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-ink) 25%, transparent), color-mix(in srgb, var(--cl-ink) 18%, transparent)) !important;
     }
 
     .crypt-lord-judgment-mount.simplified-mode .theme-loss-control {
-      border-color: #8b0000 !important;
-      background: linear-gradient(135deg, rgba(139, 0, 0, 0.25), rgba(0, 0, 0, 0.6)) !important;
+      border-color: var(--cl-line-strong) !important;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-danger) 25%, transparent), color-mix(in srgb, var(--cl-ink) 60%, transparent)) !important;
     }
 
     /* 只为可见区域的判定块启用动画（配合IntersectionObserver） */
@@ -794,7 +794,7 @@
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-header:hover {
-      background: rgba(139, 69, 19, 0.2);
+      background: color-mix(in srgb, var(--cl-brass) 20%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-icon {
@@ -884,33 +884,33 @@
       font-weight: bold;
       flex-shrink: 0;
       display: block;
-      background: var(--judgment-accent-gold, #daa520);
-      color: #000;
+      background: var(--judgment-accent-gold, var(--cl-brass));
+      color: var(--cl-ink);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-result-badge.critical-success {
       background: var(--judgment-critical-success);
-      color: #000;
+      color: var(--cl-ink);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-result-badge.perfect {
       background: var(--judgment-perfect);
-      color: #000;
+      color: var(--cl-ink);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-result-badge.success {
       background: var(--judgment-success);
-      color: #000;
+      color: var(--cl-ink);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-result-badge.failure {
       background: var(--judgment-failure);
-      color: #fff;
+      color: var(--cl-text);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-result-badge.critical-failure {
       background: var(--judgment-critical-failure);
-      color: #fff;
+      color: var(--cl-text);
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-toggle {
@@ -959,14 +959,14 @@
 
     /* 判定请求样式 */
     :where(.crypt-lord-judgment-mount) .judgment-request {
-      background: rgba(0, 0, 0, 0.3);
+      background: color-mix(in srgb, var(--cl-ink) 30%, transparent);
       /* 从 0.2 增加到 0.3，减少透明度 */
     }
 
     /* 原始信息区域样式 */
     :where(.crypt-lord-judgment-mount) .judgment-raw-info {
-      background: linear-gradient(135deg, rgba(139, 69, 19, 0.15) 0%, rgba(90, 61, 43, 0.2) 100%);
-      border: 1px solid rgba(139, 69, 19, 0.3);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-brass) 15%, transparent) 0%, color-mix(in srgb, var(--cl-brass) 20%, transparent) 100%);
+      border: 1px solid color-mix(in srgb, var(--cl-brass) 30%, transparent);
       border-radius: 4px;
     }
 
@@ -980,27 +980,27 @@
       font-size: 12px;
       color: var(--judgment-text-primary);
       padding: 4px 8px;
-      background: rgba(0, 0, 0, 0.2);
+      background: color-mix(in srgb, var(--cl-ink) 20%, transparent);
       border-radius: 3px;
-      border-left: 2px solid rgba(139, 69, 19, 0.5);
+      border-left: 2px solid color-mix(in srgb, var(--cl-brass) 50%, transparent);
     }
 
     /* 高亮先攻结果 */
     :where(.crypt-lord-judgment-mount) .raw-info-line.highlight-initiative {
-      background: linear-gradient(135deg, rgba(255, 215, 0, 0.2) 0%, rgba(255, 140, 0, 0.15) 100%);
-      border-left-color: #ffd700;
-      color: #ffd700;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-brass) 20%, transparent) 0%, color-mix(in srgb, var(--cl-brass) 15%, transparent) 100%);
+      border-left-color: var(--cl-brass);
+      color: var(--cl-brass);
       font-weight: bold;
-      box-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
+      box-shadow: 0 0 10px color-mix(in srgb, var(--cl-brass) 30%, transparent);
     }
 
     /* 高亮判定结果 */
     :where(.crypt-lord-judgment-mount) .raw-info-line.highlight-result {
-      background: linear-gradient(135deg, rgba(30, 144, 255, 0.2) 0%, rgba(100, 149, 237, 0.15) 100%);
-      border-left-color: #1e90ff;
-      color: #87ceeb;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-info) 20%, transparent) 0%, color-mix(in srgb, var(--cl-info) 15%, transparent) 100%);
+      border-left-color: var(--cl-info);
+      color: var(--cl-info);
       font-weight: bold;
-      box-shadow: 0 0 10px rgba(30, 144, 255, 0.3);
+      box-shadow: 0 0 10px color-mix(in srgb, var(--cl-info) 30%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .request-info {
@@ -1024,7 +1024,7 @@
 
     /* 计算过程样式 */
     :where(.crypt-lord-judgment-mount) .judgment-calculation {
-      background: rgba(0, 0, 0, 0.25);
+      background: color-mix(in srgb, var(--cl-ink) 25%, transparent);
       /* 从 0.15 增加到 0.25 */
     }
 
@@ -1037,46 +1037,46 @@
     }
 
     :where(.crypt-lord-judgment-mount) .calc-step {
-      background: rgba(139, 69, 19, 0.3);
+      background: color-mix(in srgb, var(--cl-brass) 30%, transparent);
       /* 从 0.2 增加到 0.3 */
       padding: 5px;
       /* 从 6px 减小到 5px */
       border-radius: 3px;
       /* 保持 3px */
-      border: 1px solid rgba(139, 69, 19, 0.4);
+      border: 1px solid color-mix(in srgb, var(--cl-brass) 40%, transparent);
       /* 从 0.3 增加到 0.4 */
     }
 
     /* 活力伤害 - 红色主题 */
     :where(.crypt-lord-judgment-mount) .calc-step.damage-vitality {
-      background: linear-gradient(135deg, rgba(220, 20, 60, 0.25) 0%, rgba(139, 0, 0, 0.2) 100%);
-      border: 1px solid rgba(220, 20, 60, 0.5);
-      box-shadow: 0 0 8px rgba(220, 20, 60, 0.3);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-danger) 25%, transparent) 0%, color-mix(in srgb, var(--cl-danger) 20%, transparent) 100%);
+      border: 1px solid color-mix(in srgb, var(--cl-danger) 50%, transparent);
+      box-shadow: 0 0 8px color-mix(in srgb, var(--cl-danger) 30%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .calc-step.damage-vitality .step-label {
-      color: #ff6b6b;
+      color: var(--cl-danger);
     }
 
     :where(.crypt-lord-judgment-mount) .calc-step.damage-vitality .step-value {
-      color: #ff4444;
-      text-shadow: 0 0 8px rgba(220, 20, 60, 0.6);
+      color: var(--cl-danger);
+      text-shadow: 0 0 8px color-mix(in srgb, var(--cl-danger) 60%, transparent);
     }
 
     /* 污染伤害 - 紫色主题 */
     :where(.crypt-lord-judgment-mount) .calc-step.damage-pollution {
-      background: linear-gradient(135deg, rgba(138, 43, 226, 0.25) 0%, rgba(75, 0, 130, 0.2) 100%);
-      border: 1px solid rgba(138, 43, 226, 0.5);
-      box-shadow: 0 0 8px rgba(138, 43, 226, 0.3);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-arcane) 25%, transparent) 0%, color-mix(in srgb, var(--cl-arcane) 20%, transparent) 100%);
+      border: 1px solid color-mix(in srgb, var(--cl-arcane) 50%, transparent);
+      box-shadow: 0 0 8px color-mix(in srgb, var(--cl-arcane) 30%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .calc-step.damage-pollution .step-label {
-      color: #ba68c8;
+      color: var(--cl-arcane);
     }
 
     :where(.crypt-lord-judgment-mount) .calc-step.damage-pollution .step-value {
-      color: #ab47bc;
-      text-shadow: 0 0 8px rgba(138, 43, 226, 0.6);
+      color: var(--cl-arcane);
+      text-shadow: 0 0 8px color-mix(in srgb, var(--cl-arcane) 60%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .step-label {
@@ -1105,8 +1105,8 @@
 
       /* 先攻判定区域 */
       :where(.crypt-lord-judgment-mount) .judgment-initiative {
-        background: linear-gradient(135deg, rgba(255, 215, 0, 0.08) 0%, rgba(139, 69, 19, 0.15) 100%);
-        border: 1px solid rgba(255, 215, 0, 0.3);
+        background: linear-gradient(135deg, color-mix(in srgb, var(--cl-brass) 8%, transparent) 0%, color-mix(in srgb, var(--cl-brass) 15%, transparent) 100%);
+        border: 1px solid color-mix(in srgb, var(--cl-brass) 30%, transparent);
         border-radius: 4px;
         position: relative;
         overflow: hidden;
@@ -1114,29 +1114,29 @@
 
       /* 先攻判定标题 */
       :where(.crypt-lord-judgment-mount) .judgment-initiative h4 {
-        color: #ffd700;
-        text-shadow: 0 0 8px rgba(255, 215, 0, 0.8);
+        color: var(--cl-brass);
+        text-shadow: 0 0 8px color-mix(in srgb, var(--cl-brass) 80%, transparent);
       }
 
       /* 先攻值显示 - 攻方 */
       :where(.crypt-lord-judgment-mount) .calc-step.initiative-attacker {
-        background: linear-gradient(135deg, rgba(255, 69, 0, 0.2) 0%, rgba(255, 140, 0, 0.15) 100%);
-        border-color: rgba(255, 69, 0, 0.5);
-        box-shadow: 0 0 10px rgba(255, 69, 0, 0.3);
+        background: linear-gradient(135deg, color-mix(in srgb, var(--cl-danger) 20%, transparent) 0%, color-mix(in srgb, var(--cl-brass) 15%, transparent) 100%);
+        border-color: color-mix(in srgb, var(--cl-danger) 50%, transparent);
+        box-shadow: 0 0 10px color-mix(in srgb, var(--cl-danger) 30%, transparent);
       }
 
       /* 先攻值显示 - 防方 */
       :where(.crypt-lord-judgment-mount) .calc-step.initiative-defender {
-        background: linear-gradient(135deg, rgba(30, 144, 255, 0.2) 0%, rgba(100, 149, 237, 0.15) 100%);
-        border-color: rgba(30, 144, 255, 0.5);
-        box-shadow: 0 0 10px rgba(30, 144, 255, 0.3);
+        background: linear-gradient(135deg, color-mix(in srgb, var(--cl-info) 20%, transparent) 0%, color-mix(in srgb, var(--cl-info) 15%, transparent) 100%);
+        border-color: color-mix(in srgb, var(--cl-info) 50%, transparent);
+        box-shadow: 0 0 10px color-mix(in srgb, var(--cl-info) 30%, transparent);
       }
 
       /* 先攻结果容器 */
       :where(.crypt-lord-judgment-mount) .initiative-result-container {
         margin-top: 12px;
         padding-top: 12px;
-        border-top: 1px solid rgba(255, 215, 0, 0.3);
+        border-top: 1px solid color-mix(in srgb, var(--cl-brass) 30%, transparent);
       }
 
       /* 先攻结果横幅 - 基础样式 */
@@ -1155,13 +1155,13 @@
       /* 抢占先机 - 金色闪电主题 */
       :where(.crypt-lord-judgment-mount) .initiative-result-banner.seize-initiative {
         background: linear-gradient(135deg,
-          rgba(255, 215, 0, 0.3) 0%,
-          rgba(255, 165, 0, 0.25) 50%,
-          rgba(255, 215, 0, 0.3) 100%);
-        border: 2px solid #ffd700;
+          color-mix(in srgb, var(--cl-brass) 30%, transparent) 0%,
+          color-mix(in srgb, var(--cl-brass) 25%, transparent) 50%,
+          color-mix(in srgb, var(--cl-brass) 30%, transparent) 100%);
+        border: 2px solid var(--cl-brass);
         box-shadow:
-          0 0 20px rgba(255, 215, 0, 0.6),
-          inset 0 0 20px rgba(255, 215, 0, 0.2);
+          0 0 20px color-mix(in srgb, var(--cl-brass) 60%, transparent),
+          inset 0 0 20px color-mix(in srgb, var(--cl-brass) 20%, transparent);
       }
 
       /* 抢占先机 - 闪电动画背景 */
@@ -1174,7 +1174,7 @@
         height: 200%;
         background: linear-gradient(45deg,
           transparent 30%,
-          rgba(255, 255, 255, 0.1) 50%,
+          color-mix(in srgb, var(--cl-text) 10%, transparent) 50%,
           transparent 70%);
         animation: lightning-sweep 2s ease-in-out infinite;
       }
@@ -1182,13 +1182,13 @@
       /* 攻守逆转 - 蓝色旋转主题 */
       :where(.crypt-lord-judgment-mount) .initiative-result-banner.reverse-initiative {
         background: linear-gradient(135deg,
-          rgba(30, 144, 255, 0.3) 0%,
-          rgba(100, 149, 237, 0.25) 50%,
-          rgba(30, 144, 255, 0.3) 100%);
-        border: 2px solid #1e90ff;
+          color-mix(in srgb, var(--cl-info) 30%, transparent) 0%,
+          color-mix(in srgb, var(--cl-info) 25%, transparent) 50%,
+          color-mix(in srgb, var(--cl-info) 30%, transparent) 100%);
+        border: 2px solid var(--cl-info);
         box-shadow:
-          0 0 20px rgba(30, 144, 255, 0.6),
-          inset 0 0 20px rgba(30, 144, 255, 0.2);
+          0 0 20px color-mix(in srgb, var(--cl-info) 60%, transparent),
+          inset 0 0 20px color-mix(in srgb, var(--cl-info) 20%, transparent);
       }
 
       /* 攻守逆转 - 旋转动画背景 */
@@ -1201,9 +1201,9 @@
         height: 150%;
         background: conic-gradient(from 0deg,
           transparent 0deg,
-          rgba(255, 255, 255, 0.1) 30deg,
+          color-mix(in srgb, var(--cl-text) 10%, transparent) 30deg,
           transparent 60deg,
-          rgba(255, 255, 255, 0.1) 210deg,
+          color-mix(in srgb, var(--cl-text) 10%, transparent) 210deg,
           transparent 240deg);
         transform: translate(-50%, -50%);
         animation: reverse-spin 3s linear infinite;
@@ -1221,19 +1221,19 @@
       }
 
       :where(.crypt-lord-judgment-mount) .seize-initiative .initiative-result-text {
-        color: #ffd700;
+        color: var(--cl-brass);
         text-shadow:
-          0 0 10px rgba(255, 215, 0, 1),
-          0 0 20px rgba(255, 215, 0, 0.8),
-          0 0 30px rgba(255, 215, 0, 0.6);
+          0 0 10px var(--cl-brass),
+          0 0 20px color-mix(in srgb, var(--cl-brass) 80%, transparent),
+          0 0 30px color-mix(in srgb, var(--cl-brass) 60%, transparent);
       }
 
       :where(.crypt-lord-judgment-mount) .reverse-initiative .initiative-result-text {
-        color: #1e90ff;
+        color: var(--cl-info);
         text-shadow:
-          0 0 10px rgba(30, 144, 255, 1),
-          0 0 20px rgba(30, 144, 255, 0.8),
-          0 0 30px rgba(30, 144, 255, 0.6);
+          0 0 10px var(--cl-info),
+          0 0 20px color-mix(in srgb, var(--cl-info) 80%, transparent),
+          0 0 30px color-mix(in srgb, var(--cl-info) 60%, transparent);
       }
 
       /* 装饰图标 - 左右两侧 */
@@ -1254,11 +1254,11 @@
       }
 
       :where(.crypt-lord-judgment-mount) .seize-initiative .initiative-decor {
-        filter: drop-shadow(0 0 8px rgba(255, 215, 0, 0.8));
+        filter: drop-shadow(0 0 8px color-mix(in srgb, var(--cl-brass) 80%, transparent));
       }
 
       :where(.crypt-lord-judgment-mount) .reverse-initiative .initiative-decor {
-        filter: drop-shadow(0 0 8px rgba(30, 144, 255, 0.8));
+        filter: drop-shadow(0 0 8px color-mix(in srgb, var(--cl-info) 80%, transparent));
       }
 
       /* 动画定义 */
@@ -1334,20 +1334,20 @@
     :where(.crypt-lord-judgment-mount) .highlight {
       color: var(--judgment-accent-gold);
       font-weight: bold;
-      text-shadow: 0 0 8px rgba(218, 165, 32, 0.5);
+      text-shadow: 0 0 8px color-mix(in srgb, var(--cl-brass) 50%, transparent);
       padding: 0 2px;
       border-radius: 2px;
-      background: rgba(218, 165, 32, 0.1);
+      background: color-mix(in srgb, var(--cl-brass) 10%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .highlight-number {
       color: var(--fate-blessing-primary);
       font-weight: bold;
       font-family: 'Courier New', monospace;
-      text-shadow: 0 0 10px rgba(255, 215, 0, 0.6);
+      text-shadow: 0 0 10px color-mix(in srgb, var(--cl-brass) 60%, transparent);
       padding: 0 3px;
       border-radius: 3px;
-      background: rgba(255, 215, 0, 0.1);
+      background: color-mix(in srgb, var(--cl-brass) 10%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .highlight-success {
@@ -1411,7 +1411,7 @@
 
     /* 状态更新样式 */
     :where(.crypt-lord-judgment-mount) .judgment-status-updates {
-      background: rgba(0, 0, 0, 0.3);
+      background: color-mix(in srgb, var(--cl-ink) 30%, transparent);
       /* 从 0.2 增加到 0.3 */
     }
 
@@ -1441,12 +1441,12 @@
 
     /* 先攻判定样式 */
     :where(.crypt-lord-judgment-mount) .judgment-initiative {
-      background: rgba(0, 0, 0, 0.15);
+      background: color-mix(in srgb, var(--cl-ink) 15%, transparent);
     }
 
     /* 对抗判定样式 - VS对称布局 */
     :where(.crypt-lord-judgment-mount) .judgment-combat {
-      background: rgba(0, 0, 0, 0.25);
+      background: color-mix(in srgb, var(--cl-ink) 25%, transparent);
       /* 从 0.15 增加到 0.25 */
     }
 
@@ -1461,7 +1461,7 @@
     :where(.crypt-lord-judgment-mount) .combat-side {
       padding: var(--judgment-spacing-sm);
       border-radius: var(--judgment-border-radius);
-      background: rgba(0, 0, 0, 0.3);
+      background: color-mix(in srgb, var(--cl-ink) 30%, transparent);
       /* 从 0.2 增加到 0.3 */
     }
 
@@ -1513,7 +1513,7 @@
 
     :where(.crypt-lord-judgment-mount) .combat-side.winner .combat-side-value {
       color: var(--judgment-accent-gold);
-      text-shadow: 0 0 10px rgba(218, 165, 32, 0.5);
+      text-shadow: 0 0 10px color-mix(in srgb, var(--cl-brass) 50%, transparent);
     }
 
     /* 伤害标签 */
@@ -1521,13 +1521,13 @@
       display: inline-block;
       padding: 3px 10px;
       /* 从 4px 12px 减小到 3px 10px */
-      background: linear-gradient(135deg, rgba(220, 20, 60, 0.8) 0%, rgba(139, 0, 0, 0.8) 100%);
-      color: #fff;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-danger) 80%, transparent) 0%, color-mix(in srgb, var(--cl-danger) 14%, var(--cl-ink-2)) 100%);
+      color: var(--cl-ink);
       font-size: 14px;
       /* 从 16px 减小到 14px */
       font-weight: bold;
       border-radius: 4px;
-      box-shadow: 0 2px 8px rgba(220, 20, 60, 0.4);
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-danger) 40%, transparent);
       animation: damage-float 1s ease-in-out infinite;
     }
 
@@ -1572,12 +1572,12 @@
     /* 正向变动 - 明亮绿色 */
     :where(.crypt-lord-judgment-mount) .status-change-item.positive {
       background: linear-gradient(135deg,
-        rgba(144, 238, 144, 0.25) 0%,
-        rgba(34, 139, 34, 0.25) 100%);
-      border: 1px solid rgba(144, 238, 144, 0.6);
-      color: #90ee90;
-      box-shadow: 0 2px 8px rgba(144, 238, 144, 0.3),
-        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        color-mix(in srgb, var(--cl-sage) 25%, transparent) 0%,
+        color-mix(in srgb, var(--cl-sage) 25%, transparent) 100%);
+      border: 1px solid color-mix(in srgb, var(--cl-sage) 60%, transparent);
+      color: var(--cl-sage);
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-sage) 30%, transparent),
+        inset 0 1px 0 color-mix(in srgb, var(--cl-text) 10%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .status-change-item.positive::before {
@@ -1588,7 +1588,7 @@
       width: 200%;
       height: 200%;
       background: radial-gradient(circle,
-        rgba(144, 238, 144, 0.4) 0%,
+        color-mix(in srgb, var(--cl-sage) 40%, transparent) 0%,
         transparent 60%);
       animation: positive-glow 2s ease-in-out infinite;
       pointer-events: none;
@@ -1611,11 +1611,11 @@
     /* 负向变动 - 锐利红色 */
     :where(.crypt-lord-judgment-mount) .status-change-item.negative {
       background: linear-gradient(135deg,
-        rgba(220, 20, 60, 0.35) 0%,
-        rgba(139, 0, 0, 0.35) 100%);
-      border: 1px solid rgba(220, 20, 60, 0.7);
-      color: #ff6b6b;
-      box-shadow: 0 2px 8px rgba(220, 20, 60, 0.4),
+        color-mix(in srgb, var(--cl-danger) 35%, transparent) 0%,
+        color-mix(in srgb, var(--cl-danger) 35%, transparent) 100%);
+      border: 1px solid color-mix(in srgb, var(--cl-danger) 70%, transparent);
+      color: var(--cl-danger);
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-danger) 40%, transparent),
         inset 0 -1px 0 rgba(0, 0, 0, 0.2);
     }
 
@@ -1628,7 +1628,7 @@
       height: 100%;
       background: linear-gradient(180deg,
         transparent 0%,
-        rgba(0, 0, 0, 0.2) 100%);
+        color-mix(in srgb, var(--cl-ink) 20%, transparent) 100%);
       animation: negative-drip 1.5s ease-in-out infinite;
       pointer-events: none;
     }
@@ -1671,7 +1671,7 @@
 
     /* 伤害计算样式 */
     :where(.crypt-lord-judgment-mount) .judgment-damage {
-      background: rgba(139, 0, 0, 0.1);
+      background: color-mix(in srgb, var(--cl-danger) 10%, transparent);
     }
 
     /* 移除大成功的单个粒子特效，改用JS生成的多粒子爆发 */
@@ -1737,93 +1737,93 @@
 
     /* 通用正向/负向样式（作为后备） */
     :where(.crypt-lord-judgment-mount) .status-change.positive {
-      background: linear-gradient(135deg, rgba(144, 238, 144, 0.3) 0%, rgba(144, 238, 144, 0.1) 100%);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-sage) 30%, transparent) 0%, color-mix(in srgb, var(--cl-sage) 10%, transparent) 100%);
       color: var(--judgment-positive);
       border: 2px solid var(--judgment-positive);
-      box-shadow: 0 2px 8px rgba(144, 238, 144, 0.2);
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-sage) 20%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .status-change.negative {
-      background: linear-gradient(135deg, rgba(255, 107, 107, 0.3) 0%, rgba(255, 107, 107, 0.1) 100%);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-danger) 30%, transparent) 0%, color-mix(in srgb, var(--cl-danger) 10%, transparent) 100%);
       color: var(--judgment-negative);
       border: 2px solid var(--judgment-negative);
-      box-shadow: 0 2px 8px rgba(255, 107, 107, 0.2);
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-danger) 20%, transparent);
     }
 
     /* === 活力主题 - 红橙色系（生命力）=== */
     :where(.crypt-lord-judgment-mount) .status-change.attr-vitality {
-      background: linear-gradient(135deg, rgba(255, 99, 71, 0.25) 0%, rgba(255, 140, 0, 0.15) 100%);
-      border: 2px solid rgba(255, 99, 71, 0.6);
-      box-shadow: 0 2px 8px rgba(255, 99, 71, 0.3);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-danger) 25%, transparent) 0%, color-mix(in srgb, var(--cl-brass) 15%, transparent) 100%);
+      border: 2px solid color-mix(in srgb, var(--cl-danger) 60%, transparent);
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-danger) 30%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .status-change.attr-vitality.positive {
-      color: #ff6347;
+      color: var(--cl-danger);
       /* 番茄红 */
-      border-color: #ff6347;
+      border-color: var(--cl-danger);
     }
 
     :where(.crypt-lord-judgment-mount) .status-change.attr-vitality.negative {
-      color: #dc143c;
+      color: var(--cl-danger);
       /* 深红色 */
-      border-color: #dc143c;
+      border-color: var(--cl-danger);
     }
 
     /* === 灵性主题 - 紫色系（神秘力量）=== */
     :where(.crypt-lord-judgment-mount) .status-change.attr-spirituality {
-      background: linear-gradient(135deg, rgba(138, 43, 226, 0.25) 0%, rgba(147, 112, 219, 0.15) 100%);
-      border: 2px solid rgba(138, 43, 226, 0.6);
-      box-shadow: 0 2px 8px rgba(138, 43, 226, 0.3);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-arcane) 25%, transparent) 0%, color-mix(in srgb, var(--cl-arcane) 15%, transparent) 100%);
+      border: 2px solid color-mix(in srgb, var(--cl-arcane) 60%, transparent);
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-arcane) 30%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .status-change.attr-spirituality.positive {
-      color: #9370db;
+      color: var(--cl-arcane);
       /* 中紫色 */
-      border-color: #9370db;
+      border-color: var(--cl-arcane);
     }
 
     :where(.crypt-lord-judgment-mount) .status-change.attr-spirituality.negative {
-      color: #8a2be2;
+      color: var(--cl-arcane);
       /* 蓝紫色 */
-      border-color: #8a2be2;
+      border-color: var(--cl-arcane);
     }
 
     /* === 理智主题 - 蓝色系（冷静理性）=== */
     :where(.crypt-lord-judgment-mount) .status-change.attr-sanity {
-      background: linear-gradient(135deg, rgba(70, 130, 180, 0.25) 0%, rgba(100, 149, 237, 0.15) 100%);
-      border: 2px solid rgba(70, 130, 180, 0.6);
-      box-shadow: 0 2px 8px rgba(70, 130, 180, 0.3);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-info) 25%, transparent) 0%, color-mix(in srgb, var(--cl-info) 15%, transparent) 100%);
+      border: 2px solid color-mix(in srgb, var(--cl-info) 60%, transparent);
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-info) 30%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .status-change.attr-sanity.positive {
-      color: #6495ed;
+      color: var(--cl-info);
       /* 矢车菊蓝 */
-      border-color: #6495ed;
+      border-color: var(--cl-info);
     }
 
     :where(.crypt-lord-judgment-mount) .status-change.attr-sanity.negative {
-      color: #4682b4;
+      color: var(--cl-info);
       /* 钢青色 */
-      border-color: #4682b4;
+      border-color: var(--cl-info);
     }
 
     /* === 人性主题 - 金色系（人性光辉）=== */
     :where(.crypt-lord-judgment-mount) .status-change.attr-humanity {
-      background: linear-gradient(135deg, rgba(218, 165, 32, 0.25) 0%, rgba(255, 215, 0, 0.15) 100%);
-      border: 2px solid rgba(218, 165, 32, 0.6);
-      box-shadow: 0 2px 8px rgba(218, 165, 32, 0.3);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-brass) 25%, transparent) 0%, color-mix(in srgb, var(--cl-brass) 15%, transparent) 100%);
+      border: 2px solid color-mix(in srgb, var(--cl-brass) 60%, transparent);
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-brass) 30%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .status-change.attr-humanity.positive {
-      color: #daa520;
+      color: var(--cl-brass);
       /* 金麒麟色 */
-      border-color: #daa520;
+      border-color: var(--cl-brass);
     }
 
     :where(.crypt-lord-judgment-mount) .status-change.attr-humanity.negative {
-      color: #b8860b;
+      color: var(--cl-brass);
       /* 暗金色 */
-      border-color: #b8860b;
+      border-color: var(--cl-brass);
     }
 
     /* 悬停效果增强 */
@@ -1833,19 +1833,19 @@
     }
 
     :where(.crypt-lord-judgment-mount) .status-change.attr-vitality:hover {
-      box-shadow: 0 4px 16px rgba(255, 99, 71, 0.5);
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--cl-danger) 50%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .status-change.attr-spirituality:hover {
-      box-shadow: 0 4px 16px rgba(138, 43, 226, 0.5);
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--cl-arcane) 50%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .status-change.attr-sanity:hover {
-      box-shadow: 0 4px 16px rgba(70, 130, 180, 0.5);
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--cl-info) 50%, transparent);
     }
 
     :where(.crypt-lord-judgment-mount) .status-change.attr-humanity:hover {
-      box-shadow: 0 4px 16px rgba(218, 165, 32, 0.5);
+      box-shadow: 0 4px 16px color-mix(in srgb, var(--cl-brass) 50%, transparent);
     }
 
     /* 响应式设计 */
@@ -2031,7 +2031,7 @@
       width: 100%;
       padding: var(--judgment-spacing-sm);
       margin-top: var(--judgment-spacing-sm);
-      background: rgba(139, 69, 19, 0.3);
+      background: color-mix(in srgb, var(--cl-brass) 30%, transparent);
       border: 1px solid var(--judgment-border-color);
       border-radius: 4px;
       color: var(--judgment-text-primary);
@@ -2041,7 +2041,7 @@
     }
 
     :where(.crypt-lord-judgment-mount) .judgment-expand-btn:hover {
-      background: rgba(139, 69, 19, 0.5);
+      background: color-mix(in srgb, var(--cl-brass) 50%, transparent);
     }
 
     /* 触摸设备优化 */
@@ -2079,13 +2079,13 @@
 
       /* 添加触摸反馈效果 */
       :where(.crypt-lord-judgment-mount) .judgment-header:active {
-        background: rgba(139, 69, 19, 0.3);
+        background: color-mix(in srgb, var(--cl-brass) 30%, transparent);
         transform: scale(0.98);
       }
 
       :where(.crypt-lord-judgment-mount) .judgment-block:active {
         border-color: var(--judgment-accent-gold);
-        box-shadow: 0 4px 12px rgba(218, 165, 32, 0.3);
+        box-shadow: 0 4px 12px color-mix(in srgb, var(--cl-brass) 30%, transparent);
       }
 
       /* 禁用tap高亮 */
@@ -2122,12 +2122,12 @@
 .crypt-lord-judgment-mount { min-width: 0; margin: 12px 0 8px; }
 [data-crypt-lord-judgment-source] { display: none !important; }
 :where(.crypt-lord-judgment-mount) .crypt-lord-judgment-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; }
-:where(.crypt-lord-judgment-mount) .crypt-lord-judgment-controls button { border: 1px solid #6c756e; border-radius: 4px; padding: 5px 8px; color: #e9eee9; background: #303a35; cursor: pointer; }
+:where(.crypt-lord-judgment-mount) .crypt-lord-judgment-controls button { border: 1px solid var(--cl-line-strong); border-radius: 4px; padding: 5px 8px; color: var(--cl-text); background: var(--cl-ink-3); cursor: pointer; }
 :where(.crypt-lord-judgment-mount) .crypt-lord-judgment-controls label { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
 :where(.crypt-lord-judgment-mount) .crypt-lord-judgment-raw pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
 .crypt-lord-judgment-mount .judgment-header { min-width: 0; flex-wrap: wrap; height: auto; min-height: 44px; }
 .crypt-lord-judgment-mount .judgment-header [role="button"]:focus-visible,
-    .crypt-lord-judgment-mount .judgment-header:focus-visible { outline: 2px solid #99c6b0; outline-offset: 2px; }
+    .crypt-lord-judgment-mount .judgment-header:focus-visible { outline: 2px solid var(--cl-sage); outline-offset: 2px; }
 .crypt-lord-judgment-mount .judgment-title,
     .crypt-lord-judgment-mount .judgment-scenario,
     .crypt-lord-judgment-mount .info-value,

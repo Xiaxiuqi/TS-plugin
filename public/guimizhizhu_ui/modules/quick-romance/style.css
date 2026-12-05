@@ -1,7 +1,7 @@
 .crypt-lord-quick-romance, .crypt-lord-quick-romance * { box-sizing: border-box; }
-.crypt-lord-quick-romance { position: fixed; z-index: 2147482991; top: 5%; left: 50%; display: none; flex-direction: column; width: min(820px, calc(100vw - 20px)); height: min(760px, calc(100vh - 30px)); transform: translateX(-50%); border: 1px solid #a5607a; border-radius: 6px; background: #22232a; color: #f1edf0; box-shadow: 0 18px 50px #000b; font: 13px/1.5 "Microsoft YaHei", sans-serif; }
+.crypt-lord-quick-romance { position: fixed; z-index: 2147482991; top: 5%; left: 50%; display: none; flex-direction: column; width: min(820px, calc(100vw - 20px)); height: min(760px, calc(100vh - 30px)); transform: translateX(-50%); border: 1px solid var(--cl-danger); border-radius: 6px; background: var(--cl-ink-2); color: var(--cl-text); box-shadow: 0 18px 50px #000b; font: 13px/1.5 "Microsoft YaHei", sans-serif; }
 .crypt-lord-quick-romance[data-open="true"] { display: flex; }
-.crypt-lord-quick-romance header { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid #5a4250; color: #f0a9c2; cursor: move; user-select: none; touch-action: none; }
+.crypt-lord-quick-romance header { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--cl-line-strong); color: var(--cl-danger); cursor: move; user-select: none; touch-action: none; }
 .crypt-lord-quick-romance header strong { flex: 1; }
 .crypt-lord-quick-romance header button { width: 32px; height: 30px; padding: 0; font-size: 17px; line-height: 1; }
 .crypt-lord-quick-romance__body, .crypt-lord-quick-romance__config { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; }
@@ -9,30 +9,30 @@
 .crypt-lord-quick-romance__config { overflow: auto; }
 .crypt-lord-quick-romance__cards { display: flex; gap: 8px; overflow-x: auto; flex: 0 0 auto; }
 .crypt-lord-quick-romance__cards:empty { display: none; }
-.crypt-lord-quick-romance__card { flex: 0 0 auto; width: 240px; border: 1px solid #5a4a55; border-radius: 6px; padding: 6px 9px; background: #2c2a33; }
-.crypt-lord-quick-romance__card strong { color: #f0a9c2; }
+.crypt-lord-quick-romance__card { flex: 0 0 auto; width: 240px; border: 1px solid var(--cl-line-strong); border-radius: 6px; padding: 6px 9px; background: var(--cl-ink-2); }
+.crypt-lord-quick-romance__card strong { color: var(--cl-danger); }
 .crypt-lord-quick-romance__attrs { font-size: 12px; white-space: nowrap; }
-.crypt-lord-quick-romance__tags { font-size: 12px; color: #b9c9d8; overflow-wrap: anywhere; }
-.crypt-lord-quick-romance__chat { flex: 1; min-height: 120px; overflow: auto; border: 1px solid #4b4550; border-radius: 6px; padding: 8px; background: #1b1c21; }
-.crypt-lord-quick-romance__bubble { margin-bottom: 8px; padding: 7px 9px; border-radius: 6px; background: #2a2b31; }
-.crypt-lord-quick-romance__bubble.is-user { background: #3a2f38; }
-.crypt-lord-quick-romance__bubble.is-preview { border: 1px dashed #66707a; background: #222b31; }
-.crypt-lord-quick-romance__bubble small { color: #d6a4b6; }
+.crypt-lord-quick-romance__tags { font-size: 12px; color: var(--cl-text); overflow-wrap: anywhere; }
+.crypt-lord-quick-romance__chat { flex: 1; min-height: 120px; overflow: auto; border: 1px solid var(--cl-line-strong); border-radius: 6px; padding: 8px; background: var(--cl-ink); }
+.crypt-lord-quick-romance__bubble { margin-bottom: 8px; padding: 7px 9px; border-radius: 6px; background: var(--cl-ink-2); }
+.crypt-lord-quick-romance__bubble.is-user { background: var(--cl-ink-3); }
+.crypt-lord-quick-romance__bubble.is-preview { border: 1px dashed var(--cl-line-strong); background: var(--cl-ink-2); }
+.crypt-lord-quick-romance__bubble small { color: var(--cl-danger); }
 .crypt-lord-quick-romance__bubble p { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
 .crypt-lord-quick-romance details { margin-top: 4px; }
-.crypt-lord-quick-romance summary { cursor: pointer; font-size: 12px; color: #a9b0b8; }
-.crypt-lord-quick-romance pre { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; color: #c5cad0; }
+.crypt-lord-quick-romance summary { cursor: pointer; font-size: 12px; color: var(--cl-text-soft); }
+.crypt-lord-quick-romance pre { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--cl-text); }
 .crypt-lord-quick-romance__actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.crypt-lord-quick-romance__field { display: flex; flex-direction: column; gap: 4px; color: #c8ccd2; }
-.crypt-lord-quick-romance__muted { color: #9aa1a8; margin: 0; }
-.crypt-lord-quick-romance__status { min-height: 30px; border-top: 1px solid #4b4550; padding: 5px 14px; color: #b9d7ad; overflow-wrap: anywhere; }
-.crypt-lord-quick-romance__status[data-error="true"] { color: #ffaaaa; }
-.crypt-lord-quick-romance button, .crypt-lord-quick-romance input, .crypt-lord-quick-romance textarea { border: 1px solid #7a5d6c; border-radius: 4px; background: #33323a; color: #f1edf0; padding: 6px 10px; font: inherit; max-width: 100%; }
+.crypt-lord-quick-romance__field { display: flex; flex-direction: column; gap: 4px; color: var(--cl-text); }
+.crypt-lord-quick-romance__muted { color: var(--cl-text-soft); margin: 0; }
+.crypt-lord-quick-romance__status { min-height: 30px; border-top: 1px solid var(--cl-line-strong); padding: 5px 14px; color: var(--cl-sage); overflow-wrap: anywhere; }
+.crypt-lord-quick-romance__status[data-error="true"] { color: var(--cl-danger); }
+.crypt-lord-quick-romance button, .crypt-lord-quick-romance input, .crypt-lord-quick-romance textarea { border: 1px solid var(--cl-line-strong); border-radius: 4px; background: var(--cl-field); color: var(--cl-text); padding: 6px 10px; font: inherit; max-width: 100%; }
 .crypt-lord-quick-romance textarea { width: 100%; resize: vertical; }
 .crypt-lord-quick-romance button { cursor: pointer; }
-.crypt-lord-quick-romance button:hover:not(:disabled) { background: #573e4c; }
+.crypt-lord-quick-romance button:hover:not(:disabled) { background: var(--cl-ink-3); }
 .crypt-lord-quick-romance button:disabled { opacity: .45; cursor: not-allowed; }
-.crypt-lord-quick-romance button:focus-visible, .crypt-lord-quick-romance summary:focus-visible { outline: 2px solid #8edcc8; outline-offset: 2px; }
+.crypt-lord-quick-romance button:focus-visible, .crypt-lord-quick-romance summary:focus-visible { outline: 2px solid var(--cl-sage); outline-offset: 2px; }
 @media (max-width: 600px) {
   .crypt-lord-quick-romance { top: 8px; left: 8px; width: calc(100vw - 16px); height: calc(100vh - 16px); transform: none; }
   .crypt-lord-quick-romance__card { width: 200px; }

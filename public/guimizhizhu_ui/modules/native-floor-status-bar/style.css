@@ -1,33 +1,21 @@
 .crypt-lord-native-floor-status-bar {
-  --cl-gold: #daa520;
-  --cl-bronze: #8b4513;
-  --cl-border: #5a3d2b;
-  --cl-panel: #1a1610;
-  --cl-panel-soft: #261f16;
-  --cl-text: #f5deb3;
-  --cl-muted: #bda98a;
+  --cl-gold: var(--cl-brass);
+  --cl-bronze: var(--cl-brass);
+  --cl-border: var(--cl-line-strong);
+  --cl-panel: var(--cl-ink-2);
+  --cl-panel-soft: var(--cl-ink-2);
+  --cl-muted: var(--cl-text-soft);
   --cl-shadow: rgba(0, 0, 0, .45);
   box-sizing: border-box;
   width: 100%;
   margin: 10px 0 4px;
   overflow: hidden;
-  border: 1px solid rgba(218, 165, 32, .45);
+  border: 1px solid color-mix(in srgb, var(--cl-brass) 45%, transparent);
   border-radius: 6px;
   color: var(--cl-text);
   background: var(--cl-panel);
-  box-shadow: 0 8px 22px var(--cl-shadow), inset 0 1px rgba(255, 255, 255, .04);
+  box-shadow: 0 8px (0, 0, 0, .28), inset 0 1px color-mix(in srgb, var(--cl-text) 4%, transparent);
   font: 13px/1.45 "Noto Serif SC", "Microsoft YaHei", serif;
-}
-
-.crypt-lord-native-floor-status-bar[data-theme="light"] {
-  --cl-gold: #9a5c25;
-  --cl-bronze: #704119;
-  --cl-border: #a47d50;
-  --cl-panel: #ebe0ca;
-  --cl-panel-soft: #dacaae;
-  --cl-text: #2b2118;
-  --cl-muted: #67513d;
-  --cl-shadow: rgba(63, 41, 20, .22);
 }
 
 .crypt-lord-native-floor-status-bar *,
@@ -46,7 +34,7 @@
   padding: 9px 12px;
 }
 
-.crypt-lord-native-floor-status-bar__header { border-bottom: 1px solid rgba(218, 165, 32, .2); }
+.crypt-lord-native-floor-status-bar__header { border-bottom: 1px solid color-mix(in srgb, var(--cl-brass) 20%, transparent); }
 .crypt-lord-native-floor-status-bar__heading { display: flex; min-width: 0; flex-direction: column; }
 .crypt-lord-native-floor-status-bar__title { color: var(--cl-gold); font-size: 14px; }
 .crypt-lord-native-floor-status-bar__floor { color: var(--cl-muted); font-size: 11px; }
@@ -75,17 +63,17 @@
   justify-content: center;
   gap: 3px;
   padding: 8px 12px;
-  border-right: 1px solid rgba(218, 165, 32, .14);
+  border-right: 1px solid color-mix(in srgb, var(--cl-brass) 14%, transparent);
   text-align: center;
 }
 .crypt-lord-native-floor-status-bar__status-item:last-child { border-right: 0; }
 .crypt-lord-native-floor-status-bar__label { color: var(--cl-muted); font-size: 11px; }
 .crypt-lord-native-floor-status-bar__value { max-width: 100%; overflow-wrap: anywhere; color: var(--cl-text); font-size: 14px; }
-.crypt-lord-native-floor-status-bar__progress { display: block; width: min(150px, 100%); height: 7px; overflow: hidden; border: 1px solid rgba(218, 165, 32, .32); border-radius: 6px; background: rgba(0, 0, 0, .32); }
-.crypt-lord-native-floor-status-bar__progress-fill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #1a5f7a, #daa520, #a43838); transition: width .35s ease; }
+.crypt-lord-native-floor-status-bar__progress { display: block; width: min(150px, 100%); height: 7px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--cl-brass) 32%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--cl-ink) 32%, transparent); }
+.crypt-lord-native-floor-status-bar__progress-fill { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--cl-info), var(--cl-brass), var(--cl-danger)); transition: width .35s ease; }
 .crypt-lord-native-floor-status-bar__battle-exp { color: var(--cl-muted); font-size: 10px; }
 
-.crypt-lord-native-floor-status-bar__wallet { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 7px 12px; border-top: 1px solid rgba(218, 165, 32, .14); border-bottom: 1px solid rgba(218, 165, 32, .14); background: rgba(0, 0, 0, .08); }
+.crypt-lord-native-floor-status-bar__wallet { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 7px 12px; border-top: 1px solid color-mix(in srgb, var(--cl-brass) 14%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--cl-brass) 14%, transparent); background: color-mix(in srgb, var(--cl-ink) 8%, transparent); }
 .crypt-lord-native-floor-status-bar__wallet-label { flex: 0 0 auto; color: var(--cl-muted); font-size: 11px; }
 .crypt-lord-native-floor-status-bar__wallet-list { display: flex; min-width: 0; flex-wrap: wrap; gap: 3px 8px; }
 .crypt-lord-native-floor-status-bar__wallet-item { color: var(--cl-text); }
@@ -97,8 +85,8 @@
 .crypt-lord-native-floor-status-bar__cashflow > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
 .crypt-lord-native-floor-status-bar__cashflow span { overflow-wrap: anywhere; white-space: pre-wrap; }
 .crypt-lord-native-floor-status-bar__cashflow button { flex: none; }
-.crypt-lord-native-floor-status-bar__gain { color: color-mix(in srgb, var(--cl-text) 55%, #28b89b); }
-.crypt-lord-native-floor-status-bar__loss { color: color-mix(in srgb, var(--cl-text) 55%, #db6683); }
+.crypt-lord-native-floor-status-bar__gain { color: color-mix(in srgb, var(--cl-text) 55%, var(--cl-sage)); }
+.crypt-lord-native-floor-status-bar__loss { color: color-mix(in srgb, var(--cl-text) 55%, var(--cl-danger)); }
 .crypt-lord-native-floor-status-bar__footer { padding-block: 7px; color: var(--cl-muted); font-size: 11px; }
 .crypt-lord-native-floor-status-bar__native-note { flex: 0 0 auto; color: var(--cl-gold); }
 
@@ -108,6 +96,6 @@
   .crypt-lord-native-floor-status-bar__button { flex: 1; padding-inline: 5px; }
   .crypt-lord-native-floor-status-bar__status-grid { grid-template-columns: 1fr 1fr; }
   .crypt-lord-native-floor-status-bar__status-item:nth-child(2) { border-right: 0; }
-  .crypt-lord-native-floor-status-bar__status-item--progress { grid-column: 1 / -1; border-top: 1px solid rgba(218, 165, 32, .14); }
+  .crypt-lord-native-floor-status-bar__status-item--progress { grid-column: 1 / -1; border-top: 1px solid color-mix(in srgb, var(--cl-brass) 14%, transparent); }
   .crypt-lord-native-floor-status-bar__footer { align-items: flex-start; flex-direction: column; gap: 2px; }
 }

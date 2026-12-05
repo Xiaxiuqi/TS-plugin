@@ -96,7 +96,6 @@
     'modules/source-castle/style.css',
     'modules/game-shell/style.css',
     'modules/judgment/style.css',
-    'shared/light-theme.generated.css',
     'shared/unified-theme.css',
   ];
   const managerStyleResource = {

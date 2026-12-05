@@ -1,33 +1,33 @@
 .crypt-lord-theater-console, .crypt-lord-theater-console * { box-sizing: border-box; letter-spacing: 0; }
 .crypt-lord-theater-console {
-  position: fixed; z-index: 2147482990; inset: 0; display: none; background: #0009;
-  color: #e5eee9; font: 14px/1.5 "Microsoft YaHei", sans-serif;
+  position: fixed; z-index: 2147482990; inset: 0; display: none; background: color-mix(in srgb, var(--cl-ink) 60%, transparent);
+  color: var(--cl-text); font: 14px/1.5 "Microsoft YaHei", sans-serif;
 }
 .crypt-lord-theater-console[data-open="true"] { display: block; }
 .crypt-lord-theater-console__dialog {
   position: absolute; top: 50%; left: 50%; display: flex; width: min(860px, calc(100% - 24px));
   height: min(700px, calc(100% - 24px)); flex-direction: column; transform: translate(-50%, -50%);
-  overflow: hidden; border: 1px solid #526459; border-radius: 6px; background: #19251f; box-shadow: 0 18px 52px #0009;
+  overflow: hidden; border: 1px solid var(--cl-line-strong); border-radius: 6px; background: var(--cl-ink-2); box-shadow: 0 18px 52px #0009;
 }
 .crypt-lord-theater-console header {
-  display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #4d5e53; padding: 10px 12px;
-  cursor: move; user-select: none; touch-action: none; background: #24372d;
+  display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--cl-line-strong); padding: 10px 12px;
+  cursor: move; user-select: none; touch-action: none; background: var(--cl-ink-3);
 }
 .crypt-lord-theater-console header div { flex: 1; display: flex; min-width: 0; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .crypt-lord-theater-console header strong { overflow-wrap: anywhere; font-size: 16px; }
-.crypt-lord-theater-console header span { flex: none; color: #ebcc81; font-variant-numeric: tabular-nums; }
+.crypt-lord-theater-console header span { flex: none; color: var(--cl-brass); font-variant-numeric: tabular-nums; }
 .crypt-lord-theater-console button {
-  border: 1px solid #667466; border-radius: 4px; padding: 8px 12px; color: #eef5f0;
-  background: #2b3d32; cursor: pointer; font: inherit; overflow-wrap: anywhere;
+  border: 1px solid var(--cl-line-strong); border-radius: 4px; padding: 8px 12px; color: var(--cl-text);
+  background: var(--cl-ink-3); cursor: pointer; font: inherit; overflow-wrap: anywhere;
 }
-.crypt-lord-theater-console button:hover:not(:disabled) { border-color: #d6b66b; background: #405446; }
-.crypt-lord-theater-console button:focus-visible { outline: 2px solid #e6c16c; outline-offset: 2px; }
+.crypt-lord-theater-console button:hover:not(:disabled) { border-color: var(--cl-brass); background: var(--cl-ink-3); }
+.crypt-lord-theater-console button:focus-visible { outline: 2px solid var(--cl-brass); outline-offset: 2px; }
 .crypt-lord-theater-console button:disabled { cursor: default; opacity: .45; }
 .crypt-lord-theater-console button[hidden] { display: none; }
 .crypt-lord-theater-console header button, .crypt-lord-theater-console footer button { flex: none; width: 32px; height: 32px; padding: 0; font-size: 18px; }
-.crypt-lord-theater-console__tabs { display: flex; flex: none; gap: 5px; border-bottom: 1px solid #4d5e53; padding: 8px 12px; background: #1d2a22; }
-.crypt-lord-theater-console__tabs button { border-color: transparent; color: #b8c8bf; background: transparent; }
-.crypt-lord-theater-console__tabs button.is-active { border-color: #b49d65; color: #ffe3a2; background: #3a4634; }
+.crypt-lord-theater-console__tabs { display: flex; flex: none; gap: 5px; border-bottom: 1px solid var(--cl-line-strong); padding: 8px 12px; background: var(--cl-ink-2); }
+.crypt-lord-theater-console__tabs button { border-color: transparent; color: var(--cl-text); background: transparent; }
+.crypt-lord-theater-console__tabs button.is-active { border-color: var(--cl-brass); color: var(--cl-brass); background: var(--cl-ink-3); }
 .crypt-lord-theater-console__body { position: relative; flex: 1; min-height: 0; overflow: auto; padding: 20px; }
 .crypt-lord-theater-console__body[data-tab="theater"] {
   display: flex; flex-direction: column; justify-content: end;
@@ -35,36 +35,36 @@
 .crypt-lord-theater-console__body[data-tab="arena"] {
   display: flex; flex-direction: column; justify-content: end;
 }
-.crypt-lord-theater-console__prompt { max-width: 600px; margin: 16px auto 22px; color: #f0f3e6; text-align: center; text-shadow: 0 1px 4px #000; }
+.crypt-lord-theater-console__prompt { max-width: 600px; margin: 16px auto 22px; color: var(--cl-text); text-align: center; text-shadow: 0 1px 4px #000; }
 .crypt-lord-theater-console__scene { position: absolute; inset: 0; pointer-events: none; }
 .crypt-lord-theater-console__scene img { width: 100%; height: 100%; display: block; object-fit: cover; }
-.crypt-lord-theater-console__scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, #10231ef2, #10231e30); }
+.crypt-lord-theater-console__scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, color-mix(in srgb, var(--cl-ink-2) 95%, transparent), color-mix(in srgb, var(--cl-ink-3) 19%, transparent)); }
 .crypt-lord-theater-console__body > p, .crypt-lord-theater-console__body > button,
 .crypt-lord-theater-console__body > .crypt-lord-theater-console__actions { position: relative; }
-.crypt-lord-theater-console__image-status { position: absolute; top: 12px; left: 12px; display: flex; align-items: center; gap: 8px; color: #eee6ca; font-size: 12px; }
+.crypt-lord-theater-console__image-status { position: absolute; top: 12px; left: 12px; display: flex; align-items: center; gap: 8px; color: var(--cl-text); font-size: 12px; }
 .crypt-lord-theater-console__image-status button { width: 32px; height: 32px; padding: 0; font-size: 18px; }
 .crypt-lord-theater-console__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; }
-.crypt-lord-theater-console__button.is-primary { border-color: #d7bf77; color: #17261e; background: #e1cc8c; }
-.crypt-lord-theater-console__button.is-primary:hover:not(:disabled) { background: #eddda9; }
+.crypt-lord-theater-console__button.is-primary { border-color: var(--cl-brass); color: var(--cl-ink); background: var(--cl-brass); }
+.crypt-lord-theater-console__button.is-primary:hover:not(:disabled) { background: var(--cl-text); }
 .crypt-lord-theater-console__reforge { display: grid; grid-template-columns: minmax(180px, .85fr) minmax(240px, 1.15fr); gap: 20px; }
 .crypt-lord-theater-console__equipment-list, .crypt-lord-theater-console__altar { min-width: 0; }
-.crypt-lord-theater-console__equipment-list { border-right: 1px solid #526459; padding-right: 20px; }
-.crypt-lord-theater-console__equipment-list h3, .crypt-lord-theater-console__altar h3 { margin: 0 0 10px; color: #e4d39c; font-size: 15px; }
+.crypt-lord-theater-console__equipment-list { border-right: 1px solid var(--cl-line-strong); padding-right: 20px; }
+.crypt-lord-theater-console__equipment-list h3, .crypt-lord-theater-console__altar h3 { margin: 0 0 10px; color: var(--cl-text); font-size: 15px; }
 .crypt-lord-theater-console__equipment { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; text-align: left; }
-.crypt-lord-theater-console__equipment span { flex: none; color: #a9bfb0; font-size: 11px; }
-.crypt-lord-theater-console__equipment.is-selected { border-color: #d7bf77; background: #384e3f; }
-.crypt-lord-theater-console__equipment.is-equipped { color: #9eaca3; text-decoration: line-through; }
-.crypt-lord-theater-console__item-meta { margin: 0 0 12px; color: #b7c9be; }
+.crypt-lord-theater-console__equipment span { flex: none; color: var(--cl-text-soft); font-size: 11px; }
+.crypt-lord-theater-console__equipment.is-selected { border-color: var(--cl-brass); background: var(--cl-ink-3); }
+.crypt-lord-theater-console__equipment.is-equipped { color: var(--cl-text-soft); text-decoration: line-through; }
+.crypt-lord-theater-console__item-meta { margin: 0 0 12px; color: var(--cl-text); }
 .crypt-lord-theater-console__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 18px; }
-.crypt-lord-theater-console__stats span { border-bottom: 1px solid #526459; padding: 6px 0; color: #d8e5dc; }
-.crypt-lord-theater-console__empty { padding: 18px 0; color: #aabcb0; }
-.crypt-lord-theater-console footer { display: flex; align-items: center; gap: 8px; flex: none; min-height: 36px; border-top: 1px solid #4d5e53; padding: 8px 12px; font-size: 12px; color: #d4dbc8; }
+.crypt-lord-theater-console__stats span { border-bottom: 1px solid var(--cl-line-strong); padding: 6px 0; color: var(--cl-text); }
+.crypt-lord-theater-console__empty { padding: 18px 0; color: var(--cl-text-soft); }
+.crypt-lord-theater-console footer { display: flex; align-items: center; gap: 8px; flex: none; min-height: 36px; border-top: 1px solid var(--cl-line-strong); padding: 8px 12px; font-size: 12px; color: var(--cl-text); }
 .crypt-lord-theater-console footer span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   .crypt-lord-theater-console__dialog { width: calc(100% - 16px); height: calc(100% - 16px); }
   .crypt-lord-theater-console__body { padding: 16px; }
   .crypt-lord-theater-console__reforge { grid-template-columns: 1fr; }
-  .crypt-lord-theater-console__equipment-list { border-right: 0; border-bottom: 1px solid #526459; padding-right: 0; padding-bottom: 12px; }
+  .crypt-lord-theater-console__equipment-list { border-right: 0; border-bottom: 1px solid var(--cl-line-strong); padding-right: 0; padding-bottom: 12px; }
   .crypt-lord-theater-console__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .crypt-lord-theater-console__actions > button { width: 100%; }
 }

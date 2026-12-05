@@ -1,12 +1,13 @@
 /*
  * Unified window skin for every Crypt Lord floating panel.
- * Loaded last; it only standardizes frame, header, controls and palette.
- * Module layouts and state colors (danger, success, data levels) are left alone.
+ * Loaded last. Defines the only palette: module stylesheets reference these
+ * variables directly, so switching :root[data-crypt-lord-theme] recolors everything.
  */
 :root {
   --cl-ink: #171b1f;
   --cl-ink-2: #1f252a;
   --cl-ink-3: #283036;
+  --cl-field: #262e35;
   --cl-line: #39434a;
   --cl-line-strong: #55626a;
   --cl-text: #ece6da;
@@ -17,6 +18,8 @@
   --cl-sage: #7fb2a0;
   --cl-sage-soft: #7fb2a01f;
   --cl-danger: #e07a6f;
+  --cl-info: #7fa9c9;
+  --cl-arcane: #b49ad8;
   --cl-radius: 8px;
   --cl-shadow: 0 18px 48px rgba(0, 0, 0, .5), 0 0 0 1px rgba(0, 0, 0, .25);
   --cl-font: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
@@ -25,6 +28,7 @@
   --cl-ink: #f6f2ea;
   --cl-ink-2: #ece6db;
   --cl-ink-3: #e1d9cb;
+  --cl-field: #fffdf8;
   --cl-line: #cfc5b4;
   --cl-line-strong: #b3a691;
   --cl-text: #2a2620;
@@ -35,6 +39,8 @@
   --cl-sage: #3f7d69;
   --cl-sage-soft: #3f7d691c;
   --cl-danger: #b5473d;
+  --cl-info: #3d6787;
+  --cl-arcane: #6b4f96;
   --cl-shadow: 0 16px 40px rgba(60, 45, 20, .22), 0 0 0 1px rgba(60, 45, 20, .1);
 }
 
@@ -113,7 +119,7 @@
 :where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
   border: 1px solid var(--cl-line-strong);
   border-radius: 6px;
-  background: var(--cl-ink-2);
+  background: var(--cl-field);
   color: var(--cl-text);
 }
 :where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :where(input, select, textarea):focus-visible,
@@ -125,6 +131,13 @@
   accent-color: var(--cl-brass);
 }
 :where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :where(details) { border-color: var(--cl-line); }
+/* Host (SillyTavern) rules color bare inputs and <small>; keep them on the panel palette. */
+/* A host extension paints every input with `--cp-fill !important`; fields must win that fight. */
+:is([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea) {
+  background-color: var(--cl-field) !important; color: var(--cl-text) !important; border-color: var(--cl-line-strong) !important;
+}
+:is([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :is(input[type="checkbox"]:not([class]), input[type="radio"]) { background-color: transparent !important; }
+:where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) small { color: inherit; }
 :where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :where(::placeholder) { color: var(--cl-text-faint); }
 :where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :where(::-webkit-scrollbar) { width: 8px; height: 8px; }
 :where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :where(::-webkit-scrollbar-thumb) { border-radius: 8px; background: var(--cl-line-strong); }
@@ -214,27 +227,15 @@
   .crypt-lord-game-shell__menu { position: fixed; left: 8px !important; right: 8px !important; bottom: 8px !important; top: auto !important; width: auto; max-height: 75vh; }
 }
 
-/* Module accents that were hard-coded for the dark skin follow the active palette. */
-.crypt-lord-variable-workbench header > span,
-.crypt-lord-variable-workbench__kind,
-.crypt-lord-variable-workbench__tabs button[aria-selected="true"] { color: var(--cl-sage); }
-.crypt-lord-variable-workbench__tabs button[aria-selected="true"] { border-color: var(--cl-sage); background: var(--cl-sage-soft); }
-.crypt-lord-system-settings__dirty { color: var(--cl-brass); }
-
-/* In-chat status bar and action options follow the global theme, not their render-time data-theme. */
-:root:not([data-crypt-lord-theme="light"]) :is(.crypt-lord-native-floor-status-bar, .crypt-lord-action-options) {
-  --cl-gold: #c9a35a; --cl-bronze: #a8834a; --cl-border: #39434a; --cl-panel: #171b1f; --cl-panel-soft: #222a30;
-  --cl-text: #ece6da; --cl-muted: #a9a294; --cl-shadow: rgba(0, 0, 0, .4); --cl-edge: #39434a; --cl-edge-soft: #2b3339;
-  --cl-action-gold: #c9a35a; --cl-action-text: #ece6da; --cl-action-muted: #a9a294; --cl-accent: #7fb2a0;
-}
-:root[data-crypt-lord-theme="light"] :is(.crypt-lord-native-floor-status-bar, .crypt-lord-action-options) {
-  --cl-gold: #8a5d1c; --cl-bronze: #6f4a17; --cl-border: #cfc5b4; --cl-panel: #f6f2ea; --cl-panel-soft: #ece6db;
-  --cl-text: #2a2620; --cl-muted: #5e564a; --cl-shadow: rgba(60, 45, 20, .16); --cl-edge: #cfc5b4; --cl-edge-soft: #e1d9cb;
-  --cl-action-gold: #8a5d1c; --cl-action-text: #2a2620; --cl-action-muted: #5e564a; --cl-accent: #3f7d69;
+/* In-chat status bar and action options: frame on the shared palette. */
+:root :is(.crypt-lord-native-floor-status-bar, .crypt-lord-action-options) {
+  --cl-gold: var(--cl-brass); --cl-bronze: var(--cl-brass); --cl-border: var(--cl-line); --cl-panel: var(--cl-ink);
+  --cl-panel-soft: var(--cl-ink-2); --cl-muted: var(--cl-text-soft); --cl-edge: var(--cl-line); --cl-edge-soft: var(--cl-ink-3);
+  --cl-action-gold: var(--cl-brass); --cl-action-text: var(--cl-text); --cl-action-muted: var(--cl-text-soft); --cl-accent: var(--cl-sage);
 }
 :root :is(.crypt-lord-native-floor-status-bar, .crypt-lord-action-options) {
   border: 1px solid var(--cl-edge) !important; border-radius: 8px; background: var(--cl-panel) !important;
-  color: var(--cl-text); box-shadow: 0 6px 18px var(--cl-shadow); font-family: var(--cl-font, "Microsoft YaHei", sans-serif);
+  color: var(--cl-text); box-shadow: 0 6px (0, 0, 0, .28); font-family: var(--cl-font, "Microsoft YaHei", sans-serif);
 }
 :root :is(.crypt-lord-native-floor-status-bar__header, .crypt-lord-action-options__header) { border-bottom-color: var(--cl-edge-soft); background: var(--cl-panel-soft); }
 :root .crypt-lord-native-floor-status-bar__status-item { border-right-color: var(--cl-edge-soft); }
@@ -315,11 +316,3 @@
 :root[data-crypt-lord-theme="light"] .crypt-lord-trait-tier.tier-seq-9 { background-image: linear-gradient(90deg, #8B6508, #A0522D, #8B4513); }
 [data-cl-appearance-motion="off"] .crypt-lord-trait-tier[class*="tier-"] { animation: none; }
 @media (prefers-reduced-motion: reduce) { .crypt-lord-trait-tier[class*="tier-"] { animation: none; } }
-
-/* ---------- Light theme: residual module colors ---------- */
-:root[data-crypt-lord-theme="light"] :where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea) {
-  background-color: var(--cl-ink-2) !important; color: var(--cl-text) !important; border-color: var(--cl-line-strong) !important;
-}
-:root[data-crypt-lord-theme="light"] :where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :is(input[type="checkbox"], input[type="radio"]) {
-  background-color: transparent !important;
-}

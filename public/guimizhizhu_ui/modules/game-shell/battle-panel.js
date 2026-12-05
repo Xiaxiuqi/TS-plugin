@@ -2452,7 +2452,7 @@
           item.style.background = 'rgba(255,255,255,0.04)';
           item.style.borderRadius = '4px';
           item.style.marginBottom = '4px';
-          item.innerHTML = `<strong>${army.名称 || army.id}</strong> [${army.军种 || '陆军'}] · ${count}人 · 生命 ${hp} · 攻击 ${atk} · ${isDeployed ? '<span style="color:#6b8f71;">【出战中】</span>' : '<span style="color:#aaa;">【驻防】</span>'}`;
+          item.innerHTML = `<strong>${army.名称 || army.id}</strong> [${army.军种 || '陆军'}] · ${count}人 · 生命 ${hp} · 攻击 ${atk} · ${isDeployed ? '<span style="color:var(--cl-sage);">【出战中】</span>' : '<span style="color:var(--cl-text-faint);">【驻防】</span>'}`;
           list.appendChild(item);
         });
         body.appendChild(list);

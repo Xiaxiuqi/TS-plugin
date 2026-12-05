@@ -1,27 +1,18 @@
 .crypt-lord-action-options {
-  --cl-action-gold: #daa520;
-  --cl-action-text: #f5deb3;
-  --cl-action-muted: #bda98a;
+  --cl-action-gold: var(--cl-brass);
+  --cl-action-text: var(--cl-text);
+  --cl-action-muted: var(--cl-text-soft);
   margin: 0.65rem 0 0;
   overflow: hidden;
-  border: 1px solid rgba(218, 165, 32, .34);
+  border: 1px solid color-mix(in srgb, var(--cl-brass) 34%, transparent);
   border-radius: 6px;
-  background: #1a1610;
+  background: var(--cl-ink);
   box-shadow: 0 7px 18px rgba(0, 0, 0, .34);
   color: var(--cl-action-text);
   font: 13px/1.45 "Noto Serif SC", "Microsoft YaHei", serif;
 }
 
-.crypt-lord-action-options[data-theme="light"] {
-  --cl-action-gold: #91541f;
-  --cl-action-text: #2b2118;
-  --cl-action-muted: #67513d;
-  border-color: rgba(145, 84, 31, .42);
-  background: #ebe0ca;
-  box-shadow: 0 7px 18px rgba(63, 41, 20, .2);
-}
-
-.crypt-lord-action-options__header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 11px; border-bottom: 1px solid rgba(218, 165, 32, .2); }
+.crypt-lord-action-options__header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 11px; border-bottom: 1px solid color-mix(in srgb, var(--cl-brass) 20%, transparent); }
 .crypt-lord-action-options__header strong { color: var(--cl-action-gold); }
 .crypt-lord-action-options__header span { color: var(--cl-action-muted); font-size: 11px; }
 
@@ -40,7 +31,7 @@
   padding: 0.5rem 0.65rem;
   border: 1px solid transparent;
   border-radius: 4px;
-  background: rgba(255, 255, 255, .025);
+  background: color-mix(in srgb, var(--cl-text) 3%, transparent);
   color: var(--cl-action-text);
   font: inherit;
   line-height: 1.45;
@@ -54,24 +45,24 @@
   width: 32px;
   height: 32px;
   padding: 0;
-  border: 1px solid rgba(218, 165, 32, .35);
+  border: 1px solid color-mix(in srgb, var(--cl-brass) 35%, transparent);
   border-radius: 4px;
   background: transparent;
   color: var(--cl-action-text);
   cursor: pointer;
 }
 .crypt-lord-action-options__button:hover:not(:disabled) {
-  border-color: rgba(218, 165, 32, .5);
-  background: rgba(218, 165, 32, .12);
+  border-color: color-mix(in srgb, var(--cl-brass) 50%, transparent);
+  background: color-mix(in srgb, var(--cl-brass) 12%, transparent);
 }
 
-.crypt-lord-action-options__number { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border: 1px solid rgba(218, 165, 32, .45); border-radius: 50%; color: var(--cl-action-gold); font-size: 11px; }
+.crypt-lord-action-options__number { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border: 1px solid color-mix(in srgb, var(--cl-brass) 45%, transparent); border-radius: 50%; color: var(--cl-action-gold); font-size: 11px; }
 .crypt-lord-action-options__text {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
   padding: 5px 7px;
-  border: 1px solid rgba(218, 165, 32, .25);
+  border: 1px solid color-mix(in srgb, var(--cl-brass) 25%, transparent);
   border-radius: 4px;
   background: transparent;
   color: inherit;

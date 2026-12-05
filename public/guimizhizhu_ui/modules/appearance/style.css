@@ -34,7 +34,7 @@
 }
 .crypt-lord-appearance-number { display: grid; grid-template-columns: minmax(0, 1fr) 76px; gap: 8px; align-items: center; }
 .crypt-lord-system-settings .crypt-lord-appearance-number input[type="range"] {
-  padding: 0; background: transparent; border: 0; accent-color: #51a485;
+  padding: 0; background: transparent; border: 0; accent-color: var(--cl-sage);
 }
 .crypt-lord-appearance-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .crypt-lord-appearance-actions [role="status"] { flex: 1 1 130px; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
