@@ -98,10 +98,6 @@
     'modules/judgment/style.css',
     'shared/unified-theme.css',
   ];
-  const managerStyleResource = {
-    type: 'css',
-    path: 'modules/manager-ui/style.css',
-  };
   const scriptResources = [
     {
       path: 'shared/contract.js',
@@ -1070,17 +1066,6 @@
         'dispose',
       ]),
     },
-    managerStyleResource,
-    {
-      path: 'modules/manager-ui/index.js',
-      key: 'cryptLord.debugManager',
-      validate: api => validateMethods('cryptLord.debugManager', api, ['status', 'open', 'close', 'refresh', 'dispose']),
-    },
-    {
-      path: 'shared/toolbar-button.js',
-      key: 'cryptLord.debugToolbar',
-      validate: api => validateMethods('cryptLord.debugToolbar', api, ['status', 'reconnect', 'dispose']),
-    },
     {
       path: 'modules/generation-repair/index.js',
       key: 'cryptLord.generationRepairUi',
@@ -1443,7 +1428,6 @@
   function getResourceApi(resource) {
     if (resource.key === 'contract') return root.contract;
     if (resource.key === 'cryptLord.debug') return root.debug;
-    if (resource.key === 'cryptLord.debugManager') return root.debugManager;
     return root.__stage1Modules?.[resource.key];
   }
 
@@ -1756,7 +1740,6 @@
         if (contract?.releaseGlobal) contract.releaseGlobal(key, api);
       });
       capture(() => { if (key === 'cryptLord.debug' && root.debug === api) delete root.debug; });
-      capture(() => { if (key === 'cryptLord.debugManager' && root.debugManager === api) delete root.debugManager; });
       capture(() => {
         if (root.__stage1Modules?.[key] === api) delete root.__stage1Modules[key];
       });

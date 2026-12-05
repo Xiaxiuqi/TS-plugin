@@ -327,60 +327,10 @@
     log.setAttribute('style', `max-height:36vh;overflow:auto;${panelCollapsed ? 'display:none' : ''}`);
   }
 
-  function mount(requestedDocument) {
-    let targetDocument = null;
-    try {
-      // Once the host manager is registered it exclusively owns visible UI.  Debug
-      // events and preference changes must not resurrect this compatibility panel.
-      const manager = root.debugManager;
-      if (manager && ['status', 'open', 'close', 'refresh', 'dispose'].every(method => typeof manager[method] === 'function')) {
-        unmount();
-        return false;
-      }
-      targetDocument = requestedDocument?.createElement ? requestedDocument : (typeof document !== 'undefined' ? document : null);
-      if (typeof targetDocument?.createElement !== 'function' || (!targetDocument.body && !targetDocument.documentElement)) {
-        emitPanelLocation(targetDocument, panelElement, false, 'usable document root is unavailable');
-        return false;
-      }
-      if (panelElement?.isConnected && panelElement.ownerDocument === targetDocument) {
-        renderPanel();
-        emitPanelLocation(targetDocument, panelElement, true);
-        return true;
-      }
-      if (panelElement?.isConnected) panelElement.remove();
-      const panel = targetDocument.createElement('section');
-      panel.dataset.cryptLordInstance = root.loader?.instanceId || '';
-      panel.dataset.cryptLordDiagnostic = '';
-      panel.setAttribute('data-cryptLordDiagnostic', '');
-      panel.setAttribute('aria-label', 'Crypt Lord 调试面板');
-      panel.setAttribute('style', 'position:fixed;right:12px;bottom:12px;z-index:2147483000;box-sizing:border-box;width:min(520px,calc(100vw - 24px));max-height:min(70vh,680px);overflow:auto;padding:10px;border:1px solid rgba(180,151,104,.75);border-radius:10px;color:#d9d5cc;background:rgba(28,29,33,.96);box-shadow:0 8px 28px rgba(0,0,0,.42);font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;pointer-events:auto');
-      const header = append(panel, 'div', undefined, 'display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:-10px;padding:8px 0;background:rgba(28,29,33,.96)');
-      append(header, 'strong', 'Crypt Lord 诊断');
-      const controls = append(header, 'div', undefined, 'display:flex;flex-wrap:wrap;gap:4px');
-      const makeButton = (label, action) => {
-        const button = append(controls, 'button', label, BUTTON_STYLE);
-        button.type = 'button';
-        button.addEventListener('click', action);
-        return button;
-      };
-      makeButton('折叠', () => toggle());
-      const enableButton = makeButton(enabled ? '停用' : '启用', () => setEnabled(!enabled));
-      enableButton.dataset.cryptLordDebugEnable = '';
-      makeButton('复制', () => { void copy(); });
-      makeButton('清空', () => clear());
-      panelSummaryElement = append(panel, 'div', '');
-      panelSummaryElement.dataset.cryptLordDebugSummary = '';
-      panelLogElement = append(panel, 'div', '');
-      panelLogElement.dataset.cryptLordDebugLog = '';
-      (targetDocument.body || targetDocument.documentElement).appendChild(panel);
-      panelElement = panel;
-      renderPanel();
-      emitPanelLocation(targetDocument, panelElement, true);
-      return true;
-    } catch (error) {
-      emitPanelLocation(targetDocument, panelElement, false, safeText(error));
-      return false;
-    }
+  // Diagnostics are console-only; the visible debug panel and manager were removed.
+  function mount() {
+    unmount();
+    return false;
   }
 
   function unmount() {
