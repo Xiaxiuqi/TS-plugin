@@ -49,6 +49,15 @@ try {
     assert.equal(await page.evaluate(() => JSON.stringify({ floors: preview.floors, secondary: preview.books['2历史孔隙'], other: preview.books['1源堡'][1] })), baseline);
 
     await panel.getByRole('button', { name: '关闭提取内容', exact: true }).click();
+    // Options only belong to the latest reply: floor 2 is hidden while floor 3 follows it.
+    assert.equal(await page.locator('.mes[mesid="2"] [data-crypt-lord-action-options]').count(), 0);
+    await page.evaluate(async () => {
+      window.__floor3 = [preview.floors.find(row => row.message_id === 3), document.querySelector('.mes[mesid="3"]')];
+      preview.floors.splice(preview.floors.findIndex(row => row.message_id === 3), 1);
+      document.querySelector('.mes[mesid="3"]')?.remove();
+      await cryptLord.__stage1Modules['cryptLord.actionOptions'].refresh(2);
+    });
+    await page.waitForTimeout(300);
     const actions = page.locator('.mes[mesid="2"] [data-crypt-lord-action-options]');
     await actions.waitFor();
     await actions.getByRole('textbox', { name: '行动选项 1', exact: true }).fill('调查门锁与登记簿');
@@ -88,6 +97,9 @@ try {
       await cryptLord.__stage1Modules['cryptLord.actionOptions'].refresh(2);
     });
     assert.equal(await page.evaluate(() => preview.writes.length), 0);
+    await page.evaluate(() => {
+      const [row, node] = window.__floor3; preview.floors.push(row); document.querySelector('.mes[mesid="2"]').after(node);
+    });
     await open(2);
 
     await panel.getByRole('combobox', { name: '提取内容楼层' }).selectOption('0'); await idle(); await status('原版标签规则推断');

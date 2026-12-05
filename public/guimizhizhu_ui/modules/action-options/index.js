@@ -182,9 +182,12 @@
       const visible = new Set();
       for (const section of sections) if (!section.isConnected) sections.delete(section);
       for (const id of drafts.keys()) if (!source.rows.some(row => row.message_id === id)) drafts.delete(id);
-      for (const message of source.rows.filter(row => row.role === 'assistant' && !row.is_hidden)) {
-        const id = Number(message.message_id);
-        if (render(id, actionsFor(message), source, reader, token)) visible.add(id);
+      // Options are only actionable on the latest reply, so only that floor carries them.
+      const latest = source.rows.filter(row => row.role === 'assistant' && !row.is_hidden).at(-1);
+      const last = source.rows.at(-1);
+      if (latest && last?.message_id === latest.message_id) {
+        const id = Number(latest.message_id);
+        if (render(id, actionsFor(latest), source, reader, token)) visible.add(id);
       }
       Array.from(mounted.keys()).filter(id => !visible.has(id)).forEach(remove);
       return visible.size;

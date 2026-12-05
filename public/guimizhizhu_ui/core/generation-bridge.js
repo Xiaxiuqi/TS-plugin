@@ -52,20 +52,35 @@
   }
 
   // The table plugin's 全局数据表 is the preferred clock; native variables are only the fallback.
-  async function databaseTime() {
+  async function databaseGlobal() {
     try {
       const api = window.AutoCardUpdaterAPI || window.parent?.AutoCardUpdaterAPI;
       const raw = await api?.exportTableAsJson?.();
       const tables = typeof raw === 'string' ? JSON.parse(raw) : raw;
       const sheet = Object.values(tables || {}).find(table => table?.name === '全局数据表');
       const [header, ...rows] = Array.isArray(sheet?.content) ? sheet.content : [];
-      const column = Array.isArray(header) ? header.indexOf('当前时间') : -1;
-      if (column < 0) return '';
-      return String(rows.map(row => row?.[column]).filter(value => String(value ?? '').trim()).at(-1) ?? '').trim();
+      const read = name => {
+        const column = Array.isArray(header) ? header.indexOf(name) : -1;
+        return column < 0 ? '' :
+          String(rows.map(row => row?.[column]).filter(value => String(value ?? '').trim()).at(-1) ?? '').trim();
+      };
+      return { time: read('当前时间'), location: read('当前所在地点') };
     } catch (error) {
-      console.warn(`[${KEY}] 读取数据库全局数据表时间失败，改用状态变量`, error);
-      return '';
+      console.warn(`[${KEY}] 读取数据库全局数据表失败，改用状态变量`, error);
+      return { time: '', location: '' };
     }
+  }
+
+  // Region and coordinates drive map correction, so the table may only refine the landmark inside
+  // the region the variables already name. Returns true when 当前地标 changed.
+  function anchorDatabaseLocation(stat, location) {
+    const region = String(stat?.当前区域 || '').trim();
+    const text = String(location || '').replace(/\s+/g, '');
+    if (!region || region === '未知' || !text.startsWith(region)) return false;
+    const landmark = text.slice(region.length).replace(/^[·・,，、\-—]+/, '');
+    if (!landmark || landmark === String(stat.当前地标 || '')) return false;
+    stat.当前地标 = landmark;
+    return true;
   }
 
   // Accepts 第五纪1349年6月28日星期四 09:00 or 1349-06-28 星期四 09:00; returns the variable format.
@@ -80,11 +95,11 @@
     return `第${era}纪${Number(year)}年${Number(month)}月${Number(day)}日星期${weekday} ${String(Number(hour)).padStart(2, '0')}:${minute}`;
   }
 
-  async function anchorDatabaseTime(assistantData, previousData, settlement) {
+  async function anchorDatabaseTime(assistantData, previousData, settlement, table) {
     const world = assistantData.world_data;
     if (!world || typeof world !== 'object') return '';
     const previousEra = previousData?.world_data?.当前时间纪元;
-    const candidate = normalizeEraTime(await databaseTime(), world.当前时间纪元 || previousEra);
+    const candidate = normalizeEraTime(table.time, world.当前时间纪元 || previousEra);
     const minutes = settlement?.gameMinutes;
     const next = minutes?.(candidate), before = minutes?.(previousEra);
     // A table value that does not move past the previous floor is last turn's stale row.
@@ -107,12 +122,15 @@
       const latest = (await host.getChatMessages('{{lastMessageId}}'))?.[0];
       const era = latest?.data?.world_data?.当前时间纪元;
       if (latest?.role !== 'assistant' || !era) return;
-      const candidate = normalizeEraTime(await databaseTime(), era);
+      const table = await databaseGlobal();
+      const candidate = normalizeEraTime(table.time, era);
       const next = settlement.gameMinutes?.(candidate), current = settlement.gameMinutes?.(era);
+      // Only a forward clock proves the table row belongs to this turn; the location rides on that proof.
       if (!Number.isFinite(next) || !Number.isFinite(current) || next <= current) return;
       const data = clone(latest.data);
       data.world_data.当前时间纪元 = candidate;
       if (data.stat_data && Object.hasOwn(data.stat_data, '当前时间纪元')) data.stat_data.当前时间纪元 = candidate;
+      anchorDatabaseLocation(data.stat_data, table.location);
       await stateStore.writeAssistantData(Number(latest.message_id), data, 'affected');
       console.info(`[${KEY}] 已按数据库全局数据表校正时间：${era} → ${candidate}`);
     } catch (error) {
@@ -257,7 +275,10 @@
 
     check();
     if (!assistantData || typeof assistantData !== 'object' || Array.isArray(assistantData)) assistantData = {};
-    const timeSource = await anchorDatabaseTime(assistantData, previousData, settlement);
+    const table = await databaseGlobal();
+    const timeSource = await anchorDatabaseTime(assistantData, previousData, settlement, table);
+    // Same freshness rule as the clock: a table row that did not advance time is last turn's row.
+    if (timeSource === 'database') anchorDatabaseLocation(assistantData.stat_data, table.location);
     check();
     if (timeSource) console.info(`[${KEY}] 本回合时间来源：${timeSource === 'database' ? '数据库全局数据表' : '状态变量'}`);
     let theaterResult = null;
