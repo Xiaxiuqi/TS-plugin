@@ -41,6 +41,29 @@
   const EVENT_GENERATOR_KEY = 'cryptLord.eventGeneratorUi';
   const DETECTIVE_CASE_KEY = 'cryptLord.detectiveCaseUi';
   const QUICK_ROMANCE_KEY = 'cryptLord.quickRomanceUi';
+  const LAUNCHER_POSITION_KEY = 'cryptLord.launcher.position.v1';
+  // Launcher groups; every FEATURES id must appear exactly once.
+  const FEATURE_GROUPS = Object.freeze([
+    Object.freeze({ label: '角色', icon: 'user', ids: ['archive', 'abilities', 'inventory', 'relationships', 'npc-progression', 'attribute-recalculation', 'cashflow'] }),
+    Object.freeze({ label: '剧情与记录', icon: 'book-open', ids: ['actions', 'journey', 'journey-sequence', 'current-clues', 'world-report', 'original-plot-guide', 'danmaku', 'extracted'] }),
+    Object.freeze({ label: '玩法', icon: 'dice-d20', ids: ['battle', 'battle-prompt-mode', 'pathway-play', 'divination', 'detective', 'source-castle', 'theater', 'quick-romance'] }),
+    Object.freeze({ label: '经营', icon: 'chess-rook', ids: ['industry', 'faction', 'domain'] }),
+    Object.freeze({ label: '世界与生成', icon: 'earth-europe', ids: ['map', 'random-events', 'event-generator', 'custom-content', 'image-generation', 'dlc'] }),
+    Object.freeze({ label: '变量与系统', icon: 'sliders', ids: ['variables', 'variable-ai-config', 'collection-growth', 'worldbook', 'worldbook-profiles', 'dual-worldbook', 'command', 'settings', 'diagnostics'] }),
+  ]);
+  const FEATURE_ICONS = Object.freeze({
+    archive: 'id-card', abilities: 'wand-magic-sparkles', inventory: 'box-archive', relationships: 'people-group',
+    'npc-progression': 'user-plus', 'attribute-recalculation': 'calculator', cashflow: 'coins',
+    actions: 'list-check', journey: 'scroll', 'journey-sequence': 'arrow-down-1-9', 'current-clues': 'magnifying-glass',
+    'world-report': 'satellite-dish', 'original-plot-guide': 'book-bookmark', danmaku: 'comments', extracted: 'file-lines',
+    battle: 'khanda', 'battle-prompt-mode': 'shield-halved', 'pathway-play': 'route', divination: 'eye',
+    detective: 'user-secret', 'source-castle': 'chess-king', theater: 'masks-theater', 'quick-romance': 'heart',
+    industry: 'industry', faction: 'flag', domain: 'chess-rook', map: 'map-location-dot', 'random-events': 'shuffle',
+    'event-generator': 'feather-pointed', 'custom-content': 'pen-ruler', 'image-generation': 'image', dlc: 'puzzle-piece',
+    variables: 'sliders', 'variable-ai-config': 'eye-low-vision', 'collection-growth': 'chart-line', worldbook: 'book-atlas',
+    'worldbook-profiles': 'toggle-on', 'dual-worldbook': 'clone', command: 'terminal', settings: 'gear', diagnostics: 'stethoscope',
+  });
+  const LEFT_HIDDEN_KEY = 'cryptLord.gameShell.leftHidden';
   const DIVINATION_UI_KEY = 'cryptLord.divinationUi';
   const ORIGINAL_PLOT_GUIDE_KEY = 'cryptLord.originalPlotGuideUi';
   const JOURNEY_READER_KEY = 'cryptLord.journeyReaderUi';
@@ -441,10 +464,13 @@
 
   function setTheme(value) {
     const next = value === 'light' ? 'light' : 'dark';
+    const appearance = modules['cryptLord.appearanceUi'];
+    if (appearance?.setTheme) void appearance.setTheme(next);
     try { window.localStorage?.setItem(THEME_KEY, next); } catch { /* unavailable storage */ }
     const document = afterNative.getHost()?.document;
     Array.from(document?.querySelectorAll?.('.crypt-lord-original-ui') || []).forEach(node => { node.dataset.theme = next; });
     state.root?.setAttribute('data-theme', next);
+    document?.documentElement?.setAttribute('data-crypt-lord-theme', next);
   }
 
   function element(tag, className, text) {
@@ -1519,11 +1545,221 @@
     header.addEventListener('pointercancel', () => { active = null; });
   }
 
+  function icon(name) {
+    const node = element('i', `fa-solid fa-${name}`);
+    node.setAttribute('aria-hidden', 'true');
+    return node;
+  }
+
+  function iconButton(label, name, className, handler) {
+    const node = button('', className, handler);
+    node.title = label;
+    node.setAttribute('aria-label', label);
+    node.append(icon(name));
+    return node;
+  }
+
+  function launcherStore(key, fallback) {
+    try { return JSON.parse((afterNative.getHost()?.window || window).localStorage?.getItem(key) || 'null') ?? fallback; }
+    catch { return fallback; }
+  }
+
+  function launcherSave(key, value) {
+    try { (afterNative.getHost()?.window || window).localStorage?.setItem(key, JSON.stringify(value)); } catch { /* Optional storage. */ }
+  }
+
+  function setLeftHidden(hidden) {
+    if (!state.left) return;
+    state.left.hidden = hidden;
+    launcherSave(LEFT_HIDDEN_KEY, hidden);
+    state.root?.querySelector('[data-launcher-action="left"]')?.setAttribute('aria-pressed', String(!hidden));
+  }
+
+  function closeLauncher() {
+    const dock = state.root?.querySelector('.crypt-lord-game-shell__dock');
+    if (!dock || dock.dataset.open !== 'true') return;
+    dock.dataset.open = 'false';
+    dock.querySelector('.crypt-lord-game-shell__trigger')?.setAttribute('aria-expanded', 'false');
+  }
+
+  function createLauncher() {
+    const view = afterNative.getHost()?.window || window;
+    const byId = new Map(FEATURES.map(feature => [feature.id, feature]));
+    const dock = element('div', 'crypt-lord-game-shell__dock');
+    dock.dataset.open = 'false';
+    const menu = element('section', 'crypt-lord-game-shell__menu');
+    menu.setAttribute('aria-label', '诡秘之主功能菜单');
+    menu.setAttribute('role', 'dialog');
+
+    const top = element('div', 'crypt-lord-game-shell__menu-top');
+    const search = element('input', 'crypt-lord-game-shell__menu-search');
+    Object.assign(search, { type: 'search', placeholder: '搜索功能', autocomplete: 'off' });
+    search.setAttribute('aria-label', '搜索功能');
+    const searchBox = element('label', 'crypt-lord-game-shell__menu-search-box');
+    searchBox.append(icon('magnifying-glass'), search);
+    top.append(searchBox);
+
+    const quick = element('div', 'crypt-lord-game-shell__menu-quick');
+    const quickAction = (label, name, action, handler) => {
+      const node = iconButton(label, name, 'crypt-lord-game-shell__quick-button', () => { handler(); if (action !== 'left') closeLauncher(); });
+      node.dataset.launcherAction = action;
+      return node;
+    };
+    quick.append(
+      quickAction('角色面板', 'address-card', 'left', () => setLeftHidden(!state.left.hidden)),
+      quickAction('变量修改器', 'sliders', 'variables', () => void openVariableEditor()),
+      quickAction('重新结算本回合变量', 'rotate-right', 'retry', () => void contract.waitGlobalInitialized(VARIABLE_WORKBENCH_KEY, { timeoutMs: 10000 })
+        .then(api => api.retryVariableSettlement()).catch(error => notify(`重新结算失败：${error?.message || error}`, 'error'))),
+      quickAction('指令中心', 'terminal', 'command', () => void showQuickShortcuts()),
+      quickAction('切换明暗主题', 'circle-half-stroke', 'theme', () => setTheme(theme() === 'light' ? 'dark' : 'light')),
+      quickAction('系统设置', 'gear', 'settings', () => void showSettings()),
+    );
+
+    const list = element('div', 'crypt-lord-game-shell__menu-list');
+    const recentKey = 'cryptLord.launcher.recent.v1';
+    const groups = [];
+    const run = feature => {
+      const recent = [feature.id, ...launcherStore(recentKey, []).filter(id => id !== feature.id && byId.has(id))].slice(0, 6);
+      launcherSave(recentKey, recent);
+      closeLauncher();
+      showFeature(feature);
+    };
+    const item = feature => {
+      const node = button('', 'crypt-lord-game-shell__menu-button', () => run(feature));
+      node.dataset.feature = feature.id;
+      node.setAttribute('aria-label', feature.label);
+      node.append(icon(FEATURE_ICONS[feature.id] || 'circle'), element('span', '', feature.label));
+      return node;
+    };
+    const section = (label, name, features, key) => {
+      const block = element('section', 'crypt-lord-game-shell__menu-group');
+      block.dataset.group = key;
+      const heading = element('h3', 'crypt-lord-game-shell__menu-heading');
+      heading.append(icon(name), element('span', '', label));
+      const grid = element('div', 'crypt-lord-game-shell__menu-grid');
+      features.forEach(feature => grid.append(item(feature)));
+      block.append(heading, grid);
+      return block;
+    };
+    const recentBlock = element('div');
+    const renderRecent = () => {
+      const recent = launcherStore(recentKey, []).map(id => byId.get(id)).filter(Boolean);
+      recentBlock.replaceChildren(...(recent.length ? [section('最近使用', 'clock-rotate-left', recent, 'recent')] : []));
+    };
+    const grouped = new Set();
+    FEATURE_GROUPS.forEach(group => {
+      const features = group.ids.map(id => byId.get(id)).filter(Boolean);
+      features.forEach(feature => grouped.add(feature.id));
+      groups.push(section(group.label, group.icon, features, group.label));
+    });
+    const rest = FEATURES.filter(feature => !grouped.has(feature.id));
+    if (rest.length) groups.push(section('其他', 'ellipsis', rest, '其他'));
+    const empty = element('p', 'crypt-lord-game-shell__menu-empty', '没有匹配的功能');
+    empty.hidden = true;
+    list.append(recentBlock, ...groups, empty);
+
+    const filter = () => {
+      const query = search.value.trim().toLocaleLowerCase();
+      recentBlock.hidden = Boolean(query);
+      let visible = 0;
+      for (const block of groups) {
+        let count = 0;
+        for (const node of block.querySelectorAll('.crypt-lord-game-shell__menu-button')) {
+          const feature = byId.get(node.dataset.feature);
+          const hit = !query || [feature.label, ...feature.keys, feature.id].some(text => String(text).toLocaleLowerCase().includes(query));
+          node.hidden = !hit;
+          if (hit) count++;
+        }
+        block.hidden = !count;
+        visible += count;
+      }
+      empty.hidden = Boolean(visible);
+    };
+    search.addEventListener('input', filter);
+    search.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        list.querySelector('.crypt-lord-game-shell__menu-group:not([hidden]) .crypt-lord-game-shell__menu-button:not([hidden])')?.click();
+      }
+    });
+    menu.append(top, quick, list);
+
+    const trigger = iconButton('诡秘之主功能菜单', 'gem', 'crypt-lord-game-shell__trigger', () => {});
+    trigger.setAttribute('aria-expanded', 'false');
+    const toggle = () => {
+      const open = dock.dataset.open !== 'true';
+      dock.dataset.open = String(open);
+      trigger.setAttribute('aria-expanded', String(open));
+      if (!open) return;
+      renderRecent();
+      search.value = '';
+      filter();
+      placeMenu();
+      search.focus();
+    };
+    // Menu opens toward whichever side of the screen has room.
+    const placeMenu = () => {
+      const rect = trigger.getBoundingClientRect();
+      dock.dataset.horizontal = rect.left + rect.width / 2 > view.innerWidth / 2 ? 'left' : 'right';
+      dock.dataset.vertical = rect.top + rect.height / 2 > view.innerHeight / 2 ? 'up' : 'down';
+    };
+    const saved = launcherStore(LAUNCHER_POSITION_KEY, null);
+    const clampDock = () => {
+      const x = Math.max(8, Math.min(parseFloat(dock.style.left), view.innerWidth - 56));
+      const y = Math.max(8, Math.min(parseFloat(dock.style.top), view.innerHeight - 56));
+      dock.style.left = `${x}px`;
+      dock.style.top = `${y}px`;
+    };
+    dock.style.left = `${Number.isFinite(saved?.x) ? saved.x : view.innerWidth - 66}px`;
+    dock.style.top = `${Number.isFinite(saved?.y) ? saved.y : view.innerHeight - 150}px`;
+    clampDock();
+    let drag = null;
+    trigger.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      drag = { x: event.clientX, y: event.clientY, left: parseFloat(dock.style.left), top: parseFloat(dock.style.top), moved: false };
+      trigger.setPointerCapture?.(event.pointerId);
+    });
+    trigger.addEventListener('pointermove', event => {
+      if (!drag) return;
+      const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+      if (!drag.moved && Math.abs(dx) + Math.abs(dy) <= 5) return;
+      drag.moved = true;
+      dock.style.left = `${drag.left + dx}px`;
+      dock.style.top = `${drag.top + dy}px`;
+      clampDock();
+      if (dock.dataset.open === 'true') placeMenu();
+    });
+    const endDrag = () => {
+      if (drag?.moved) launcherSave(LAUNCHER_POSITION_KEY, { x: parseFloat(dock.style.left), y: parseFloat(dock.style.top) });
+      setTimeout(() => { drag = null; }, 0);
+    };
+    trigger.addEventListener('pointerup', endDrag);
+    trigger.addEventListener('pointercancel', endDrag);
+    trigger.addEventListener('click', () => { if (!drag?.moved) toggle(); });
+    dock.append(menu, trigger);
+
+    const onKey = event => {
+      if (event.key === 'Escape' && dock.dataset.open === 'true') { event.preventDefault(); closeLauncher(); trigger.focus(); }
+    };
+    const onPointer = event => { if (dock.dataset.open === 'true' && !dock.contains(event.target)) closeLauncher(); };
+    const onResize = () => { clampDock(); placeMenu(); };
+    view.addEventListener('keydown', onKey);
+    view.document.addEventListener('pointerdown', onPointer, true);
+    view.addEventListener('resize', onResize);
+    state.cleanups.push(() => {
+      view.removeEventListener('keydown', onKey);
+      view.document.removeEventListener('pointerdown', onPointer, true);
+      view.removeEventListener('resize', onResize);
+    });
+    return dock;
+  }
+
   function createShell() {
     const host = afterNative.getHost();
     if (!host?.document?.body || state.root) return false;
     const shell = element('div', 'crypt-lord-game-shell crypt-lord-original-ui');
     shell.dataset.theme = theme();
+    host.document.documentElement?.setAttribute('data-crypt-lord-theme', shell.dataset.theme);
     const left = element('section', 'crypt-lord-game-shell__left');
     const header = element('header', 'crypt-lord-game-shell__left-header');
     const identity = element('div', 'crypt-lord-game-shell__identity');
@@ -1531,22 +1767,22 @@
       element('strong', 'crypt-lord-game-shell__character-name', '<User>'),
       element('span', 'crypt-lord-game-shell__character-sequence', '普通人'),
     );
-    header.append(identity, element('span', 'crypt-lord-game-shell__drag-mark', '◆'));
+    const hideLeft = iconButton('隐藏角色面板', 'xmark', 'crypt-lord-game-shell__left-hide', event => {
+      event.stopPropagation();
+      setLeftHidden(true);
+    });
+    hideLeft.addEventListener('pointerdown', event => event.stopPropagation());
+    header.append(identity, hideLeft);
     const body = element('div', 'crypt-lord-game-shell__left-body');
     left.append(header, body);
     // Drag setup reads the panel's saved inline position immediately.
     state.left = left;
+    left.hidden = launcherStore(LEFT_HIDDEN_KEY, false) === true;
     installDrag(header);
 
-    const dock = element('div', 'crypt-lord-game-shell__dock');
-    const menu = element('section', 'crypt-lord-game-shell__menu');
-    menu.setAttribute('aria-label', '诡秘之主功能菜单');
-    FEATURES.forEach(feature => menu.appendChild(button(feature.label, 'crypt-lord-game-shell__menu-button', () => showFeature(feature))));
-    const trigger = button('◆', 'crypt-lord-game-shell__trigger', () => {
-      dock.dataset.open = dock.dataset.open === 'true' ? 'false' : 'true';
-    });
-    trigger.title = '打开诡秘之主功能菜单';
-    dock.append(menu, trigger);
+    const dock = createLauncher();
+    const menu = dock.querySelector('.crypt-lord-game-shell__menu');
+    dock.querySelector('[data-launcher-action="left"]')?.setAttribute('aria-pressed', String(!left.hidden));
 
     const modal = element('section', 'crypt-lord-game-shell__modal');
     modal.setAttribute('data-open', 'false');
@@ -1575,7 +1811,9 @@
     modal.addEventListener('click', event => { if (event.target === modal) closeModal(); });
 
     const commandLayoutValue = commandLayout();
+    // The command center now opens from the launcher; this hidden anchor keeps focus/return logic intact.
     const commandBall = element('button', 'crypt-lord-game-shell__command-ball', '指令');
+    commandBall.hidden = true;
     commandBall.type = 'button';
     commandBall.title = '指令中心';
     commandBall.style.left = `${commandLayoutValue.ball.x}px`;

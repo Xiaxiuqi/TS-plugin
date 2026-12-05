@@ -97,6 +97,7 @@
     'modules/source-castle/style.css',
     'modules/game-shell/style.css',
     'modules/judgment/style.css',
+    'shared/unified-theme.css',
   ];
   const managerStyleResource = {
     type: 'css',

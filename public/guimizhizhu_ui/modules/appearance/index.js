@@ -67,6 +67,7 @@
   }
   function repaint() {
     if (!valid(state.epoch)) return;
+    doc().documentElement?.setAttribute('data-crypt-lord-theme', state.settings.theme === 'light' ? 'light' : 'dark');
     for (const [element, original] of state.touched) {
       if (!element.isConnected) { restore(element, original); state.touched.delete(element); }
       else paint(element);
@@ -246,6 +247,21 @@
     } catch (error) { if (valid(token)) message(error.message); return false; }
     finally { if (valid(token)) { state.busy = false; controls(); } }
   }
+  // Quick theme toggle from the launcher: persists only the theme, keeps other unsaved edits intact.
+  async function setTheme(theme) {
+    const next = theme === 'light' ? 'light' : 'dark';
+    if (state.busy) return false;
+    if (!state.revision && !(await reload())) return false;
+    const token = state.epoch; state.busy = true; controls();
+    try {
+      const saved = await service.saveSettings(service.normalizeSettings({ ...state.saved, theme: next }), state.revision, () => valid(token));
+      if (!valid(token) || !saved.settings) return false;
+      state.revision = saved.revision; state.saved = clone(saved.settings);
+      state.settings = state.dirty ? { ...state.settings, theme: next } : clone(saved.settings);
+      repaint(); return true;
+    } catch (error) { if (valid(token)) message(error.message); return false; }
+    finally { if (valid(token)) { state.busy = false; controls(); } }
+  }
   function mount(parent) {
     if (state.disposed || state.section) return state.section;
     const section = node('section', 'crypt-lord-system-settings__section crypt-lord-appearance-controls');
@@ -322,7 +338,7 @@
   }
   const api = Object.freeze({
     status: () => ({ key: KEY, ready: !state.disposed, dirty: state.dirty, busy: state.busy }),
-    current: () => clone(state.settings), mount, open, close, reload, save, start,
+    current: () => clone(state.settings), mount, open, close, reload, save, setTheme, start,
     dispose() {
       state.disposed = true; state.epoch++; clearFonts();
       win().clearTimeout(state.scanTimer); state.observer?.disconnect();
