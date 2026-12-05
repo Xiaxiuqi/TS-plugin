@@ -220,3 +220,33 @@
 .crypt-lord-variable-workbench__tabs button[aria-selected="true"] { color: var(--cl-sage); }
 .crypt-lord-variable-workbench__tabs button[aria-selected="true"] { border-color: var(--cl-sage); background: var(--cl-sage-soft); }
 .crypt-lord-system-settings__dirty { color: var(--cl-brass); }
+
+/* In-chat status bar and action options follow the global theme, not their render-time data-theme. */
+:root:not([data-crypt-lord-theme="light"]) :is(.crypt-lord-native-floor-status-bar, .crypt-lord-action-options) {
+  --cl-gold: #c9a35a; --cl-bronze: #a8834a; --cl-border: #39434a; --cl-panel: #171b1f; --cl-panel-soft: #222a30;
+  --cl-text: #ece6da; --cl-muted: #a9a294; --cl-shadow: rgba(0, 0, 0, .4); --cl-edge: #39434a; --cl-edge-soft: #2b3339;
+  --cl-action-gold: #c9a35a; --cl-action-text: #ece6da; --cl-action-muted: #a9a294; --cl-accent: #7fb2a0;
+}
+:root[data-crypt-lord-theme="light"] :is(.crypt-lord-native-floor-status-bar, .crypt-lord-action-options) {
+  --cl-gold: #8a5d1c; --cl-bronze: #6f4a17; --cl-border: #cfc5b4; --cl-panel: #f6f2ea; --cl-panel-soft: #ece6db;
+  --cl-text: #2a2620; --cl-muted: #5e564a; --cl-shadow: rgba(60, 45, 20, .16); --cl-edge: #cfc5b4; --cl-edge-soft: #e1d9cb;
+  --cl-action-gold: #8a5d1c; --cl-action-text: #2a2620; --cl-action-muted: #5e564a; --cl-accent: #3f7d69;
+}
+:root :is(.crypt-lord-native-floor-status-bar, .crypt-lord-action-options) {
+  border: 1px solid var(--cl-edge) !important; border-radius: 8px; background: var(--cl-panel) !important;
+  color: var(--cl-text); box-shadow: 0 6px 18px var(--cl-shadow); font-family: var(--cl-font, "Microsoft YaHei", sans-serif);
+}
+:root :is(.crypt-lord-native-floor-status-bar__header, .crypt-lord-action-options__header) { border-bottom-color: var(--cl-edge-soft); background: var(--cl-panel-soft); }
+:root .crypt-lord-native-floor-status-bar__status-item { border-right-color: var(--cl-edge-soft); }
+:root .crypt-lord-native-floor-status-bar__wallet { border-color: var(--cl-edge-soft); background: transparent; }
+:root .crypt-lord-native-floor-status-bar__image { border-top-color: var(--cl-edge-soft); }
+:root .crypt-lord-native-floor-status-bar__progress { border-color: var(--cl-edge); background: var(--cl-panel-soft); }
+:root .crypt-lord-native-floor-status-bar__progress-fill { background: linear-gradient(90deg, var(--cl-accent), var(--cl-gold)); }
+:root :is(.crypt-lord-native-floor-status-bar__button, .crypt-lord-native-floor-status-bar__send) { border-color: var(--cl-edge); border-radius: 6px; }
+:root :is(.crypt-lord-native-floor-status-bar__button, .crypt-lord-native-floor-status-bar__send):hover { border-color: var(--cl-gold); background: var(--cl-edge-soft); }
+:root .crypt-lord-native-floor-status-bar__status-item[role="button"]:hover { background: var(--cl-panel-soft); }
+:root .crypt-lord-action-options__row { background: transparent; border-radius: 6px; }
+:root .crypt-lord-action-options__row:hover { background: var(--cl-panel-soft); }
+:root .crypt-lord-action-options__number { border-color: var(--cl-edge); color: var(--cl-accent); }
+:root :is(.crypt-lord-action-options__button, .crypt-lord-action-options__text) { border-color: var(--cl-edge); border-radius: 6px; }
+:root .crypt-lord-action-options__button:hover:not(:disabled) { border-color: var(--cl-accent); background: var(--cl-panel-soft); color: var(--cl-accent); }

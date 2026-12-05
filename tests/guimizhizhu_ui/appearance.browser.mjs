@@ -23,6 +23,7 @@ try {
     const save = appearance.getByRole('button', { name: '保存外观', exact: true });
     await size.fill('18');
     await appearance.getByRole('button', { name: '浅色', exact: true }).click();
+    await idle();
     await appearance.getByRole('combobox', { name: '字体', exact: true }).selectOption('font-preview');
     assert.equal(await page.locator('[mesid="2"] .mes_text').evaluate(node => getComputedStyle(node).fontSize), '18px');
     // 原生正文不铺背景图，也没有深色遮罩。
@@ -30,7 +31,11 @@ try {
       getComputedStyle(node, '::after').content, getComputedStyle(node).backgroundColor]), ['none', 'none', 'rgba(0, 0, 0, 0)']);
     assert.equal(await appearance.locator('[data-background], input[type="file"]').count(), 0);
     assert.equal(await page.locator('[mesid="2"] .mes_text').getAttribute('data-theme'), 'light');
-    assert.equal(await page.evaluate(() => preview.writes), 0);
+    // 主题按钮立即保存（只写主题），其余未保存的修改保持不变。
+    assert.equal(await page.evaluate(() => preview.writes), 1);
+    assert.equal(await page.evaluate(() => preview.variables['cryptLord.appearance'].theme), 'light');
+    assert.equal(await page.evaluate(() => preview.variables['cryptLord.appearance'].fontSize), 14);
+    assert.equal(await size.inputValue(), '18');
     await appearance.getByRole('combobox', { name: '字体', exact: true }).selectOption('font-local');
     await page.waitForFunction(() => [...document.fonts].some(face => face.family.startsWith('CryptLordFont_') && face.status === 'loaded'));
     assert.equal(await page.evaluate(() => [...document.fonts].some(face => face.family === 'Preview Font')), false);

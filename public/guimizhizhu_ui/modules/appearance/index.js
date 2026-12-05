@@ -268,7 +268,7 @@
     section.append(node('h3', '', '外观与阅读')); state.section = section;
     const fieldset = node('fieldset'), themes = node('div', 'crypt-lord-system-settings__themes');
     for (const [theme, name, icon] of [['dark', '深色', 'moon'], ['light', '浅色', 'sun']]) {
-      const button = tool(name, icon, () => { state.settings.theme = theme; state.dirty = true; repaint(); controls(); message('主题有未保存的修改。'); }, name);
+      const button = tool(name, icon, () => { void setTheme(theme).then(ok => { if (ok) message(`已切换为${name}主题。`); }); }, name);
       button.dataset.themeChoice = theme; themes.append(button);
     }
     fieldset.append(themes);
