@@ -39,11 +39,16 @@ try {
     assert.equal(await panel.locator('summary').last().evaluate(node => node === document.activeElement), true);
     await page.keyboard.press('Tab');
     assert.equal(await panel.getByRole('button', { name: '重新读取', exact: true }).evaluate(node => node === document.activeElement), true);
+    // 每个人物默认收起，点角色名/身份行展开。
+    assert.equal(await panel.locator('details.crypt-lord-report__npc[open]').count(), 0);
+    await panel.locator('.crypt-lord-report__npc-summary').first().click();
+    assert.equal(await panel.locator('details.crypt-lord-report__npc').first().getAttribute('open'), '');
     await panel.getByText('事件历史记录 · 1', { exact: true }).first().click();
     await panel.getByText('关键记忆档案 · 2', { exact: true }).first().click();
     await panel.locator('main').evaluate(node => { node.scrollTop = 140; });
     await command('重新读取');
     assert.equal(await panel.getByText('关键记忆档案 · 2', { exact: true }).first().locator('..').getAttribute('open'), '');
+    assert.equal(await panel.locator('details.crypt-lord-report__npc').first().getAttribute('open'), '');
     assert.equal(await panel.locator('main').evaluate(node => node.scrollTop), 140);
     await panel.locator('main').evaluate(node => { node.scrollTop = 0; });
     await panel.getByRole('combobox', { name: '报告楼层' }).selectOption('0'); await idle(); await notice('旧版文本');

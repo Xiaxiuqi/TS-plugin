@@ -32,8 +32,15 @@
     if (list.children.length) parent.append(list);
   }
   function card(parent, item, context, group) {
-    const section = node('article', 'crypt-lord-report__npc'), heading = node('h4', '', item.name);
-    if (item.identity) heading.append(node('span', 'crypt-lord-report__identity', item.identity));
+    // Each character folds on its name/identity line; fold state survives re-renders via state.folds.
+    const section = node('details', 'crypt-lord-report__npc'), id = JSON.stringify([context, [group, item.name, 'card']]);
+    section.open = state.folds.has(id) ? state.folds.get(id) : false;
+    section.addEventListener('toggle', () => {
+      if (section.isConnected && !state.disposed) state.folds.set(id, section.open);
+    });
+    const heading = node('summary', 'crypt-lord-report__npc-summary'), name = node('h4', '', item.name);
+    if (item.identity) name.append(node('span', 'crypt-lord-report__identity', item.identity));
+    heading.append(name);
     section.append(heading);
     if (item.experience) {
       const { level, exp, need, full, percentage } = item.experience, row = node('div', 'crypt-lord-report__experience');

@@ -478,10 +478,7 @@
 
   // Same tier -> class mapping as the original getTierColorClass.
   function traitTierClass(tier) {
-    const map = { 普通: 'rarity-normal', 非凡: 'rarity-uncommon', 罕见: 'rarity-rare', 史诗: 'rarity-epic',
-      传说: 'rarity-legendary anim-pulse', 神话: 'rarity-mythic anim-pulse', 唯一: 'rarity-unique anim-pulse' };
-    const value = map[String(tier || '').trim()] || 'rarity-normal';
-    return value === 'rarity-normal' ? value : `text-gradient-glow ${value}`;
+    return characterPanelState.rarityClass(tier);
   }
 
   function createNode(tag, className, text) {
@@ -1368,7 +1365,9 @@
     const name = safeText(stat.名称 || stat.姓名 || stat.name || '<User>');
     const sequence = safeText(characterPanelState?.sequence ? characterPanelState.sequence(stat) : (stat.当前序列 || stat.序列 || stat.位阶 || '普通人'));
     state.left.querySelector('.crypt-lord-game-shell__character-name').textContent = name;
-    state.left.querySelector('.crypt-lord-game-shell__character-sequence').textContent = sequence;
+    const sequenceNode = state.left.querySelector('.crypt-lord-game-shell__character-sequence');
+    sequenceNode.textContent = sequence;
+    sequenceNode.className = `crypt-lord-game-shell__character-sequence crypt-lord-trait-tier ${characterPanelState.tierClass(sequence)}`;
 
     const attributes = element('section', 'crypt-lord-game-shell__panel-section');
     attributes.appendChild(element('h3', 'crypt-lord-game-shell__section-title', '基础属性'));
@@ -1424,7 +1423,7 @@
     const tasks = element('section', 'crypt-lord-game-shell__panel-section');
     const acceptedQuests = characterPanelState.quests(stat);
     const taskTitle = element('h3', 'crypt-lord-game-shell__section-title crypt-lord-game-shell__quest-title');
-    taskTitle.append(element('span', '', '<User>接受的任务'),
+    taskTitle.append(element('span', '', `${name}接受的任务`),
       element('span', 'crypt-lord-game-shell__quest-count', `${acceptedQuests.length}/10`));
     tasks.appendChild(taskTitle);
     if (acceptedQuests.length >= 10) tasks.appendChild(element('p', 'crypt-lord-game-shell__quest-warning', '任务已满 10 个，新任务将被自动清理'));

@@ -249,6 +249,12 @@
 :root .crypt-lord-action-options__number { border-color: var(--cl-edge); color: var(--cl-accent); }
 :root :is(.crypt-lord-action-options__button, .crypt-lord-action-options__text) { border-color: var(--cl-edge); border-radius: 6px; }
 :root .crypt-lord-action-options__button:hover:not(:disabled) { border-color: var(--cl-accent); background: var(--cl-panel-soft); color: var(--cl-accent); }
+:root .crypt-lord-action-options__header { cursor: pointer; user-select: none; }
+:root .crypt-lord-action-options__header:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: -2px; }
+.crypt-lord-action-options__chevron { margin-left: auto; color: var(--cl-action-muted); font-size: 12px; transition: transform .15s; }
+.crypt-lord-action-options[data-collapsed="true"] .crypt-lord-action-options__chevron { transform: rotate(-90deg); }
+.crypt-lord-action-options[data-collapsed="true"] .crypt-lord-action-options__list { display: none; }
+.crypt-lord-action-options[data-collapsed="true"] .crypt-lord-action-options__header { border-bottom-color: transparent; }
 
 /* ---------- Trait tiers: ported from the original regex CSS (rarity-* + text-gradient-glow). ---------- */
 .crypt-lord-trait-tier { font-weight: 700; }
@@ -278,3 +284,42 @@
 [data-cl-appearance-motion="off"] .crypt-lord-trait-tier.anim-pulse { animation: none; }
 @media (prefers-reduced-motion: reduce) { .crypt-lord-trait-tier.anim-pulse { animation: none; } }
 .crypt-lord-game-shell__trait-name { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; }
+
+/* ---------- Sequence tiers: ported from the original getTierClass (tier-seq-*, pillar, outer god). ---------- */
+.crypt-lord-trait-tier.tier-default { color: inherit; }
+.crypt-lord-trait-tier.tier-pillar { background-image: linear-gradient(45deg, #FFFFFF 0%, #FFD700 20%, #87CEEB 40%, #FF69B4 60%, #FFD700 80%, #FFFFFF 100%); background-size: 300% auto; text-shadow: 0 0 20px rgba(255, 255, 255, .8), 0 0 40px rgba(255, 215, 0, .6); font-weight: 900; animation: crypt-lord-ethereal-pulse 3s infinite ease-in-out; }
+.crypt-lord-trait-tier.tier-outer-god { background-image: linear-gradient(45deg, #8a4fd0, #00CED1, #00d1ce); text-shadow: 0 0 15px rgba(138, 43, 226, .8), 0 0 30px rgba(75, 0, 130, .6); font-weight: 900; animation: crypt-lord-ethereal-pulse 3s infinite ease-in-out; }
+.crypt-lord-trait-tier.tier-seq-0 { background-image: linear-gradient(135deg, #FFF5E1 0%, #FFD700 25%, #D8BFFF 50%, #FFD700 75%, #FFF5E1 100%); text-shadow: 0 0 12px rgba(216, 191, 255, .8), 0 0 25px rgba(255, 215, 0, .5); animation: crypt-lord-ethereal-pulse 3s infinite ease-in-out; }
+.crypt-lord-trait-tier.tier-angel-high { background-image: linear-gradient(90deg, #C71585, #D8BFFF, #E0BFFF); text-shadow: 0 0 10px rgba(216, 191, 255, .8), 0 0 20px rgba(199, 21, 133, .5); }
+.crypt-lord-trait-tier.tier-seq-1 { background-image: linear-gradient(90deg, #e04848, #C71585, #E0BFFF); text-shadow: 0 0 10px rgba(224, 191, 255, .8), 0 0 20px rgba(178, 34, 34, .5); }
+.crypt-lord-trait-tier.tier-seq-2 { background-image: linear-gradient(90deg, #FFD700, #FFC0CB, #FF69B4); text-shadow: 0 0 10px rgba(255, 192, 203, .8), 0 0 20px rgba(255, 215, 0, .5); }
+.crypt-lord-trait-tier.tier-seq-3 { background-image: linear-gradient(90deg, #FFA500, #FFC145, #FFD700); text-shadow: 0 0 6px rgba(255, 193, 69, .8), 0 0 10px rgba(255, 165, 0, .5); }
+.crypt-lord-trait-tier.tier-seq-4 { background-image: linear-gradient(90deg, #e04848, #DC143C, #FFA500); text-shadow: 0 0 6px rgba(220, 20, 60, .8), 0 0 10px rgba(178, 34, 34, .5); }
+.crypt-lord-trait-tier.tier-seq-5 { background-image: linear-gradient(90deg, #8f84e0, #c060c0, #FF69B4); text-shadow: 0 0 6px rgba(128, 0, 128, .6); }
+.crypt-lord-trait-tier.tier-seq-6 { background-image: linear-gradient(90deg, #5f9f9f, #3CB371, #48D1CC); text-shadow: 0 0 6px rgba(60, 179, 113, .6); }
+.crypt-lord-trait-tier.tier-seq-7 { background-image: linear-gradient(90deg, #5FB8E6, #7A85D9, #8f80e0); text-shadow: 0 0 6px rgba(122, 133, 217, .6); }
+.crypt-lord-trait-tier.tier-seq-8 { background-image: linear-gradient(90deg, #B0E2FF, #87CEEB, #5FB8E6); text-shadow: 0 0 4px rgba(135, 206, 235, .5); }
+.crypt-lord-trait-tier.tier-seq-9 { background-image: linear-gradient(90deg, #F9E6C8, #F5DEB3, #F0D59E); text-shadow: 0 0 4px rgba(245, 222, 179, .5); }
+:root[data-crypt-lord-theme="light"] .crypt-lord-trait-tier.tier-pillar { background-image: linear-gradient(45deg, #4B0082, #B8860B, #8B0000, #000080); }
+:root[data-crypt-lord-theme="light"] .crypt-lord-trait-tier.tier-outer-god { background-image: linear-gradient(45deg, #2A0052, #004d40); }
+:root[data-crypt-lord-theme="light"] .crypt-lord-trait-tier.tier-seq-0 { background-image: linear-gradient(135deg, #8B6508 0%, #B8860B 50%, #4B0082 100%); }
+:root[data-crypt-lord-theme="light"] .crypt-lord-trait-tier.tier-angel-high { background-image: linear-gradient(90deg, #800080, #4B0082, #8B008B); }
+:root[data-crypt-lord-theme="light"] .crypt-lord-trait-tier.tier-seq-1 { background-image: linear-gradient(90deg, #8B0000, #800080, #4B0082); }
+:root[data-crypt-lord-theme="light"] .crypt-lord-trait-tier.tier-seq-2 { background-image: linear-gradient(90deg, #B8860B, #8B0000, #C71585); }
+:root[data-crypt-lord-theme="light"] .crypt-lord-trait-tier.tier-seq-3 { background-image: linear-gradient(90deg, #A0522D, #D2691E, #8B4513); }
+:root[data-crypt-lord-theme="light"] .crypt-lord-trait-tier.tier-seq-4 { background-image: linear-gradient(90deg, #8B0000, #A52A2A, #8B4513); }
+:root[data-crypt-lord-theme="light"] .crypt-lord-trait-tier.tier-seq-5 { background-image: linear-gradient(90deg, #2F4F4F, #4B0082, #800080); }
+:root[data-crypt-lord-theme="light"] .crypt-lord-trait-tier.tier-seq-6 { background-image: linear-gradient(90deg, #004d40, #2E8B57, #006400); }
+:root[data-crypt-lord-theme="light"] .crypt-lord-trait-tier.tier-seq-7 { background-image: linear-gradient(90deg, #005A9C, #483D8B, #27408B); }
+:root[data-crypt-lord-theme="light"] .crypt-lord-trait-tier.tier-seq-8 { background-image: linear-gradient(90deg, #00688B, #4682B4, #005A9C); }
+:root[data-crypt-lord-theme="light"] .crypt-lord-trait-tier.tier-seq-9 { background-image: linear-gradient(90deg, #8B6508, #A0522D, #8B4513); }
+[data-cl-appearance-motion="off"] .crypt-lord-trait-tier[class*="tier-"] { animation: none; }
+@media (prefers-reduced-motion: reduce) { .crypt-lord-trait-tier[class*="tier-"] { animation: none; } }
+
+/* ---------- Light theme: residual module colors ---------- */
+:root[data-crypt-lord-theme="light"] :where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea) {
+  background-color: var(--cl-ink-2) !important; color: var(--cl-text) !important; border-color: var(--cl-line-strong) !important;
+}
+:root[data-crypt-lord-theme="light"] :where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :is(input[type="checkbox"], input[type="radio"]) {
+  background-color: transparent !important;
+}

@@ -141,14 +141,17 @@
       total += group.entries.length;
       const section = el('details', 'crypt-lord-abilities__group'); section.open = !state.folded.has(group.group);
       section.dataset.group = group.group;
-      section.append(el('summary', '', `${group.group} · ${group.entries.length}`));
+      const glow = modules['cryptLord.characterPanelState']?.tierClass?.(group.group) || '';
+      const groupSummary = el('summary');
+      groupSummary.append(el('span', `crypt-lord-trait-tier ${glow}`, group.group), ` · ${group.entries.length}`);
+      section.append(groupSummary);
       section.addEventListener('toggle', () => {
         if (section.open) state.folded.delete(group.group); else state.folded.add(group.group);
       });
       for (const row of group.entries) {
         const item = el('article', 'crypt-lord-abilities__item'); item.dataset.index = row.index;
         const info = el('div', 'crypt-lord-abilities__info');
-        info.append(el('strong', '', row.name), el('small', '', row.type), el('p', '', row.description || '无详细描述。'));
+        info.append(el('strong', `crypt-lord-trait-tier ${glow}`, row.name), el('small', '', row.type), el('p', '', row.description || '无详细描述。'));
         const fields = Object.entries(row.raw && typeof row.raw === 'object' ? row.raw : {}).filter(([key]) =>
           !['名称', '描述', '类型', '$meta', '__proto__', 'constructor', 'prototype'].includes(key));
         if (fields.length) {

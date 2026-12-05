@@ -36,6 +36,12 @@
 .crypt-lord-report h3 { font-size: 15px; margin: 0 0 10px; color: color-mix(in srgb, var(--crypt-lord-report-text) 65%, #58b39b); overflow-wrap: anywhere; }
 .crypt-lord-report__group--offscreen > h3 { color: color-mix(in srgb, var(--crypt-lord-report-text) 65%, #db889b); }
 .crypt-lord-report__npc { padding: 12px 0; border-top: 1px solid #7e949030; }
+.crypt-lord-report__npc-summary { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; list-style: none; }
+.crypt-lord-report__npc-summary::-webkit-details-marker { display: none; }
+.crypt-lord-report__npc-summary::before { content: "\25B8"; flex: none; margin-top: 1px; opacity: .7; transition: transform .15s; }
+.crypt-lord-report__npc[open] > .crypt-lord-report__npc-summary::before { transform: rotate(90deg); }
+.crypt-lord-report__npc:not([open]) > .crypt-lord-report__npc-summary h4 { margin-bottom: 0; }
+.crypt-lord-report__npc-summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .crypt-lord-report h4 { margin: 0 0 8px; font-size: 15px; overflow-wrap: anywhere; }
 .crypt-lord-report__identity { display: block; font-weight: 400; font-size: 12px; opacity: .75; }
 .crypt-lord-report h5 { font-size: 13px; margin: 12px 0 6px; }

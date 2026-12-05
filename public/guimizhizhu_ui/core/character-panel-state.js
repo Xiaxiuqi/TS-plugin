@@ -8,6 +8,28 @@
   const modules = (root.__stage1Modules = root.__stage1Modules || Object.create(null));
   if (modules[KEY]) { contract.initializeGlobal(KEY, modules[KEY]); return; }
 
+  // Ported from the original regex getTierClass: sequence -> glow class.
+  function tierClass(value) {
+    const raw = String(value ?? '').trim();
+    if (!raw) return 'tier-default';
+    const tier = /^\d+(?:\.\d+)?$/.test(raw) ? `序列${raw}` : raw;
+    if (tier.includes('支柱')) return 'text-gradient-glow tier-pillar';
+    const seq = tier.match(/序列\s*(\d+(?:\.\d+)?)/)?.[1];
+    if (tier.includes('旧日侍者')) return `text-gradient-glow tier-seq-${/^\d$/.test(seq || '') ? seq : '2'}`;
+    if (tier.includes('旧日')) return 'text-gradient-glow tier-outer-god';
+    const special = { '0.1': 'tier-seq-0', '0.3': 'tier-angel-high', '0.4': 'tier-angel-high', '0.5': 'tier-angel-high',
+      '0.8': 'tier-angel-high', '0.9': 'tier-seq-1' };
+    const target = special[seq] || (/^\d$/.test(seq || '') ? `tier-seq-${seq}` : '');
+    return target ? `text-gradient-glow ${target}` : 'tier-default';
+  }
+  // Ported from the original getTierColorClass: trait/item rarity -> glow class.
+  function rarityClass(value) {
+    const map = { 非凡: 'rarity-uncommon', 罕见: 'rarity-rare', 史诗: 'rarity-epic', 传说: 'rarity-legendary anim-pulse',
+      神话: 'rarity-mythic anim-pulse', 唯一: 'rarity-unique anim-pulse' };
+    const hit = map[String(value ?? '').trim()];
+    return hit ? `text-gradient-glow ${hit}` : 'rarity-normal';
+  }
+
   const SLOT_DEFINITIONS = Object.freeze([
     { label: '武器', key: '武器列表' },
     { label: '衣物', key: '衣物列表' },
@@ -273,6 +295,7 @@
   const api = Object.freeze({
     status() { return Object.freeze({ key: KEY, ready: !disposed }); },
     attribute, traits, slots, quests, removeQuest, normalizeQuests, archive, load, begin, commit,
+    tierClass, rarityClass,
     pathway(stat) {
       return String(stat?.当前途径 || stat?.途径 || stat?.pathway || stat?.所属途径 || "").trim();
     },

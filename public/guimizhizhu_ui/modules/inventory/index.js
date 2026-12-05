@@ -212,7 +212,9 @@
           }
         }
         const detail = element('details'), summary = element('summary');
-        const name = element('strong', '', item.trait && !item.name.includes(item.trait) ? `${item.trait} · ${item.name}` : item.name);
+        // Original inventory: item name glows by its sequence tier (getTierClass).
+        const glow = modules['cryptLord.characterPanelState']?.tierClass?.(item.tier) || '';
+        const name = element('strong', `crypt-lord-trait-tier ${glow}`, item.trait && !item.name.includes(item.trait) ? `${item.trait} · ${item.name}` : item.name);
         summary.append(name);
         if (item.quantity !== null) summary.append(element('span', 'crypt-lord-inventory__quantity', `x${item.quantity} ${item.unit}`));
         const tags = element('div', 'crypt-lord-inventory__tags');

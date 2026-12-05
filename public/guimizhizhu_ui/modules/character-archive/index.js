@@ -197,7 +197,7 @@
       row.percentage < 34 ? 'low' : row.percentage < 67 ? 'medium' : 'high');
     fields(values, [['身体年龄', view.bodyAge], ['灵魂年龄', view.soulAge]]);
     overview.append(values); radar(overview, view.radar); profile.append(overview);
-    const quests = section('<User>接受的任务', 'quests');
+    const quests = section(`${text(stat.名称 || stat.姓名 || '<User>')}接受的任务`, 'quests');
     quests.querySelector('h3').append(el('span', 'crypt-lord-archive__count', `${view.quests.length}/10`));
     if (view.quests.length >= 10) quests.append(el('p', 'crypt-lord-archive__warning', '任务已满 10 个，新任务将被自动清理'));
     if (!view.quests.length) quests.append(el('p', 'crypt-lord-archive__empty', '暂无接受的任务'));
@@ -216,11 +216,8 @@
     if (!view.traits.length) traits.append(el('p', 'crypt-lord-archive__empty', '暂无非凡特性'));
     view.traits.forEach((row, index) => {
       const detail = details(`【${row.tier}】${row.name}`, `trait:${index}:${row.name}`);
-      const tierMap = { 非凡: 'rarity-uncommon', 罕见: 'rarity-rare', 史诗: 'rarity-epic', 传说: 'rarity-legendary anim-pulse',
-        神话: 'rarity-mythic anim-pulse', 唯一: 'rarity-unique anim-pulse' };
-      const tierClass = tierMap[String(row.tier || '').trim()];
-      if (tierClass) detail.querySelector('summary').replaceChildren(
-        el('span', `crypt-lord-trait-tier text-gradient-glow ${tierClass}`, `【${row.tier}】${row.name}`));
+      detail.querySelector('summary').replaceChildren(
+        el('span', `crypt-lord-trait-tier ${service.rarityClass(row.tier)}`, `【${row.tier}】${row.name}`));
       detail.append(el('p', '', row.description)); if (row.bonuses.length) fields(detail, row.bonuses);
       traits.append(detail);
     });

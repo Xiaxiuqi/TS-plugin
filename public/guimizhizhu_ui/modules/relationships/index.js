@@ -167,7 +167,8 @@
       }
       const details = el('details', 'crypt-lord-relationships__detail'); remember(details, state.expanded, entry.key);
       const summary = el('summary'), title = el('div', 'crypt-lord-relationships__title');
-      title.append(el('strong', '', entry.name), el('span', '', entry.orphan ? '仅客观记录' : entry.relationship));
+      const glow = modules['cryptLord.characterPanelState']?.tierClass?.(entry.objective?.sequence) || '';
+      title.append(el('strong', `crypt-lord-trait-tier ${glow}`, entry.name), el('span', '', entry.orphan ? '仅客观记录' : entry.relationship));
       summary.append(title);
       if (!entry.orphan) summary.append(el('small', '', `好感度 ${entry.favorability}`));
       details.append(summary);

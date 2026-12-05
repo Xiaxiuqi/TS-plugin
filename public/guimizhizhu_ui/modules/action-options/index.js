@@ -19,7 +19,7 @@
   if (modules[KEY]) { contract.initializeGlobal(KEY, modules[KEY]); return; }
 
   const mounted = new Map();
-  const drafts = new Map(), sections = new Set();
+  const drafts = new Map(), sections = new Set(), collapsed = new Set();
   let subscriptions = [];
   let disposed = false, generating = false, epoch = 0, request = 0;
 
@@ -96,11 +96,27 @@
     section.setAttribute(MESSAGE_ID_ATTR, String(messageId));
     section.className = 'crypt-lord-original-ui crypt-lord-action-options';
     try { section.dataset.theme = window.localStorage?.getItem('cryptLord.originalUi.theme') === 'light' ? 'light' : 'dark'; } catch { section.dataset.theme = 'dark'; }
+    // The section folds on its title like the character panel; fold state is kept per floor.
     const heading = afterNative.createElement('header');
+    heading.setAttribute('role', 'button');
+    heading.tabIndex = 0;
+    const setFolded = folded => {
+      section.dataset.collapsed = String(folded);
+      heading.setAttribute('aria-expanded', String(!folded));
+      if (folded) collapsed.add(messageId); else collapsed.delete(messageId);
+    };
+    heading.addEventListener('click', () => setFolded(section.dataset.collapsed !== 'true'));
+    heading.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault(); setFolded(section.dataset.collapsed !== 'true');
+    });
     heading.className = 'crypt-lord-action-options__header';
     const title = afterNative.createElement('strong');
     title.textContent = '可选行动';
-    heading.append(title);
+    const chevron = afterNative.createElement('i');
+    chevron.className = 'fa-solid fa-chevron-down crypt-lord-action-options__chevron';
+    chevron.setAttribute('aria-hidden', 'true');
+    heading.append(title, chevron);
     const signature = reader.floorSignature(source, messageId);
     let draft = drafts.get(messageId);
     if (!draft || draft.signature !== signature) {
@@ -141,6 +157,7 @@
     }
     draw();
     section.append(heading, list);
+    setFolded(collapsed.has(messageId));
     sections.add(section);
     return section;
   }
@@ -248,7 +265,7 @@
       if (disposed) return true;
       disposed = true;
       epoch++; request++;
-      drafts.clear();
+      drafts.clear(); collapsed.clear();
       for (const section of sections) section.querySelectorAll('button,textarea').forEach(item => { item.disabled = true; });
       sections.clear();
       subscriptions.forEach(handle => { try { handle.stop(); } catch { /* Loader owns final cleanup. */ } });

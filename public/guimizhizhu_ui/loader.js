@@ -96,6 +96,7 @@
     'modules/source-castle/style.css',
     'modules/game-shell/style.css',
     'modules/judgment/style.css',
+    'shared/light-theme.generated.css',
     'shared/unified-theme.css',
   ];
   const managerStyleResource = {
@@ -313,7 +314,7 @@
     {
       path: 'core/character-panel-state.js',
       key: 'cryptLord.characterPanelState',
-      validate: api => validateMethods('cryptLord.characterPanelState', api, ['status', 'attribute', 'traits', 'slots', 'quests', 'removeQuest', 'normalizeQuests', 'archive', 'load', 'begin', 'commit', 'dispose']),
+      validate: api => validateMethods('cryptLord.characterPanelState', api, ['status', 'attribute', 'traits', 'slots', 'quests', 'tierClass', 'rarityClass', 'removeQuest', 'normalizeQuests', 'archive', 'load', 'begin', 'commit', 'dispose']),
     },
     {
       path: 'core/pathway-play-state.js',
