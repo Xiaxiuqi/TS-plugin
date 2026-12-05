@@ -76,10 +76,6 @@
     return editorUi.open(Number(messageId));
   }
 
-  function openDiagnostics() {
-    return root.debugManager?.open?.() === true;
-  }
-
   function createButton(label, action) {
     const button = afterNative.createElement('button');
     button.type = 'button';
@@ -206,7 +202,6 @@
         });
       }),
       createButton('明暗', toggleTheme),
-      createButton('诊断', openDiagnostics),
     );
     if (modules['cryptLord.attributeRecalculation']) actions.append(createButton('属性', () => {
       const token = epoch;

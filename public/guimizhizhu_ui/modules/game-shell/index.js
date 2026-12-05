@@ -48,7 +48,7 @@
     Object.freeze({ label: '玩法', icon: 'dice-d20', ids: ['battle', 'battle-prompt-mode', 'pathway-play', 'divination', 'detective', 'source-castle', 'theater', 'quick-romance'] }),
     Object.freeze({ label: '经营', icon: 'chess-rook', ids: ['industry', 'faction', 'domain'] }),
     Object.freeze({ label: '世界与生成', icon: 'earth-europe', ids: ['map', 'random-events', 'event-generator', 'custom-content', 'dlc'] }),
-    Object.freeze({ label: '变量与系统', icon: 'sliders', ids: ['variables', 'variable-ai-config', 'collection-growth', 'worldbook', 'worldbook-profiles', 'dual-worldbook', 'command', 'settings', 'diagnostics'] }),
+    Object.freeze({ label: '变量与系统', icon: 'sliders', ids: ['variables', 'variable-ai-config', 'collection-growth', 'worldbook', 'worldbook-profiles', 'dual-worldbook', 'command', 'settings'] }),
   ]);
   const FEATURE_ICONS = Object.freeze({
     archive: 'id-card', abilities: 'wand-magic-sparkles', inventory: 'box-archive', relationships: 'people-group',
@@ -60,7 +60,7 @@
     industry: 'industry', faction: 'flag', domain: 'chess-rook', map: 'map-location-dot', 'random-events': 'shuffle',
     'event-generator': 'feather-pointed', 'custom-content': 'pen-ruler', dlc: 'puzzle-piece',
     variables: 'sliders', 'variable-ai-config': 'eye-low-vision', 'collection-growth': 'chart-line', worldbook: 'book-atlas',
-    'worldbook-profiles': 'toggle-on', 'dual-worldbook': 'clone', command: 'terminal', settings: 'gear', diagnostics: 'stethoscope',
+    'worldbook-profiles': 'toggle-on', 'dual-worldbook': 'clone', command: 'terminal', settings: 'gear',
   });
   // v2: the first launcher build persisted a hidden panel; reset to visible by default.
   const LEFT_HIDDEN_KEY = 'cryptLord.gameShell.leftHidden.v2';
@@ -147,7 +147,6 @@
     Object.freeze({ id: 'worldbook', label: '世界书', keys: [], hostButton: '#WIDrawerIcon' }),
     Object.freeze({ id: 'extracted', label: '提取内容', keys: ['cryptLord'] }),
     Object.freeze({ id: 'settings', label: '系统设置', keys: [] }),
-    Object.freeze({ id: 'diagnostics', label: '诊断', keys: [] }),
   ]);
 
   const state = {
@@ -1223,7 +1222,6 @@
     if (feature.id === 'settings') return showSettings();
     if (feature.id === 'variables') return openVariableEditor();
     if (feature.id === 'variable-ai-config') return void contract.waitGlobalInitialized(AI_CONTEXT_CONFIG_UI_KEY, { timeoutMs: 10000 }).then(api => api.open());
-    if (feature.id === 'diagnostics') return root.debugManager?.open?.();
     if (feature.id === 'industry') return void openOrganizationConsole('industry');
     if (feature.id === 'faction') return void openOrganizationConsole('faction');
     if (feature.id === 'domain') return void openDomainConsole();
