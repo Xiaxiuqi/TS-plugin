@@ -51,6 +51,80 @@
     return { accepted: true, assistantData: {} };
   }
 
+  // The table plugin's 全局数据表 is the preferred clock; native variables are only the fallback.
+  async function databaseTime() {
+    try {
+      const api = window.AutoCardUpdaterAPI || window.parent?.AutoCardUpdaterAPI;
+      const raw = await api?.exportTableAsJson?.();
+      const tables = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      const sheet = Object.values(tables || {}).find(table => table?.name === '全局数据表');
+      const [header, ...rows] = Array.isArray(sheet?.content) ? sheet.content : [];
+      const column = Array.isArray(header) ? header.indexOf('当前时间') : -1;
+      if (column < 0) return '';
+      return String(rows.map(row => row?.[column]).filter(value => String(value ?? '').trim()).at(-1) ?? '').trim();
+    } catch (error) {
+      console.warn(`[${KEY}] 读取数据库全局数据表时间失败，改用状态变量`, error);
+      return '';
+    }
+  }
+
+  // Accepts 第五纪1349年6月28日星期四 09:00 or 1349-06-28 星期四 09:00; returns the variable format.
+  function normalizeEraTime(value, fallbackEra) {
+    const text = String(value || '').replace(/\s+/g, ' ').trim();
+    const native = text.replace(/\s+/g, '').match(/第([一二三四五六七八九十\d]+)纪(\d+)年(\d+)月(\d+)日(?:\(?星期(.)\)?)(\d{1,2})[:：](\d{2})/);
+    const iso = text.match(/(\d+)[-/年](\d{1,2})[-/月](\d{1,2})日?\s*(?:\(?星期(.)\)?)?\s*(\d{1,2})[:：](\d{2})/);
+    const era = native?.[1] || String(fallbackEra || '').match(/第([一二三四五六七八九十\d]+)纪/)?.[1];
+    const parts = native ? native.slice(2) : iso ? iso.slice(1) : null;
+    if (!parts || !era || !parts[3]) return '';
+    const [year, month, day, weekday, hour, minute] = parts;
+    return `第${era}纪${Number(year)}年${Number(month)}月${Number(day)}日星期${weekday} ${String(Number(hour)).padStart(2, '0')}:${minute}`;
+  }
+
+  async function anchorDatabaseTime(assistantData, previousData, settlement) {
+    const world = assistantData.world_data;
+    if (!world || typeof world !== 'object') return '';
+    const previousEra = previousData?.world_data?.当前时间纪元;
+    const candidate = normalizeEraTime(await databaseTime(), world.当前时间纪元 || previousEra);
+    const minutes = settlement?.gameMinutes;
+    const next = minutes?.(candidate), before = minutes?.(previousEra);
+    // A table value that does not move past the previous floor is last turn's stale row.
+    const source = Number.isFinite(next) && (!Number.isFinite(before) || next > before) ? 'database' : 'variable';
+    if (source === 'database') world.当前时间纪元 = candidate;
+    if (assistantData.stat_data && typeof assistantData.stat_data === 'object' &&
+      Object.hasOwn(assistantData.stat_data, '当前时间纪元') && world.当前时间纪元)
+      assistantData.stat_data.当前时间纪元 = world.当前时间纪元;
+    return source;
+  }
+
+  // The plugin usually fills its tables after the native reply has settled; re-anchor the latest floor then.
+  let tableSyncRunning = false;
+  async function syncLatestFloorTime() {
+    if (tableSyncRunning || modules['cryptLord.nativeFloor']?.hasActiveTurn?.()) return;
+    tableSyncRunning = true;
+    try {
+      const { stateStore, settlement } = await dependencies();
+      const host = await contract.waitGlobalInitialized('cryptLord.hostApi', { timeoutMs: 10000 });
+      const latest = (await host.getChatMessages('{{lastMessageId}}'))?.[0];
+      const era = latest?.data?.world_data?.当前时间纪元;
+      if (latest?.role !== 'assistant' || !era) return;
+      const candidate = normalizeEraTime(await databaseTime(), era);
+      const next = settlement.gameMinutes?.(candidate), current = settlement.gameMinutes?.(era);
+      if (!Number.isFinite(next) || !Number.isFinite(current) || next <= current) return;
+      const data = clone(latest.data);
+      data.world_data.当前时间纪元 = candidate;
+      if (data.stat_data && Object.hasOwn(data.stat_data, '当前时间纪元')) data.stat_data.当前时间纪元 = candidate;
+      await stateStore.writeAssistantData(Number(latest.message_id), data, 'affected');
+      console.info(`[${KEY}] 已按数据库全局数据表校正时间：${era} → ${candidate}`);
+    } catch (error) {
+      console.warn(`[${KEY}] 数据库时间补同步失败，保留楼层原时间`, error);
+    } finally {
+      tableSyncRunning = false;
+    }
+  }
+  const tableApi = window.AutoCardUpdaterAPI || window.parent?.AutoCardUpdaterAPI;
+  const onTableUpdate = () => { void syncLatestFloorTime(); };
+  try { tableApi?.registerTableUpdateCallback?.(onTableUpdate); } catch { /* Plugin is optional. */ }
+
   async function buildGenerationConfig(rawText) {
     const { contextBuilder, stateStore } = await dependencies();
     const text = String(rawText ?? '').trim();
@@ -149,7 +223,7 @@
       if (transaction.guard && !transaction.guard()) throw new DOMException('生成事务已失效', 'AbortError');
     };
     check();
-    const { responseNormalizer, stateStore, variablePatch, variableSettlementApi } = await dependencies();
+    const { responseNormalizer, stateStore, settlement, variablePatch, variableSettlementApi } = await dependencies();
     check();
     const clues = modules['cryptLord.currentClues'];
     const clueTurn = Object.hasOwn(transaction, 'clueTurn') ? transaction.clueTurn : clues?.nativeTicket();
@@ -183,6 +257,9 @@
 
     check();
     if (!assistantData || typeof assistantData !== 'object' || Array.isArray(assistantData)) assistantData = {};
+    const timeSource = await anchorDatabaseTime(assistantData, previousData, settlement);
+    check();
+    if (timeSource) console.info(`[${KEY}] 本回合时间来源：${timeSource === 'database' ? '数据库全局数据表' : '状态变量'}`);
     let theaterResult = null;
     const theaterService = modules['cryptLord.theaterActions'];
     const theaterPending = theaterService?.status().pending;
@@ -362,6 +439,7 @@
     onTurnFailed(error) { notify(`生成失败：${error?.message || error}`, 'error'); },
     onNarrativeCancelled() { notify('剧情生成未通过校验，已取消本回合。', 'warning'); },
     dispose() {
+      try { tableApi?.unregisterTableUpdateCallback?.(onTableUpdate); } catch { /* Plugin is optional. */ }
       try { contract.releaseGlobal(KEY, api); } catch { /* Loader owns final cleanup. */ }
       if (modules[KEY] === api) delete modules[KEY];
       return true;
