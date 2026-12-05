@@ -5,7 +5,6 @@
   const HOST_KEY = 'cryptLord.afterNativeHost';
   const EDITOR_UI_KEY = 'cryptLord.nativeFloorEditorUi';
   const NORMALIZER_KEY = 'cryptLord.responseNormalizer';
-  const IMAGE_UI_KEY = 'cryptLord.imageGenerationUi';
   const MODULE_ID = 'status-bar';
   const THEME_KEY = 'cryptLord.originalUi.theme';
   const root = (window.cryptLord = window.cryptLord || {});
@@ -17,7 +16,6 @@
   if (modules[KEY]) { contract.initializeGlobal(KEY, modules[KEY]); return; }
 
   const mounted = new Map();
-  const images = new Map();
   let subscriptions = [];
   let disposed = false;
   let observer = null;
@@ -80,26 +78,6 @@
 
   function openDiagnostics() {
     return root.debugManager?.open?.() === true;
-  }
-
-  function setImage(messageId, source) {
-    const id = Number(messageId);
-    if (!Number.isInteger(id) || !mounted.has(id)) return false;
-    if (source) images.set(id, source);
-    else images.delete(id);
-    const bar = mounted.get(id);
-    bar.querySelector('.crypt-lord-native-floor-status-bar__image')?.remove();
-    if (source) {
-      const figure = createElement('figure', 'crypt-lord-native-floor-status-bar__image');
-      const picture = createElement('img');
-      picture.src = source;
-      picture.alt = '本轮配图';
-      const clear = createButton('×', () => setImage(id, ''));
-      clear.title = '移除本轮配图';
-      figure.append(picture, clear);
-      bar.append(figure);
-    }
-    return true;
   }
 
   function createButton(label, action) {
@@ -238,11 +216,6 @@
           if (!disposed && token === epoch) afterNative.getHost()?.window?.toastr?.error?.(error?.message || String(error));
         });
     }));
-    if (isLatest) actions.append(createButton('一键生图', () => {
-      void contract.waitGlobalInitialized(IMAGE_UI_KEY, { timeoutMs: 10000 })
-        .then(api => api.oneClickForFloor(messageId))
-        .catch(error => afterNative.getHost()?.window?.toastr?.error?.(error?.message || String(error)));
-    }));
     header.append(heading, actions);
 
     const statusGrid = createElement('div', 'crypt-lord-native-floor-status-bar__status-grid');
@@ -286,7 +259,6 @@
     bar.append(header, statusGrid, createWallet(stat, messageId), footer);
     if (!afterNative.mountTop(messageId, MODULE_ID, bar)) return false;
     mounted.set(Number(messageId), bar);
-    if (images.has(Number(messageId))) setImage(messageId, images.get(Number(messageId)));
     return true;
   }
 
@@ -379,7 +351,7 @@
         bind(events.MESSAGE_SWIPED, () => { void scan(); });
         bind(events.MESSAGE_RECEIVED, () => { void scan(); });
         bind(events.MESSAGE_DELETED, messageId => {
-          scanToken++; remove(messageId); images.delete(Number(messageId)); void scan();
+          scanToken++; remove(messageId); void scan();
         });
         bind(events.GENERATION_STARTED, (type, options, dryRun) => {
           if (type === 'quiet' || dryRun || options?.dryRun) return;
@@ -390,7 +362,6 @@
         bind(events.CHAT_CHANGED, () => {
           epoch++; scanToken++; generating = false;
           Array.from(mounted.keys()).forEach(remove);
-          images.clear();
           void Promise.resolve().then(scan);
         });
       }
@@ -416,7 +387,6 @@
     },
     mount,
     refresh,
-    setImage,
     dispose() {
       if (disposed) return true;
       disposed = true;
@@ -426,7 +396,6 @@
       subscriptions.forEach(handle => { try { handle.stop(); } catch { /* idempotent */ } });
       subscriptions = [];
       Array.from(mounted.keys()).forEach(remove);
-      images.clear();
       try { contract.releaseGlobal(KEY, api); } catch { /* Loader owns final cleanup. */ }
       if (modules[KEY] === api) delete modules[KEY];
       return true;

@@ -101,9 +101,6 @@
 .crypt-lord-native-floor-status-bar__loss { color: color-mix(in srgb, var(--cl-text) 55%, #db6683); }
 .crypt-lord-native-floor-status-bar__footer { padding-block: 7px; color: var(--cl-muted); font-size: 11px; }
 .crypt-lord-native-floor-status-bar__native-note { flex: 0 0 auto; color: var(--cl-gold); }
-.crypt-lord-native-floor-status-bar__image { position: relative; margin: 0; padding: 8px 12px 12px; border-top: 1px solid rgba(218, 165, 32, .2); text-align: center; }
-.crypt-lord-native-floor-status-bar__image img { display: block; max-width: 100%; max-height: 440px; margin: auto; object-fit: contain; }
-.crypt-lord-native-floor-status-bar__image button { position: absolute; top: 10px; right: 14px; border: 1px solid var(--cl-border); border-radius: 4px; background: var(--cl-panel-soft); color: var(--cl-text); cursor: pointer; }
 
 @media (max-width: 620px) {
   .crypt-lord-native-floor-status-bar__header { align-items: flex-start; flex-direction: column; }

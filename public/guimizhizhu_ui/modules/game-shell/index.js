@@ -36,7 +36,6 @@
   const WORLDBOOK_PROFILES_KEY = 'cryptLord.worldbookToggleProfilesUi';
   const DUAL_WORLDBOOK_KEY = 'cryptLord.dualWorldbookUi';
   const CUSTOM_CONTENT_KEY = 'cryptLord.customContentUi';
-  const IMAGE_GENERATION_KEY = 'cryptLord.imageGenerationUi';
   const RANDOM_EVENTS_KEY = 'cryptLord.randomEventsUi';
   const EVENT_GENERATOR_KEY = 'cryptLord.eventGeneratorUi';
   const DETECTIVE_CASE_KEY = 'cryptLord.detectiveCaseUi';
@@ -48,7 +47,7 @@
     Object.freeze({ label: '剧情与记录', icon: 'book-open', ids: ['actions', 'journey', 'journey-sequence', 'current-clues', 'world-report', 'original-plot-guide', 'danmaku', 'extracted'] }),
     Object.freeze({ label: '玩法', icon: 'dice-d20', ids: ['battle', 'battle-prompt-mode', 'pathway-play', 'divination', 'detective', 'source-castle', 'theater', 'quick-romance'] }),
     Object.freeze({ label: '经营', icon: 'chess-rook', ids: ['industry', 'faction', 'domain'] }),
-    Object.freeze({ label: '世界与生成', icon: 'earth-europe', ids: ['map', 'random-events', 'event-generator', 'custom-content', 'image-generation', 'dlc'] }),
+    Object.freeze({ label: '世界与生成', icon: 'earth-europe', ids: ['map', 'random-events', 'event-generator', 'custom-content', 'dlc'] }),
     Object.freeze({ label: '变量与系统', icon: 'sliders', ids: ['variables', 'variable-ai-config', 'collection-growth', 'worldbook', 'worldbook-profiles', 'dual-worldbook', 'command', 'settings', 'diagnostics'] }),
   ]);
   const FEATURE_ICONS = Object.freeze({
@@ -59,11 +58,12 @@
     battle: 'khanda', 'battle-prompt-mode': 'shield-halved', 'pathway-play': 'route', divination: 'eye',
     detective: 'user-secret', 'source-castle': 'chess-king', theater: 'masks-theater', 'quick-romance': 'heart',
     industry: 'industry', faction: 'flag', domain: 'chess-rook', map: 'map-location-dot', 'random-events': 'shuffle',
-    'event-generator': 'feather-pointed', 'custom-content': 'pen-ruler', 'image-generation': 'image', dlc: 'puzzle-piece',
+    'event-generator': 'feather-pointed', 'custom-content': 'pen-ruler', dlc: 'puzzle-piece',
     variables: 'sliders', 'variable-ai-config': 'eye-low-vision', 'collection-growth': 'chart-line', worldbook: 'book-atlas',
     'worldbook-profiles': 'toggle-on', 'dual-worldbook': 'clone', command: 'terminal', settings: 'gear', diagnostics: 'stethoscope',
   });
-  const LEFT_HIDDEN_KEY = 'cryptLord.gameShell.leftHidden';
+  // v2: the first launcher build persisted a hidden panel; reset to visible by default.
+  const LEFT_HIDDEN_KEY = 'cryptLord.gameShell.leftHidden.v2';
   const DIVINATION_UI_KEY = 'cryptLord.divinationUi';
   const ORIGINAL_PLOT_GUIDE_KEY = 'cryptLord.originalPlotGuideUi';
   const JOURNEY_READER_KEY = 'cryptLord.journeyReaderUi';
@@ -135,7 +135,6 @@
     Object.freeze({ id: 'domain', label: '独立领地', keys: ['领地'] }),
     Object.freeze({ id: 'theater', label: '进入剧场', keys: ['剧场', '剧场点数'] }),
     Object.freeze({ id: 'custom-content', label: '自建内容', keys: ['自建内容', '自定义内容'] }),
-    Object.freeze({ id: 'image-generation', label: '图像生成', keys: [] }),
     Object.freeze({ id: 'random-events', label: '随机事件', keys: [] }),
     Object.freeze({ id: 'event-generator', label: '事件词库生成', keys: [] }),
     Object.freeze({ id: 'map', label: '世界地图', keys: ['地图', 'map_data', '当前位置'] }),
@@ -474,6 +473,18 @@
   }
 
   function element(tag, className, text) {
+    return createNode(tag, className, text);
+  }
+
+  // Same tier -> class mapping as the original getTierColorClass.
+  function traitTierClass(tier) {
+    const map = { 普通: 'rarity-normal', 非凡: 'rarity-uncommon', 罕见: 'rarity-rare', 史诗: 'rarity-epic',
+      传说: 'rarity-legendary anim-pulse', 神话: 'rarity-mythic anim-pulse', 唯一: 'rarity-unique anim-pulse' };
+    const value = map[String(tier || '').trim()] || 'rarity-normal';
+    return value === 'rarity-normal' ? value : `text-gradient-glow ${value}`;
+  }
+
+  function createNode(tag, className, text) {
     const node = afterNative.createElement(tag);
     if (className) node.className = className;
     if (text !== undefined) node.textContent = text;
@@ -1234,7 +1245,6 @@
     if (feature.id === 'detective') return void contract.waitGlobalInitialized(DETECTIVE_CASE_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开事件真相失败：${error?.message || error}`, 'error'));
     if (feature.id === 'quick-romance') return void contract.waitGlobalInitialized(QUICK_ROMANCE_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开快速色色失败：${error?.message || error}`, 'error'));
     if (feature.id === 'custom-content') return void contract.waitGlobalInitialized(CUSTOM_CONTENT_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开自建内容生成器失败：${error?.message || error}`, 'error'));
-    if (feature.id === 'image-generation') return void contract.waitGlobalInitialized(IMAGE_GENERATION_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开图像生成失败：${error?.message || error}`, 'error'));
     if (feature.id === 'random-events') return void contract.waitGlobalInitialized(RANDOM_EVENTS_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开随机事件失败：${error?.message || error}`, 'error'));
     if (feature.id === 'event-generator') return void contract.waitGlobalInitialized(EVENT_GENERATOR_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开事件词库生成失败：${error?.message || error}`, 'error'));
     if (feature.id === 'inventory') return renderInventory();
@@ -1388,7 +1398,10 @@
     traitEntries.forEach(trait => {
       const detail = element('details', 'crypt-lord-game-shell__trait');
       const summary = element('summary', 'crypt-lord-game-shell__trait-summary');
-      summary.append(element('span', '', '特性'), element('strong', '', `【${trait.tier}】${trait.name}`));
+      const label = element('strong', 'crypt-lord-game-shell__trait-name');
+      label.append(element('span', `crypt-lord-trait-tier ${traitTierClass(trait.tier)}`, `【${trait.tier}】`),
+        element('span', `crypt-lord-trait-tier ${traitTierClass(trait.tier)}`, trait.name));
+      summary.append(element('span', '', '特性'), label);
       const body = element('div', 'crypt-lord-game-shell__trait-body');
       body.appendChild(element('p', '', trait.description));
       trait.bonuses.forEach(([key, value]) =>

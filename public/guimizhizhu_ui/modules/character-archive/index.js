@@ -216,6 +216,11 @@
     if (!view.traits.length) traits.append(el('p', 'crypt-lord-archive__empty', '暂无非凡特性'));
     view.traits.forEach((row, index) => {
       const detail = details(`【${row.tier}】${row.name}`, `trait:${index}:${row.name}`);
+      const tierMap = { 非凡: 'rarity-uncommon', 罕见: 'rarity-rare', 史诗: 'rarity-epic', 传说: 'rarity-legendary anim-pulse',
+        神话: 'rarity-mythic anim-pulse', 唯一: 'rarity-unique anim-pulse' };
+      const tierClass = tierMap[String(row.tier || '').trim()];
+      if (tierClass) detail.querySelector('summary').replaceChildren(
+        el('span', `crypt-lord-trait-tier text-gradient-glow ${tierClass}`, `【${row.tier}】${row.name}`));
       detail.append(el('p', '', row.description)); if (row.bonuses.length) fields(detail, row.bonuses);
       traits.append(detail);
     });

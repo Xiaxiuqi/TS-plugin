@@ -73,7 +73,6 @@
     'modules/worldbook-toggle-profiles/style.css',
     'modules/dual-worldbook/style.css',
     'modules/custom-content/style.css',
-    'modules/image-generation/style.css',
     'modules/random-events/style.css',
     'modules/event-generator/style.css',
     'modules/detective-case/style.css',
@@ -1001,13 +1000,6 @@
       ]),
     },
     {
-      path: 'core/image-generation.js',
-      key: 'cryptLord.imageGeneration',
-      validate: api => validateMethods('cryptLord.imageGeneration', api, [
-        'status', 'loadPresets', 'savePresets', 'readSettings', 'saveSettings', 'story', 'readFloor', 'verifyFloor', 'verifyPresets', 'generatePrompt', 'requestImage', 'dispose',
-      ]),
-    },
-    {
       path: 'core/random-events.js',
       key: 'cryptLord.randomEvents',
       validate: api => validateMethods('cryptLord.randomEvents', api, [
@@ -1117,7 +1109,7 @@
     {
       path: 'modules/native-floor-status-bar/index.js',
       key: 'cryptLord.nativeFloorStatusBar',
-      validate: api => validateMethods('cryptLord.nativeFloorStatusBar', api, ['status', 'mount', 'refresh', 'setImage', 'dispose']),
+      validate: api => validateMethods('cryptLord.nativeFloorStatusBar', api, ['status', 'mount', 'refresh', 'dispose']),
     },
     {
       path: 'modules/world-map/index.js',
@@ -1293,11 +1285,6 @@
       path: 'modules/custom-content/index.js',
       key: 'cryptLord.customContentUi',
       validate: api => validateMethods('cryptLord.customContentUi', api, ['status', 'mount', 'open', 'close', 'dispose']),
-    },
-    {
-      path: 'modules/image-generation/index.js',
-      key: 'cryptLord.imageGenerationUi',
-      validate: api => validateMethods('cryptLord.imageGenerationUi', api, ['status', 'mount', 'open', 'oneClickForFloor', 'close', 'dispose']),
     },
     {
       path: 'modules/random-events/index.js',
