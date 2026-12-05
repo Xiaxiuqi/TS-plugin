@@ -136,7 +136,9 @@
 :is([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea) {
   background-color: var(--cl-field) !important; color: var(--cl-text) !important; border-color: var(--cl-line-strong) !important;
 }
-:is([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :is(input[type="checkbox"]:not([class]), input[type="radio"]) { background-color: transparent !important; }
+:is([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :is(input[type="checkbox"]:not([class]), input[type="radio"]):not(.crypt-lord-system-settings input) { background-color: transparent !important; }
+/* Headings use the UI font; the decorative display font is hard to read at small sizes. */
+:is([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :is(h1, h2, h3, h4, header strong) { font-family: var(--cl-font) !important; font-weight: 600; letter-spacing: 0; }
 :where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) small { color: inherit; }
 :where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :where(::placeholder) { color: var(--cl-text-faint); }
 :where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :where(::-webkit-scrollbar) { width: 8px; height: 8px; }

@@ -180,10 +180,6 @@
     if (!state.section) return;
     state.section.querySelectorAll('[data-theme-choice]').forEach(button =>
       button.setAttribute('aria-pressed', String(button.dataset.themeChoice === state.settings.theme)));
-    for (const key of ['width', 'height']) {
-      state.fields[key].disabled = state.busy || state.settings.fullWidth;
-      state.section.querySelector(`[data-range="${key}"]`).disabled = state.busy || state.settings.fullWidth;
-    }
   }
   function controls() {
     if (!state.section) return;
@@ -289,15 +285,8 @@
       fieldset.append(row);
       return row;
     }
-    input('font', '字体', 'select'); input('fontSize', '正文字号', 'number', 12, 40, 1);
+    input('font', '字体', 'select');
     input('disableAnimations', '禁用视觉特效', 'checkbox');
-    const layout = node('details', 'crypt-lord-appearance-layout');
-    layout.append(node('summary', '', '布局与尺寸'),
-      input('fullWidth', '工具窗口铺满', 'checkbox'),
-      input('width', '阅读与窗口宽度', 'number', 800, 2500, 10),
-      input('height', '工具窗口高度', 'number', 600, 1200, 10),
-      input('mobileScale', '移动端工具缩放', 'number', 60, 100, 5));
-    fieldset.append(layout);
     const actions = node('div', 'crypt-lord-appearance-actions'), status = node('span');
     status.dataset.appearanceStatus = ''; status.setAttribute('role', 'status');
     const reset = tool('恢复默认外观', 'rotate-left', () => { if (win().confirm('恢复默认外观？保存后生效。')) void reload(true); });

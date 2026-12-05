@@ -88,7 +88,7 @@
       set lostResponse(value) { lostResponse = value; }, set discard(value) { discard = value; },
       hold() { hold = true; }, release() { hold = false; release?.(); },
       async tick() { for (const { fn } of [...intervals.values()]) await fn(); },
-      conflict() { variables[KEY].fontSize = 25; },
+      conflict() { variables[KEY].disableAnimations = !variables[KEY].disableAnimations; },
       chatChanged() { primary = 'second-card'; window.dispatchEvent(new Event('chat-changed')); },
       roleChanged() { floors[1].role = 'user'; document.querySelector('[mesid="2"]').setAttribute('is_user', 'true'); },
       hidden(value) { if (value) floors[1].is_hidden = true; else delete floors[1].is_hidden; window.dispatchEvent(new Event('message-updated')); },

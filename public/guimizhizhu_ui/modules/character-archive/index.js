@@ -13,7 +13,11 @@
     modules[KEY] === api && modules['cryptLord.characterPanelState'] === service &&
     modules['cryptLord.afterNativeHost'] === after && state.panel.dataset.open === 'true';
   const active = token => token === state.token && current();
-  const text = value => typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value ?? '');
+  const text = value => {
+    if (Array.isArray(value)) return value.map(text).filter(Boolean).join('、');
+    if (value && typeof value === 'object') return Object.entries(value).map(([k, v]) => `${k} ${text(v)}`).join('，');
+    return String(value ?? '');
+  };
   function el(tag, cls = '', value) {
     const node = doc().createElement(tag); node.className = cls;
     if (value !== undefined) node.textContent = value; return node;

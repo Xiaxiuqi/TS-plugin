@@ -1,25 +1,8 @@
 .crypt-lord-appearance-surface { font-family: var(--cl-appearance-font) !important; }
-.crypt-lord-appearance-surface :is(h1, h2, h3) { font-family: var(--cl-appearance-display-font); }
 .crypt-lord-reading-appearance {
-  position: relative; isolation: isolate; overflow: hidden; box-sizing: border-box;
-  width: 100%; max-width: min(var(--cl-appearance-width), 100%); margin-inline: auto;
-  border-radius: 4px;
-  font-family: var(--cl-appearance-font) !important; font-size: var(--cl-appearance-size) !important;
-  line-height: 1.8; overflow-wrap: anywhere;
+  font-family: var(--cl-appearance-font) !important; overflow-wrap: anywhere;
 }
-.crypt-lord-reading-appearance[data-cl-appearance-full="true"] { max-width: 100%; }
-/* Native floor text keeps the host's own background and colors; no image or overlay. */
-.crypt-lord-appearance-surface :is(.crypt-lord-game-shell__dialog, .crypt-lord-game-shell__command-panel) {
-  width: min(var(--cl-appearance-width), 100%, calc(100vw - 36px));
-  height: min(var(--cl-appearance-height), calc(100dvh - 36px));
-  max-height: min(var(--cl-appearance-height), calc(100dvh - 36px));
-}
-.crypt-lord-appearance-surface[data-cl-appearance-full="true"] :is(.crypt-lord-game-shell__dialog, .crypt-lord-game-shell__command-panel) {
-  width: min(100%, calc(100vw - 36px)); height: calc(100dvh - 36px); max-height: calc(100dvh - 36px);
-}
-.crypt-lord-appearance-surface .crypt-lord-game-shell__dialog-body {
-  flex: 1; min-height: 0;
-}
+/* Native floor text keeps the host's own size, background and colors. */
 .crypt-lord-appearance-surface[data-cl-appearance-motion="off"],
 .crypt-lord-appearance-surface[data-cl-appearance-motion="off"]::before,
 .crypt-lord-appearance-surface[data-cl-appearance-motion="off"]::after,
@@ -38,11 +21,6 @@
 }
 .crypt-lord-appearance-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .crypt-lord-appearance-actions [role="status"] { flex: 1 1 130px; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
-.crypt-lord-appearance-layout { border-top: 1px solid var(--settings-line); margin-block: 12px; }
-.crypt-lord-appearance-layout summary { padding-block: 10px; cursor: pointer; color: var(--settings-accent); }
-@media (max-width: 768px) {
-  .crypt-lord-appearance-surface :is(.crypt-lord-game-shell__dialog-body, .crypt-lord-game-shell__command-body) { zoom: var(--cl-appearance-scale); }
-}
 @media (max-width: 420px) {
   .crypt-lord-appearance-number { grid-template-columns: minmax(0, 1fr) 64px; gap: 5px; }
 }
