@@ -331,11 +331,7 @@
       throw Error(`保存状态待核对，未重新执行操作：${error.message}`);
     }
     if (!guard(token)) throw Error('玩法来源已变化，请重新读取');
-    const expected = structuredClone(state.source);
-    const row = expected.rows.find(item => item.message_id === state.snapshot.id);
-    const page = expected.swipes.find(item => item.message_id === state.snapshot.id);
-    row.data = structuredClone(pending.expected);
-    page.swipes_data[page.swipe_id] = structuredClone(pending.expected);
+    const expected = sourceService.withData(state.source, state.snapshot.id, pending.expected);
     if (sourceService.signature(expected) === sourceService.signature(fresh)) {
       await finishSave(token, fresh, writeError ? '保存回执异常，已核对原生楼层并确认保存' : '');
       return;

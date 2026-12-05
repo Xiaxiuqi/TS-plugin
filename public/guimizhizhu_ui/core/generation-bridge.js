@@ -77,7 +77,7 @@
     const region = String(stat?.当前区域 || '').trim();
     const text = String(location || '').replace(/\s+/g, '');
     if (!region || region === '未知' || !text.startsWith(region)) return false;
-    const landmark = text.slice(region.length).replace(/^[·・,，、\-—]+/, '');
+    const landmark = text.slice(region.length).replace(/^[·・,，、\-—/／\\]+/, '');
     if (!landmark || landmark === String(stat.当前地标 || '')) return false;
     stat.当前地标 = landmark;
     return true;

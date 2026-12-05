@@ -15,6 +15,16 @@
     return value;
   }
   const signature = value => JSON.stringify(canonical(value));
+  // Hosts may mirror the selected swipe's data on the plain row as well; expectations must patch both copies.
+  function withData(source, messageId, data) {
+    const next = structuredClone(source);
+    for (const row of [...next.rows, ...next.swipes]) {
+      if (row.message_id !== messageId) continue;
+      if (Object.hasOwn(row, 'data') || next.rows.includes(row)) row.data = structuredClone(data);
+      if (Array.isArray(row.swipes_data) && Number.isInteger(row.swipe_id)) row.swipes_data[row.swipe_id] = structuredClone(data);
+    }
+    return next;
+  }
   function identity() {
     const host = modules['cryptLord.hostApi'], after = modules['cryptLord.afterNativeHost'], surface = after?.getHost();
     return { host, after, document: surface?.document, window: surface?.window, epoch,
@@ -114,10 +124,7 @@
         throw Error(`保存状态待核对，未重复执行操作：${error.message || error}`);
       }
       try { valid(); } catch (error) { phase = 'invalid'; throw error; }
-      const saved = structuredClone(source);
-      saved.rows.find(row => row.message_id === messageId).data = structuredClone(expected);
-      const page = saved.swipes.find(row => row.message_id === messageId);
-      page.swipes_data[page.swipe_id] = structuredClone(expected);
+      const saved = withData(source, messageId, expected);
       if (signature(saved) === signature(fresh)) {
         phase = 'saved';
         const result = { ...pending, data: structuredClone(expected),
@@ -187,7 +194,7 @@
   }
   const after = modules['cryptLord.afterNativeHost'], events = after?.tavernEvents?.();
   if (events?.CHAT_CHANGED) subscriptions.push(after.bindEvent(events.CHAT_CHANGED, () => { epoch++; }));
-  const api = Object.freeze({ status: () => ({ key: KEY, ready: !disposed }), read, assert, signature,
+  const api = Object.freeze({ status: () => ({ key: KEY, ready: !disposed }), read, assert, signature, withData,
     assertIdentity: (source, guard) => { receipt(source, guard); return true; }, floorSignature,
     writeDependencies, transaction,
     dispose() {

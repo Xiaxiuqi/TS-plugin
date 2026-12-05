@@ -82,11 +82,14 @@
   }
 
   function refreshAvailability() {
+    // Stale observers from a disposed instance must not report the host as missing.
+    if (state.disposed || !state.host) return false;
     state.ready = Boolean(state.host?.document.querySelector(SELECTORS.nativeTextarea));
-    if (!state.ready) {
-      state.lastFailure = `未找到酒馆原生输入控件 ${SELECTORS.nativeTextarea}`;
-      debugEvent('availability', 'native-input-missing', state.lastFailure, 'warn');
-    }
+    const failure = state.ready ? '' : `未找到酒馆原生输入控件 ${SELECTORS.nativeTextarea}`;
+    // The observer fires on every DOM mutation; only report a change of availability.
+    if (failure && failure !== state.lastFailure)
+      debugEvent('availability', 'native-input-missing', failure, 'warn');
+    state.lastFailure = failure;
     return state.ready;
   }
 

@@ -689,10 +689,7 @@
       beforeWrite: () => domainState.assertWarRules(rules, valid),
       compute: () => ({ data: clone(draft), writeOptions: { warfareRules: rules } }),
       async onSaved(result) {
-        const fresh = await native.read(valid), expected = structuredClone(source);
-        expected.rows.find(row => row.message_id === state.targetId).data = clone(result.data);
-        const page = expected.swipes.find(row => row.message_id === state.targetId);
-        page.swipes_data[page.swipe_id] = clone(result.data);
+        const fresh = await native.read(valid), expected = native.withData(source, state.targetId, result.data);
         if (native.signature(fresh) !== native.signature(expected)) throw Error('保存后楼层已变化，请重新读取');
         return { ...result, source: fresh };
       },
