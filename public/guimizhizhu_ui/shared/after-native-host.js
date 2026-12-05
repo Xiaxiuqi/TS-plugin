@@ -324,13 +324,13 @@
 
   function bindEvent(name, handler) {
     if (!name || typeof handler !== 'function') return null;
-    // Side requests (hostApi.generateRaw) re-emit generation start events with the same args as a
-    // real turn. Drop them here so no module mistakes a side request for a new native turn.
+    // Side requests (hostApi.generateRaw), quiet prompts and dry runs re-emit generation start events.
+    // Drop them here so every module sees the same definition of a native turn.
     const events = tavernEvents();
     if (events && (name === events.GENERATION_STARTED || name === events.GENERATION_AFTER_COMMANDS)) {
       const inner = handler;
       handler = (...args) => {
-        if (modules[HOST_API_KEY]?.sideRequestActive?.()) return undefined;
+        if (isSideGeneration(...args)) return undefined;
         return inner(...args);
       };
     }
@@ -361,6 +361,15 @@
     return null;
   }
 
+  function isSideGeneration(type, options, dryRun) {
+    if (modules[HOST_API_KEY]?.sideRequestActive?.()) return true;
+    if (dryRun === true) return true;
+    const info = type && typeof type === 'object' ? type : options;
+    const kind = String((typeof type === 'string' ? type : info?.type) || '').toLowerCase();
+    if (['quiet', 'quiet_prompt', 'dryrun'].includes(kind)) return true;
+    return [info, info?.options, info?.params].some(item => item && (item.dryRun || item.dry_run || item.quiet_prompt));
+  }
+
   const api = Object.freeze({
     status() {
       const host = getHost();
@@ -388,6 +397,7 @@
     listAssistantMessages,
     tavernEvents,
     bindEvent,
+    isSideGeneration,
     dispose() {
       if (disposed) return true;
       disposed = true;

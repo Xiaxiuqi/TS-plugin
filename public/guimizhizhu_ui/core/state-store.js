@@ -284,7 +284,7 @@
     const directHost = options.nativeTarget ? await contract.waitGlobalInitialized(HOST_API_KEY, { timeoutMs: 10000 }) : null;
     const target = directHost ? clone((await directHost.getChatMessages(String(messageId)))?.[0]) : await readMessage(messageId);
     if (target?.role !== 'assistant') throw new Error(`[${KEY}] 只能编辑真实 assistant 楼层`);
-    const { hostApi } = await messages();
+    const hostApi = directHost || await contract.waitGlobalInitialized(HOST_API_KEY, { timeoutMs: 10000 });
     const worldRevision = !options.preserveData && !options.npcOnly && !options.itemOnly &&
       (!options.skipWorldSettlement && modules['cryptLord.nativeSettlement']?.prepare ||
         modules['cryptLord.abilityState']?.prepare || modules['cryptLord.dynamicStatus'] ||
@@ -321,8 +321,8 @@
   async function writeAssistantData(messageId, data, refresh = 'affected', beforeWrite, guard, options = {}) {
     if (!Number.isInteger(messageId)) throw new Error(`[${KEY}] assistant 楼层 ID 无效`);
     if (!options.itemOnly) guard = modules['cryptLord.dynamicStatus']?.createGuard?.(guard) || guard;
-    const { hostApi, list } = await messages();
-    const target = clone(list.find(row => row.message_id === messageId));
+    const hostApi = await contract.waitGlobalInitialized(HOST_API_KEY, { timeoutMs: 10000 });
+    const target = clone((await hostApi.getChatMessages(String(messageId)))?.find(row => row.message_id === messageId));
     if (target?.role !== 'assistant') throw new Error(`[${KEY}] 只能编辑真实 assistant 楼层`);
     const worldRevision = !options.itemOnly && (!options.skipWorldSettlement && modules['cryptLord.nativeSettlement']?.prepare ||
       modules['cryptLord.abilityState']?.prepare || modules['cryptLord.dynamicStatus'] ||
