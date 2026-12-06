@@ -216,6 +216,9 @@
       const result = patch.apply(opening.message, current);
       if (!result.applied) return null;
       const next = cleanData(result.data);
+      // Openings write the clock under world_data; keep the legacy stat copy from showing the card default.
+      if (typeof next.world_data?.当前时间纪元 === 'string' && next.stat_data &&
+        Object.hasOwn(next.stat_data, '当前时间纪元')) next.stat_data.当前时间纪元 = next.world_data.当前时间纪元;
       next.cryptLord = { ...(next.cryptLord || {}), openingPatchSignature: signature };
       await hostApi.setChatMessages([{ message_id: 0, data: next }], { refresh: 'affected' });
       try { await modules['cryptLord.nativeFloorStatusBar']?.refresh?.(0); }

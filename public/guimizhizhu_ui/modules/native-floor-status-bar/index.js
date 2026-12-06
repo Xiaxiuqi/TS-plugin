@@ -257,6 +257,12 @@
     return true;
   }
 
+  // A new chat's greeting carries its UpdateVariable patch; settle it before reading floor 0.
+  async function settleOpening() {
+    try { await modules['cryptLord.stateStore']?.ensureOpeningState?.(); }
+    catch (error) { console.warn(`[${KEY}] 开场变量补结算失败，状态条暂按楼层原数据显示`, error); }
+  }
+
   async function refresh(messageId) {
     const id = Number(messageId);
     if (!Number.isInteger(id) || disposed) return false;
@@ -279,6 +285,8 @@
     const guard = () => !disposed && !generating && token === scanToken && chatToken === epoch;
     let messages;
     try {
+      await settleOpening();
+      if (!guard()) return false;
       messages = modules['cryptLord.cashflow'] ? (await modules['cryptLord.cashflow'].scan(guard)).rows :
         await afterNative.listAssistantMessages();
     } catch (error) {
