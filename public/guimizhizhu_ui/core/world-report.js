@@ -70,6 +70,11 @@
       experience: legacy ? null : { level, exp, need, full: level >= cap, percentage: need > 0 ? Math.min(100, exp / need * 100) : 0 } };
   }
   function newspaper(value) {
+    // Opening presets may write a plain list of "[date] content" strings.
+    if (Array.isArray(value)) return value.map(item => {
+      const line = text(item).trim(), match = line.match(/^[[【(]([^\]】)]+)[\]】)]\s*([\s\S]*)$/);
+      return match ? { date: match[1].trim(), content: match[2].trim() } : { date: '', content: line };
+    }).filter(item => item.content);
     return entries(value).map(([key, item]) => ({
       date: key.replace(/[[\]【】()]/g, '').replace(/-\d+$/, '').trim(),
       content: (Array.isArray(item) ? item.map(text).join(' | ') :
@@ -155,7 +160,7 @@
     const news = newspaper(data.world_data?.日报与传闻);
     if (npcData !== undefined && !record(npcData)) warning.push('NPC 数据格式异常');
     const newsValue = data.world_data?.日报与传闻;
-    if (newsValue !== undefined && !record(newsValue)) warning.push('日报与传闻格式异常，保留旧版文本展示');
+    if (newsValue !== undefined && !record(newsValue) && !Array.isArray(newsValue)) warning.push('日报与传闻格式异常，保留旧版文本展示');
     const log = worldLog(raw);
     return { messageId: floor.message_id, active, offscreen, legacy: dynamic ? [] : old.people,
       news: news.length ? news : old.news, worldLog: log, warning,

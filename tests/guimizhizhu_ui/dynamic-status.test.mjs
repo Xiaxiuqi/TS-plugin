@@ -131,11 +131,11 @@ test('整套原版条件与状态/红线对照：作用域、互斥、索引优�
   assert.equal((await f.api.load()).rules.length,rules.length+1);
   const untouched=data();const prompt=await f.api.provide({state:untouched});
   assert.deepEqual(untouched,data());assert.equal(prompt.should_scan,true);assert.equal(prompt.depth,4);
-  assert.equal((await f.builder.build({state:data()})).length,2);
+  assert.equal((await f.builder.build({state:data()})).length,1);
   const config=await f.bridge.buildGenerationConfig('原生行动');
   assert.equal(config.config.user_input,'原生行动');assert.equal(config.config.injects.filter(row=>row.content.startsWith('[系统指令]')).length,1);
   f.books['1源堡']=[{name:'【动态规则】坏',content:'{"name":"缺少条件"}'}];
-  await assert.rejects(f.api.load(),/损坏/);assert.equal((await f.builder.build({state:data()})).length,1);
+  await assert.rejects(f.api.load(),/损坏/);assert.equal((await f.builder.build({state:data()})).length,0);
   assert.deepEqual(f.writes,[]);
   f.flags.binding={primary:'当前角色主库',additional:['附加库','当前角色主库']};
   f.books['附加库']=[{name:'【动态规则】状态',content:'坏附加条目由主库覆盖'}];

@@ -123,6 +123,8 @@ test('原版报告整项规则独立对照：在场/幕后、人物字段、经�
   assert.throws(() => api.project({ role: 'user' }), /assistant/);
   const many = Object.fromEntries(Array.from({ length: 121 }, (_, index) => [`日期${index}`, `新闻${index}`]));
   assert.equal(api.newspaper(many).length, 121);
+  assert.equal(JSON.stringify(api.newspaper(['[第五纪1349年6月28日] 《廷根晨报》通告', '无日期传闻'])),
+    JSON.stringify([{ date: '第五纪1349年6月28日', content: '《廷根晨报》通告' }, { date: '', content: '无日期传闻' }]));
 });
 test('公开原生读取与完整生命周期：零写入、历史归属、切页/正文冲突、重试与取消', async () => {
   assert.match(loader, /core\/world-report\.js/); assert.match(loader, /modules\/world-report\/index\.js/);

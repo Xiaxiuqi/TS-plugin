@@ -2,7 +2,6 @@
   'use strict';
 
   const KEY = 'cryptLord.contextBuilder';
-  const POLICY_KEY = 'cryptLord.nativeHistoryPolicy';
   const root = (window.cryptLord = window.cryptLord || {});
   const contract = root.contract;
   if (!contract) throw new Error(`[${KEY}] shared/contract.js 尚未加载`);
@@ -24,8 +23,7 @@
   }
 
   async function build(context = {}) {
-    const policy = await contract.waitGlobalInitialized(POLICY_KEY, { timeoutMs: 10000 });
-    const injections = [policy.createInjection()];
+    const injections = [];
     const ordered = Array.from(providers.entries()).sort(([, a], [, b]) => a.priority - b.priority);
     for (const [id, entry] of ordered) {
       const output = await entry.provider(Object.freeze({ ...context }));

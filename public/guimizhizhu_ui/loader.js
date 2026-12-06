@@ -172,11 +172,6 @@
       ]),
     },
     {
-      path: 'prompts/native-history-policy.js',
-      key: 'cryptLord.nativeHistoryPolicy',
-      validate: api => validateMethods('cryptLord.nativeHistoryPolicy', api, ['status', 'createInjection', 'dispose']),
-    },
-    {
       path: 'prompts/context-builder.js',
       key: 'cryptLord.contextBuilder',
       validate: api => validateMethods('cryptLord.contextBuilder', api, ['status', 'register', 'build', 'dispose']),

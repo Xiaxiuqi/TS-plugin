@@ -231,12 +231,69 @@
   const api = Object.freeze({
     status: () => ({ key: KEY, ready: !disposed, storage: 'script-variables', domains: DOMAINS }),
     defaults: () => normalize(), normalize, normalizePath, allPaths, patternMatches, isHidden, isLocked,
-    invalidFields, filterData, affectsLocked, readConfig, readSnapshot, saveConfig,
-    dispose() { disposed = true; epoch++; subscriptions.splice(0).forEach(item => item.stop());
+    invalidFields, filterData, affectsLocked, readConfig, readSnapshot, saveConfig, promptSnapshot,
+    dispose() { disposed = true; epoch++; clearPromptSnapshot(); subscriptions.splice(0).forEach(item => item.stop());
       contract.releaseGlobal(KEY, api); if (modules[KEY] === api) delete modules[KEY]; return true; },
   });
   modules[KEY] = api;
-  const chat = after?.tavernEvents()?.CHAT_CHANGED;
-  if (chat) subscriptions.push(after.bindEvent(chat, () => { epoch++; }));
+  // The worldbook reads {{get_message_variable::*_data_for_ai}}. Native floors no longer keep these
+  // snapshots, so they are placed on the latest floor in memory for this request only.
+  const SNAPSHOT_KEYS = Object.freeze(DOMAINS.map(domain => `${domain}_for_ai`));
+  let promptConfig = null, promptTarget = null;
+  function promptSnapshot(data, config) {
+    const visible = filterData(data, config);
+    return Object.fromEntries(DOMAINS.map(domain => [`${domain}_for_ai`, clone(visible[domain] ?? {})]));
+  }
+  function latestVariables() {
+    const chat = after?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat;
+    const message = Array.isArray(chat) ? chat.at(-1) : null;
+    if (!message) return null;
+    if (!Array.isArray(message.variables)) message.variables = [];
+    const swipe = Number.isInteger(message.swipe_id) ? message.swipe_id : 0;
+    if (!record(message.variables[swipe])) message.variables[swipe] = {};
+    return message.variables[swipe];
+  }
+  function sourceData(target) {
+    if (DOMAINS.some(domain => record(target[domain]))) return target;
+    const chat = after?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat || [];
+    for (let index = chat.length - 1; index >= 0; index--) {
+      const message = chat[index], vars = message?.variables?.[Number.isInteger(message?.swipe_id) ? message.swipe_id : 0];
+      if (record(vars) && DOMAINS.some(domain => record(vars[domain]))) return vars;
+    }
+    return {};
+  }
+  function clearPromptSnapshot() {
+    if (promptTarget) SNAPSHOT_KEYS.forEach(key => { delete promptTarget[key]; });
+    promptTarget = null;
+  }
+  async function preparePromptConfig() {
+    try { promptConfig = await readConfig(); }
+    catch (error) { promptConfig = null; console.warn(`[${KEY}] 变量可见性配置读取失败，本次按默认配置发送变量`, error); }
+  }
+  async function applyPromptSnapshot() {
+    if (disposed) return;
+    clearPromptSnapshot();
+    if (!promptConfig) await preparePromptConfig();
+    const target = latestVariables();
+    if (!target || disposed) return;
+    Object.assign(target, promptSnapshot(sourceData(target), promptConfig || normalize()));
+    promptTarget = target;
+  }
+  const events = after?.tavernEvents?.();
+  const bindings = [
+    [events?.CHAT_CHANGED, () => { epoch++; promptConfig = null; clearPromptSnapshot(); }],
+    [events?.GENERATION_AFTER_COMMANDS, preparePromptConfig],
+    [events?.WORLDINFO_SCAN_DONE, applyPromptSnapshot],
+    // Macros are substituted after PROMPT_READY; SETTINGS_READY is the last point before dispatch.
+    [events?.CHAT_COMPLETION_SETTINGS_READY, clearPromptSnapshot],
+    // Dry runs (token counting) stop after PROMPT_READY and never dispatch.
+    [events?.CHAT_COMPLETION_PROMPT_READY, data => { if (data?.dryRun) clearPromptSnapshot(); }],
+    [events?.GENERATION_ENDED, () => { promptConfig = null; clearPromptSnapshot(); }],
+    [events?.GENERATION_STOPPED, () => { promptConfig = null; clearPromptSnapshot(); }],
+  ];
+  for (const [name, handler] of bindings) {
+    const subscription = name ? after.bindEvent(name, handler) : null;
+    if (subscription) subscriptions.push(subscription);
+  }
   contract.initializeGlobal(KEY, api);
 })();

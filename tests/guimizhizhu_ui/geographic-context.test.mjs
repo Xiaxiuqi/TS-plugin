@@ -111,7 +111,7 @@ test('整套原版地理提示和面积源码对照，真实地图来源与显�
   assert.equal(f.prompts.length,0);
   delete f.modules['cryptLord.nativeFloor'];
   f.fail=true;
-  assert.equal((await f.builder.build({state:{stat_data:stat}})).length,1);
+  assert.equal((await f.builder.build({state:{stat_data:stat}})).length,0);
   f.fail=false;f.size={complete:true,naturalWidth:100,naturalHeight:100};
   const prompt=await f.api.provide({state:{stat_data:stat}});
   assert.match(prompt.content,/16,060,056.25 km²/);
@@ -121,7 +121,7 @@ test('整套原版地理提示和面积源码对照，真实地图来源与显�
   const changing={stat_data:structuredClone(stat)};
   f.hook=()=>{changing.stat_data.当前地标='不应混入请求';f.hook=null};
   assert.match((await f.api.provide({state:changing})).content,/区域: 鲁恩 \/ 廷根/);
-  assert.equal((await f.builder.build({state:{stat_data:stat},guard:()=>false})).length,1);
+  assert.equal((await f.builder.build({state:{stat_data:stat},guard:()=>false})).length,0);
   assert.deepEqual(f.writes,[]);
   const loader=await read('public/guimizhizhu_ui/loader.js');
   assert.ok(loader.indexOf("path: 'core/geographic-context.js'")<loader.indexOf("path: 'core/generation-bridge.js'"));
