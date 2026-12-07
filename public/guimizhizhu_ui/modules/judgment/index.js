@@ -181,23 +181,24 @@
   }
   function schedule() {
     if (disposed || pending !== null) return;
-    pending = window.setTimeout(() => { pending = null; scanAll(); }, 40);
+    pending = window.setTimeout(() => { pending = null; scanAll(); }, 250);
   }
   function observe() {
     if (observer || !hostDocument?.body) return;
     const Observer = hostDocument.defaultView?.MutationObserver || window.MutationObserver;
+    // 流式输出期间逐字的 characterData 变化不处理；渲染完成后由 MESSAGE_* 事件和楼层增删触发扫描。
     observer = new Observer(changes => {
       if (changes.some(change => {
         const element = change.target.nodeType === 1 ? change.target : change.target.parentElement;
         if (element?.closest('.crypt-lord-judgment-mount,#crypt-lord-judgment-svg-symbols')) return false;
         if (change.type === 'attributes') return true;
-        if (change.type === 'characterData') return Boolean(element?.closest('#chat'));
         return [...change.addedNodes, ...change.removedNodes].some(node =>
           !(node.nodeType === 1 && node.matches('.crypt-lord-judgment-mount,#crypt-lord-judgment-svg-symbols')) &&
-          (element?.closest('#chat') || node.nodeType === 1 && (node.id === 'chat' || node.querySelector('#chat'))));
+          node.nodeType === 1 && (element?.closest('#chat') && node.matches('.mes,.mes_text,.custom-mes_text') ||
+            node.id === 'chat' || node.querySelector('#chat')));
       })) schedule();
     });
-    observer.observe(hostDocument.body, { childList: true, subtree: true, characterData: true,
+    observer.observe(hostDocument.body, { childList: true, subtree: true,
       attributes: true, attributeFilter: ['mesid', 'is_user', 'data-role'] });
   }
   function mount() {
@@ -209,7 +210,8 @@
     observe();
     if (!subscriptions.length) {
       const host = modules[HOST_KEY], events = host?.tavernEvents?.() || {};
-      for (const name of ['MESSAGE_RECEIVED', 'MESSAGE_UPDATED', 'MESSAGE_EDITED', 'MESSAGE_DELETED', 'CHAT_CHANGED']) {
+      for (const name of ['MESSAGE_RECEIVED', 'CHARACTER_MESSAGE_RENDERED', 'MESSAGE_SWIPED', 'MESSAGE_UPDATED',
+        'MESSAGE_EDITED', 'MESSAGE_DELETED', 'CHAT_CHANGED']) {
         if (!events[name]) continue;
         const handle = host.bindEvent(events[name], () => {
           if (name === 'CHAT_CHANGED') clear();

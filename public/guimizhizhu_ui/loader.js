@@ -1392,6 +1392,46 @@
     },
   ];
   const cssPromises = new Map();
+  // 功能开关：关闭的功能组在启动时整组跳过加载，不注册事件、观察器和定时器。改动刷新页面后生效。
+  const FEATURE_TOGGLE_KEY = 'cryptLord.features.v1';
+  const FEATURE_TOGGLE_GROUPS = Object.freeze([
+    { id: 'battle', label: '战斗系统（含战斗提示模式）', menu: ['battle', 'battle-prompt-mode'],
+      pattern: /^(?:core\/(?:battle-(?!experience|field-effect-reference|play-units|play-reference|team-builder|tags)[\w-]+|team-battle-state|personal-battle-state|natural-environment|battlefield-painter)\.js|modules\/game-shell\/battle-panel\.js|modules\/battle-prompt-mode\/[\w.-]+)$/ },
+    { id: 'management', label: '产业、势力、领地与战争', menu: ['industry', 'faction', 'domain'],
+      pattern: /^(?:core\/(?:war-sim|war-replay|war-sandbox|domain-campaign|domain-affairs)\.js|modules\/(?:organization-console|domain-console|domain-affairs|domain-campaign|war-replay|war-sandbox)\/)/ },
+    { id: 'judgment', label: '判定美化', menu: [], pattern: /^(?:core\/judgment-state\.js|modules\/judgment\/)/ },
+    { id: 'danmaku', label: '楼层弹幕', menu: ['danmaku'], pattern: /^(?:core\/danmaku(?:-engine)?\.js|modules\/danmaku\/)/ },
+    { id: 'divination', label: '占卜系统', menu: ['divination'], pattern: /^(?:core\/divination-(?:presets|state)\.js|modules\/divination\/)/ },
+    { id: 'detective', label: '事件真相', menu: ['detective'], pattern: /^(?:core\/detective-(?:rules|state)\.js|modules\/detective-case\/)/ },
+    { id: 'quick-romance', label: '快速色色', menu: ['quick-romance'], pattern: /^(?:core\/quick-romance-(?:presets|state)\.js|modules\/quick-romance\/)/ },
+    { id: 'random-events', label: '随机事件与事件词库', menu: ['random-events', 'event-generator'],
+      pattern: /^(?:core\/(?:random-events|event-generator)\.js|modules\/(?:random-events|event-generator)\/)/ },
+  ].map(group => Object.freeze(group)));
+  function readFeatureToggles() {
+    try {
+      const saved = JSON.parse(window.localStorage?.getItem(FEATURE_TOGGLE_KEY) || '{}');
+      return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    } catch {
+      return {};
+    }
+  }
+  const featureToggles = readFeatureToggles();
+  const disabledFeatureGroups = FEATURE_TOGGLE_GROUPS.filter(group => featureToggles[group.id] === false);
+  const featureEnabledForPath = path => !disabledFeatureGroups.some(group => group.pattern.test(path));
+  root.featureToggles = Object.freeze({
+    key: FEATURE_TOGGLE_KEY,
+    groups: () => FEATURE_TOGGLE_GROUPS.map(({ id, label, menu }) => ({ id, label, menu: [...menu],
+      enabled: featureToggles[id] !== false })),
+    // 本次启动实际生效的状态；保存后的新值要刷新页面才生效。
+    loaded: id => !disabledFeatureGroups.some(group => group.id === id),
+    hiddenMenuIds: () => disabledFeatureGroups.flatMap(group => group.menu),
+    save(values) {
+      const next = {};
+      for (const group of FEATURE_TOGGLE_GROUPS) next[group.id] = values?.[group.id] !== false;
+      window.localStorage?.setItem(FEATURE_TOGGLE_KEY, JSON.stringify(next));
+      return next;
+    },
+  });
   const scriptPromises = new Map();
   const batch = {
     cssMapEntries: new Set(),
@@ -1795,8 +1835,8 @@
     debugEvent('lifecycle', 'loading', '阶段1资源加载开始');
     try {
       // 顺序加载，确保失败后没有仍在后台完成并晚到注入的同批资源。
-      for (const path of cssResources) await loadCss(path);
-      for (const resource of scriptResources) {
+      for (const path of cssResources.filter(featureEnabledForPath)) await loadCss(path);
+      for (const resource of scriptResources.filter(item => featureEnabledForPath(item.path))) {
         if (resource.type === 'css') await loadCss(resource.path);
         else await loadScript(resource);
       }

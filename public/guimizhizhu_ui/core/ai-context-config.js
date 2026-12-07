@@ -239,7 +239,9 @@
   // The worldbook reads {{get_message_variable::*_data_for_ai}}. Native floors no longer keep these
   // snapshots, so they are placed on the latest floor in memory for this request only.
   const SNAPSHOT_KEYS = Object.freeze(DOMAINS.map(domain => `${domain}_for_ai`));
-  let promptConfig = null, promptTarget = null;
+  // promptCreated 记录本次为写快照临时补出的 variables 结构，清理时一并删除，楼层恢复原样，
+  // 否则剧情归档和战斗提示模式比对楼层签名时会误判“楼层已变化”。
+  let promptConfig = null, promptTarget = null, promptCreated = null;
   function promptSnapshot(data, config) {
     const visible = filterData(data, config);
     return Object.fromEntries(DOMAINS.map(domain => [`${domain}_for_ai`, clone(visible[domain] ?? {})]));
@@ -248,9 +250,15 @@
     const chat = after?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat;
     const message = Array.isArray(chat) ? chat.at(-1) : null;
     if (!message) return null;
-    if (!Array.isArray(message.variables)) message.variables = [];
+    const created = { message, array: false, swipe: null };
+    if (!Array.isArray(message.variables)) { message.variables = []; created.array = true; }
     const swipe = Number.isInteger(message.swipe_id) ? message.swipe_id : 0;
-    if (!record(message.variables[swipe])) message.variables[swipe] = {};
+    if (!record(message.variables[swipe])) {
+      created.swipe = { index: swipe, had: Object.hasOwn(message.variables, swipe), value: message.variables[swipe],
+        length: message.variables.length };
+      message.variables[swipe] = {};
+    }
+    promptCreated = created;
     return message.variables[swipe];
   }
   function sourceData(target) {
@@ -264,6 +272,16 @@
   }
   function clearPromptSnapshot() {
     if (promptTarget) SNAPSHOT_KEYS.forEach(key => { delete promptTarget[key]; });
+    const created = promptCreated;
+    if (created && promptTarget && Object.keys(promptTarget).length === 0) {
+      const { message } = created;
+      if (created.array) delete message.variables;
+      else if (created.swipe && Array.isArray(message.variables) && message.variables[created.swipe.index] === promptTarget) {
+        if (created.swipe.had) message.variables[created.swipe.index] = created.swipe.value;
+        else { delete message.variables[created.swipe.index]; message.variables.length = created.swipe.length; }
+      }
+    }
+    promptCreated = null;
     promptTarget = null;
   }
   async function preparePromptConfig() {
@@ -275,9 +293,10 @@
     clearPromptSnapshot();
     if (!promptConfig) await preparePromptConfig();
     const target = latestVariables();
-    if (!target || disposed) return;
-    Object.assign(target, promptSnapshot(sourceData(target), promptConfig || normalize()));
+    if (!target) return;
     promptTarget = target;
+    if (disposed) return clearPromptSnapshot();
+    Object.assign(target, promptSnapshot(sourceData(target), promptConfig || normalize()));
   }
   const events = after?.tavernEvents?.();
   const bindings = [

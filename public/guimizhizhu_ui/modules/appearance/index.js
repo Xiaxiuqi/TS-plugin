@@ -108,7 +108,7 @@
   }
   function scheduleScan() {
     if (state.disposed || state.scanTimer) return;
-    state.scanTimer = win().setTimeout(() => { state.scanTimer = null; void scan(); }, 80);
+    state.scanTimer = win().setTimeout(() => { state.scanTimer = null; void scan(); }, 300);
   }
   function clearFonts() {
     state.fontToken++; state.fontAbort?.abort(); state.fontAbort = null;
@@ -307,10 +307,18 @@
   function start() {
     if (state.disposed || state.observer || !doc().body) return;
     state.observer = new (win().MutationObserver)(mutations => {
+      // 楼层内挂载的插件 UI（状态栏、选项、判定卡片）只给新节点上样式，不重读全部楼层。
       const selector = '.mes[mesid],.mes_text,.custom-mes_text,[class^="crypt-lord-"]';
+      const inFloorSurface = value => value.nodeType === 1 && value.matches('[class^="crypt-lord-"]') &&
+        Boolean(value.closest?.('.mes')) && !value.closest('.mes_text,.custom-mes_text');
+      const relevant = value => value.nodeType === 1 && !inFloorSurface(value) &&
+        (value.matches(selector) || value.querySelector(selector));
+      if (valid(state.epoch)) for (const change of mutations) for (const value of change.addedNodes) {
+        if (inFloorSurface(value) && !value.parentElement?.closest('[class^="crypt-lord-"]')) { remember(value); paint(value); }
+      }
       if (mutations.some(change => ['mesid', 'is_user'].includes(change.attributeName) ||
-        [...change.addedNodes, ...change.removedNodes].some(value => value.nodeType === 1 &&
-          (value.matches(selector) || value.querySelector(selector))))) scheduleScan();
+        [...change.addedNodes].some(relevant) ||
+        [...change.removedNodes].some(value => relevant(value) && !change.target.closest?.('.mes')))) scheduleScan();
     });
     state.observer.observe(doc().body, { childList: true, subtree: true, attributes: true, attributeFilter: ['mesid', 'is_user'] });
     win().addEventListener('resize', repaint);

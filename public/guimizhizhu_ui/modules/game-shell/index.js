@@ -93,9 +93,11 @@
   if (!inventoryState) throw new Error(`[${KEY}] core/inventory-state.js 尚未加载`);
   const abilityState = modules[ABILITY_STATE_KEY];
   if (!abilityState) throw new Error(`[${KEY}] core/ability-state.js 尚未加载`);
-  const personalBattleState = modules[PERSONAL_BATTLE_STATE_KEY];
+  const battleFeatureLoaded = root.featureToggles?.loaded?.('battle') !== false;
+  // 战斗功能组被关闭时用只读空实现，途径面板等仍可判断“当前不在战斗中”。
+  const personalBattleState = modules[PERSONAL_BATTLE_STATE_KEY] || (!battleFeatureLoaded ? Object.freeze({ get: () => null }) : null);
   if (!personalBattleState) throw new Error(`[${KEY}] core/personal-battle-state.js 尚未加载`);
-  const teamBattleState = modules[TEAM_BATTLE_STATE_KEY];
+  const teamBattleState = modules[TEAM_BATTLE_STATE_KEY] || (!battleFeatureLoaded ? Object.freeze({ get: () => null }) : undefined);
   const characterPanelState = modules[CHARACTER_PANEL_STATE_KEY];
   if (!characterPanelState) throw new Error(`[${KEY}] core/character-panel-state.js 尚未加载`);
 
@@ -727,12 +729,13 @@
         openModal, personalBattleState, record, renderBattleRecovery, renderGiftPicker, renderLeftPanel, safeText,
         setEquipped, statForCurrent, state, teamBattleState, updateBattleControls,
       });
-      panels = Object.fromEntries(PANEL_KEYS.map(name => {
+      panels = Object.fromEntries(PANEL_KEYS.filter(name => battleFeatureLoaded || name !== BATTLE_PANEL_KEY).map(name => {
         const factory = modules[name];
         if (!factory?.create) throw new Error(`[${KEY}] ${name} 尚未加载`);
         return [name, factory.create(ctx)];
       }));
     }
+    if (!panels[key]) throw new Error('战斗系统已在功能开关中关闭，请在系统设置中开启后刷新页面。');
     return panels[key];
   }
   function renderBattleSystem() { return panel(BATTLE_PANEL_KEY).renderBattleSystem(); }
@@ -1594,7 +1597,8 @@
 
   function createLauncher() {
     const view = afterNative.getHost()?.window || window;
-    const byId = new Map(FEATURES.map(feature => [feature.id, feature]));
+    const hiddenIds = new Set(root.featureToggles?.hiddenMenuIds?.() || []);
+    const byId = new Map(FEATURES.filter(feature => !hiddenIds.has(feature.id)).map(feature => [feature.id, feature]));
     const dock = element('div', 'crypt-lord-game-shell__dock');
     dock.dataset.open = 'false';
     const menu = element('section', 'crypt-lord-game-shell__menu');
@@ -1662,7 +1666,7 @@
       features.forEach(feature => grouped.add(feature.id));
       groups.push(section(group.label, group.icon, features, group.label));
     });
-    const rest = FEATURES.filter(feature => !grouped.has(feature.id));
+    const rest = FEATURES.filter(feature => byId.has(feature.id) && !grouped.has(feature.id));
     if (rest.length) groups.push(section('其他', 'ellipsis', rest, '其他'));
     const empty = element('p', 'crypt-lord-game-shell__menu-empty', '没有匹配的功能');
     empty.hidden = true;
@@ -1950,18 +1954,26 @@
     const hostDocument = afterNative.getHost()?.document;
     const chat = hostDocument?.querySelector?.('#chat');
     if (!chat || typeof MutationObserver !== 'function') return;
-    let scheduled = false;
+    // 只关心楼层增删和身份变化；流式输出和其他模块挂载的 UI 不触发整段聊天重读。
+    let timer = null;
     const refreshSoon = () => {
-      if (scheduled || state.disposed) return;
-      scheduled = true;
-      queueMicrotask(() => {
-        scheduled = false;
+      if (timer !== null || state.disposed || state.battleGenerating) return;
+      timer = setTimeout(() => {
+        timer = null;
         void refresh();
-      });
+      }, 250);
     };
-    const observer = new MutationObserver(refreshSoon);
-    observer.observe(chat, { childList: true, subtree: true, characterData: true });
-    state.cleanups.push(() => observer.disconnect());
+    const isFloor = node => node?.nodeType === 1 && (node.matches?.('.mes') || Boolean(node.querySelector?.(':scope > .mes')));
+    const observer = new MutationObserver(records => {
+      if (records.some(item => item.type === 'attributes' ||
+        item.target === chat && [...item.addedNodes, ...item.removedNodes].some(isFloor))) refreshSoon();
+    });
+    observer.observe(chat, { childList: true, subtree: true, attributes: true, attributeFilter: ['mesid', 'is_user'] });
+    state.cleanups.push(() => {
+      observer.disconnect();
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+    });
   }
 
   function bind(name, handler) {

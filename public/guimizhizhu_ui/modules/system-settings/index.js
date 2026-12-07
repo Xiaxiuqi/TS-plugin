@@ -278,6 +278,33 @@
     });
     growthButton.className = 'is-command';
     growthButton.append(node('span', '', '变量增殖提醒')); growthSection.append(growthButton); main.append(growthSection);
+    const toggles = root.featureToggles;
+    if (toggles?.groups) {
+      const featureSection = node('section', 'crypt-lord-system-settings__section');
+      featureSection.append(node('h3', '', '功能开关'));
+      const controls = {};
+      const note = node('span'); note.setAttribute('role', 'status'); note.dataset.featureStatus = '';
+      const saveFeatures = tool('保存并刷新页面', 'rotate-right', () => {
+        const values = Object.fromEntries(Object.entries(controls).map(([id, control]) => [id, control.checked]));
+        try { toggles.save(values); }
+        catch (error) { note.textContent = `保存失败：${error?.message || error}`; return; }
+        note.textContent = '已保存，正在刷新页面…';
+        (doc().defaultView || window).location.reload();
+      });
+      saveFeatures.dataset.featureSave = ''; saveFeatures.disabled = true;
+      for (const group of toggles.groups()) {
+        const row = node('label', 'crypt-lord-system-settings__row is-toggle'), control = node('input');
+        control.type = 'checkbox'; control.checked = group.enabled; control.dataset.feature = group.id;
+        control.setAttribute('aria-label', group.label); controls[group.id] = control;
+        control.addEventListener('change', () => {
+          const dirty = toggles.groups().some(item => controls[item.id].checked !== item.enabled);
+          saveFeatures.disabled = !dirty; note.textContent = dirty ? '修改后需刷新页面生效' : '';
+        });
+        row.append(node('span', '', group.label), control); featureSection.append(row);
+      }
+      const actions = node('div', 'crypt-lord-system-settings__quality-actions');
+      actions.append(note, saveFeatures); featureSection.append(actions); main.append(featureSection);
+    }
     const fieldset = node('fieldset'), general = node('section', 'crypt-lord-system-settings__section');
     fieldset.dataset.apiFieldset = '';
     general.append(node('h3', '', '请求设置'));

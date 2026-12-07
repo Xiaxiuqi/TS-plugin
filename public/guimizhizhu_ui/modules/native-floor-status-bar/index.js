@@ -267,9 +267,8 @@
     const id = Number(messageId);
     if (!Number.isInteger(id) || disposed) return false;
     const token = epoch;
-    const messages = modules['cryptLord.cashflow'] ?
-      (await modules['cryptLord.cashflow'].scan(() => !disposed && !generating && token === epoch)).rows :
-      await afterNative.listAssistantMessages();
+    // 状态条只显示楼层变量；cashflow.scan 会连同 swipes 读四遍整段聊天并深比较，长聊天下开销过大。
+    const messages = (await afterNative.listAssistantMessages()).filter(item => !item.is_hidden);
     if (disposed || generating || token !== epoch) return false;
     const latestId = messages.reduce((max, item) => {
       const messageId = Number(item.message_id);
@@ -287,8 +286,7 @@
     try {
       await settleOpening();
       if (!guard()) return false;
-      messages = modules['cryptLord.cashflow'] ? (await modules['cryptLord.cashflow'].scan(guard)).rows :
-        await afterNative.listAssistantMessages();
+      messages = (await afterNative.listAssistantMessages()).filter(item => !item.is_hidden);
     } catch (error) {
       if (guard()) {
         Array.from(mounted.keys()).forEach(remove);

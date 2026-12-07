@@ -204,4 +204,25 @@ vm.runInNewContext(await readFile(new URL('public/guimizhizhu_ui/shared/host-api
 const adapter = adapterContext.cryptLord.__stage1Modules['cryptLord.hostApi'];
 assert.equal((await adapter.updateVariablesWith(vars => ({ ...vars, changed: 1 }), adapter.scriptVariableOptions())).unrelated, 1);
 assert.equal(delegated, 1);
+
+// 提示词快照只在请求期间挂到最新楼层，清理后楼层必须与生成前完全一致（归档/战斗提示模式比对签名）。
+{
+  const bound = new Map(), userFloor = { is_user: true, mes: '行动' };
+  const chat = [{ is_user: false, swipe_id: 0, variables: [{ stat_data: { 地点: '廷根' } }] }, userFloor];
+  const before = JSON.stringify(chat);
+  const snapModules = { 'cryptLord.hostApi': host, 'cryptLord.afterNativeHost': {
+    getHost: () => ({ document: hostDocument, window: { SillyTavern: { getContext: () => ({ chat }) } } }),
+    tavernEvents: () => ({ WORLDINFO_SCAN_DONE: 'scan', CHAT_COMPLETION_SETTINGS_READY: 'ready' }),
+    bindEvent(name, fn) { bound.set(name, fn); return { stop() {} }; },
+  } };
+  const snapContext = { console, structuredClone, setTimeout, clearTimeout, cryptLord: { __stage1Modules: snapModules,
+    contract: { initializeGlobal() {}, releaseGlobal() {}, async waitGlobalInitialized(key) { return snapModules[key]; } } } };
+  snapContext.window = snapContext;
+  vm.runInNewContext(await readFile(new URL('public/guimizhizhu_ui/core/ai-context-config.js', root), 'utf8'), snapContext);
+  await bound.get('scan')();
+  assert.equal(userFloor.variables[0].stat_data_for_ai.地点, '廷根');
+  bound.get('ready')();
+  assert.equal(JSON.stringify(chat), before);
+  assert.equal(Object.hasOwn(userFloor, 'variables'), false);
+}
 console.log('AI context 2/2: guarded storage, original read-only inheritance and actual settlement policy passed');

@@ -62,7 +62,8 @@ console.log('2/3 all request formats, stream completeness, multiple logs and hid
 const ui = await readFile(new URL('../../public/guimizhizhu_ui/modules/judgment/index.js', import.meta.url), 'utf8');
 assert.doesNotMatch(ui, /setChatMessages|replaceVariables|writeAssistant|inputAdapter|generateRaw|localStorage|window\.judgmentBeautifierInstance/);
 assert.doesNotMatch(current, /window\.JudgmentBeautifier\s*=/);
-assert.match(ui, /characterData: true/);
+assert.doesNotMatch(ui, /characterData: true/);
+assert.match(ui, /'CHARACTER_MESSAGE_RENDERED'/);
 assert.match(ui, /subscriptions\.forEach\(handle => handle\.stop/);
 assert.match(current, /timers\.forEach\(timer => hostWindow\.clearTimeout/);
 console.log('3/3 read-only native boundary, isolated globals and lifecycle cleanup passed');
