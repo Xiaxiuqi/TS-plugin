@@ -179,6 +179,8 @@
   function render(messageId, message, isLatest = false) {
     remove(messageId);
     if (disposed || generating || message?.role !== 'assistant' || message?.is_hidden) return false;
+    // 超出变量保留楼层数的旧楼层已没有变量，不再挂空状态栏。
+    if (!isLatest && !isRecord(message?.data?.stat_data)) return false;
     const bar = afterNative.createElement('section');
     bar.className = 'crypt-lord-original-ui crypt-lord-native-floor-status-bar';
     bar.dataset.theme = currentTheme();

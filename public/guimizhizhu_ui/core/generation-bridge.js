@@ -30,6 +30,61 @@
     else console[level === 'error' ? 'error' : 'info'](`[${KEY}] ${message}`);
   }
 
+  // 变量保留楼层数：只保留最近 N 个 AI 楼层的本插件变量，更早楼层删掉这些大字段，控制聊天体积。
+  // 用户在设置里点“保存并立即清理”之前不清理；0 表示不清理。开场楼层 #0 与其他插件写入的字段不动。
+  const RETENTION_KEY = 'cryptLord.variableRetention.v1';
+  const RETENTION_DEFAULT = 5;
+  const RETAINED_KEYS = ['stat_data', 'npc_data', 'world_data'];
+  const RETAINED_PLUGIN_KEYS = ['lastUpdateVariable'];
+  function savedRetention() {
+    try {
+      const raw = window.localStorage?.getItem(RETENTION_KEY);
+      if (raw === null || raw === undefined || raw === '') return null;
+      const value = Number(raw);
+      // 重新生成要读上一个 AI 楼层的变量，所以非 0 时至少保留 2 层。
+      return Number.isInteger(value) && value >= 0 ? (value === 0 ? 0 : Math.max(2, value)) : null;
+    } catch { return null; }
+  }
+  // 设置界面显示用：未保存过时显示默认 5，但不代表已启用。
+  function variableRetention() {
+    return savedRetention() ?? RETENTION_DEFAULT;
+  }
+  function setVariableRetention(value) {
+    const next = Number(value);
+    if (!Number.isInteger(next) || next < 0 || next > 9999) throw new Error('保留楼层数需为 0 到 9999 的整数');
+    window.localStorage.setItem(RETENTION_KEY, String(next));
+    return savedRetention();
+  }
+  function trimOldVariables() {
+    const limit = savedRetention();
+    if (!limit) return 0;
+    const context = modules['cryptLord.afterNativeHost']?.getHost?.()?.window?.SillyTavern?.getContext?.();
+    const chat = context?.chat;
+    if (!Array.isArray(chat)) return 0;
+    const holds = message => Array.isArray(message?.variables) && message.variables.some(vars =>
+      vars && typeof vars === 'object' && RETAINED_KEYS.some(key => Object.hasOwn(vars, key)));
+    let kept = 0, trimmed = 0;
+    for (let index = chat.length - 1; index > 0; index--) {
+      const message = chat[index];
+      if (message?.is_user || !holds(message)) continue;
+      if (kept < limit) { kept++; continue; }
+      for (const vars of message.variables) {
+        if (!vars || typeof vars !== 'object') continue;
+        RETAINED_KEYS.forEach(key => { delete vars[key]; });
+        if (vars.cryptLord && typeof vars.cryptLord === 'object') {
+          RETAINED_PLUGIN_KEYS.forEach(key => { delete vars.cryptLord[key]; });
+          if (!Object.keys(vars.cryptLord).length) delete vars.cryptLord;
+        }
+      }
+      trimmed++;
+    }
+    if (trimmed) {
+      try { void Promise.resolve(context.saveChat?.()).catch(error => console.warn(`[${KEY}] 清理旧楼层变量后保存失败`, error)); }
+      catch (error) { console.warn(`[${KEY}] 清理旧楼层变量后保存失败`, error); }
+    }
+    return trimmed;
+  }
+
   async function dependencies() {
     const [contextBuilder, stateStore, responseNormalizer, settlement, variablePatch, variableSettlementApi] = await Promise.all([
       contract.waitGlobalInitialized(CONTEXT_BUILDER_KEY, { timeoutMs: 10000 }),
@@ -439,6 +494,7 @@
     // native assistant floor from committing its authoritative variables.
     root.__stage1Modules?.['cryptLord.variableWorkbench']?.notifyUpdate?.(updateDetail);
     try { window.dispatchEvent(new CustomEvent('cryptLord:variables-updated', { detail: updateDetail })); } catch { /* Cross-window event dispatch is best effort. */ }
+    try { trimOldVariables(); } catch (error) { console.warn(`[${KEY}] 清理旧楼层变量失败`, error); }
   }
 
   const api = Object.freeze({
@@ -451,6 +507,10 @@
       });
     },
     prepareTurn,
+    variableRetention,
+    variableRetentionEnabled: () => Boolean(savedRetention()),
+    setVariableRetention,
+    trimOldVariables,
     buildGenerationConfig,
     inspectNarrative,
     completeNarrative,

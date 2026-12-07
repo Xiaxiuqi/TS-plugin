@@ -305,6 +305,29 @@
       const actions = node('div', 'crypt-lord-system-settings__quality-actions');
       actions.append(note, saveFeatures); featureSection.append(actions); main.append(featureSection);
     }
+    const bridge = modules['cryptLord.nativeFloorBridge'];
+    if (bridge?.variableRetention) {
+      const retention = node('section', 'crypt-lord-system-settings__section');
+      retention.append(node('h3', '', '变量保留'));
+      const row = node('label', 'crypt-lord-system-settings__row'), count = node('input');
+      Object.assign(count, { type: 'number', min: '0', max: '9999', step: '1', value: String(bridge.variableRetention()) });
+      count.dataset.variableRetention = '';
+      count.setAttribute('aria-label', '保留变量的 AI 楼层数');
+      row.append(node('span', '', '保留变量的 AI 楼层数（0 为不清理）'), count);
+      const note = node('span'); note.setAttribute('role', 'status');
+      note.textContent = bridge.variableRetentionEnabled?.() ? `已启用：保留最近 ${bridge.variableRetention()} 层` : '未启用，保存后开始清理';
+      const apply = tool('保存并立即清理', 'floppy-disk', () => {
+        try {
+          const value = bridge.setVariableRetention(count.value);
+          count.value = String(value);
+          const trimmed = bridge.trimOldVariables();
+          note.textContent = value ? `已保存：保留最近 ${value} 层，本次清理 ${trimmed} 层` : '已保存：不清理旧楼层变量';
+        } catch (error) { note.textContent = `保存失败：${error?.message || error}`; }
+      });
+      const actions = node('div', 'crypt-lord-system-settings__quality-actions');
+      actions.append(note, apply);
+      retention.append(row, actions); main.append(retention);
+    }
     const fieldset = node('fieldset'), general = node('section', 'crypt-lord-system-settings__section');
     fieldset.dataset.apiFieldset = '';
     general.append(node('h3', '', '请求设置'));
