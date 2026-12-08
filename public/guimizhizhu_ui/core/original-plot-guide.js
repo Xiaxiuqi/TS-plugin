@@ -181,13 +181,77 @@ _parseEntryDateRange(entryName) {
     const events = after?.tavernEvents();
     if (!events || !after.bindEvent) return;
     const bind = (name, callback) => { if (name) { const sub = after.bindEvent(name, callback); if (sub) subscriptions.push(sub); } };
-    bind(events.CHAT_CHANGED, () => { epoch++; generating = false; });
+    bind(events.CHAT_CHANGED, () => { epoch++; generating = false; clearInjection(); });
     bind(events.GENERATION_STARTED, (type, options, dryRun) => {
       if (dryRun || options?.dryRun || ['quiet', 'quiet_prompt', 'dryRun'].includes(type) || options?.quiet_prompt) return;
       epoch++; generating = true;
     });
-    bind(events.GENERATION_ENDED, () => { generating = false; });
-    bind(events.GENERATION_STOPPED, () => { generating = false; });
+    bind(events.GENERATION_AFTER_COMMANDS, beforeGeneration);
+    bind(events.GENERATION_ENDED, () => { generating = false; clearInjection(); });
+    bind(events.GENERATION_STOPPED, () => { generating = false; clearInjection(); });
+    try {
+      const builder = await contract.waitGlobalInitialized('cryptLord.contextBuilder', { timeoutMs: 10000 });
+      if (!disposed) unregisterBuilder = builder.register('original-plot', async () => {
+        try { return await promptFor(null); }
+        catch (error) { console.warn(`[${KEY}] 原著剧情提示读取失败，本次跳过`, error); return null; }
+      }, 25);
+    } catch (error) { console.warn(`[${KEY}] 上下文构建器不可用，原著剧情只走原生注入`, error); }
+  }
+
+  // 原著剧情随正文请求发送：按最近 AI 楼层的当前时间纪元，取原著世界书中日期区间命中的条目，
+  // 作为本次请求的一次性注入；不改世界书和楼层。
+  let injection = null, unregisterBuilder = null;
+  function clearInjection() {
+    const current = injection; injection = null;
+    try { current?.uninject?.(); } catch (error) { console.warn(`[${KEY}] 原著剧情注入清理失败`, error); }
+  }
+  async function promptFor(type) {
+    const host = await contract.waitGlobalInitialized('cryptLord.hostApi', { timeoutMs: 10000 });
+    const chat = modules['cryptLord.afterNativeHost']?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat;
+    if (!Array.isArray(chat)) return null;
+    const rewrite = ['swipe', 'regenerate'].includes(type) && chat.at(-1) && !chat.at(-1).is_user;
+    const rows = rewrite ? chat.slice(0, -1) : chat;
+    let era = '';
+    for (let index = rows.length - 1; index >= 0 && !era; index--) {
+      const message = rows[index];
+      if (message?.is_user || message?.is_system) continue;
+      const vars = message?.variables?.[Number.isInteger(message.swipe_id) ? message.swipe_id : 0];
+      era = currentEra(vars);
+    }
+    const date = parseCurrentDate(era);
+    if (date === null) return null;
+    const books = bookNames(await host.getWorldbookNames());
+    const hits = [];
+    for (const book of books) {
+      let entries;
+      try { entries = await host.getWorldbook(book); } catch { continue; }
+      for (const item of Array.isArray(entries) ? entries : []) {
+        const name = item?.name || item?.comment || '';
+        if (!name.includes('年') && !name.includes('月')) continue;
+        const range = parseEntryDateRange(name);
+        if (range && date >= range.start && date <= range.end && String(item.content || '').trim())
+          hits.push(`【${name}】\n${String(item.content).trim()}`);
+      }
+    }
+    if (!hits.length) return null;
+    return { role: 'system', position: 'in_chat', depth: 4, should_scan: false,
+      content: `<original_plot>\n当前时间：${era}\n以下为原著时间线中与当前日期对应的剧情，供参考世界主线走向：\n${hits.join('\n\n')}\n</original_plot>` };
+  }
+  async function beforeGeneration(type, options, dryRun) {
+    if (disposed || dryRun || options?.dryRun || type === 'quiet' || options?.quiet_prompt) return;
+    clearInjection();
+    if (!['normal', 'regenerate', 'swipe', 'continue', 'append', '', undefined, null].includes(type)) return;
+    // 插件自己发起的回合由上下文构建器带上原著剧情。
+    if (modules['cryptLord.nativeFloor']?.hasActiveTurn?.()) return;
+    const token = epoch;
+    try {
+      const prompt = await promptFor(type);
+      if (!prompt || disposed || token !== epoch) return;
+      const host = modules['cryptLord.hostApi'];
+      injection = host.injectPrompts([{ ...prompt, id: 'cryptLord.originalPlot.native' }], { once: true });
+    } catch (error) {
+      if (!disposed) console.warn(`[${KEY}] 本次未注入原著剧情，生成照常进行`, error);
+    }
   }
 
   const api = Object.freeze({
@@ -196,6 +260,8 @@ _parseEntryDateRange(entryName) {
     dispose() {
       disposed = true;
       epoch++;
+      clearInjection();
+      try { unregisterBuilder?.(); } catch { /* builder already gone */ }
       subscriptions.splice(0).forEach(sub => sub.stop());
       contract.releaseGlobal(KEY, api);
       if (modules[KEY] === api) delete modules[KEY];
