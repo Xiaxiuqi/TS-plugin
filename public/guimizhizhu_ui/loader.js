@@ -1131,6 +1131,31 @@
     { id: 'random-events', label: '随机事件与事件词库', menu: ['random-events', 'event-generator'],
       pattern: /^(?:core\/(?:random-events|event-generator)\.js|modules\/(?:random-events|event-generator)\/)/ },
   ].map(group => Object.freeze(group)));
+  function readFeatureToggles() {
+    try {
+      const saved = JSON.parse(window.localStorage?.getItem(FEATURE_TOGGLE_KEY) || '{}');
+      return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
+    } catch {
+      return {};
+    }
+  }
+  const featureToggles = readFeatureToggles();
+  const disabledFeatureGroups = FEATURE_TOGGLE_GROUPS.filter(group => featureToggles[group.id] === false);
+  const featureEnabledForPath = path => !disabledFeatureGroups.some(group => group.pattern.test(path));
+  root.featureToggles = Object.freeze({
+    key: FEATURE_TOGGLE_KEY,
+    groups: () => FEATURE_TOGGLE_GROUPS.map(({ id, label, menu }) => ({ id, label, menu: [...menu],
+      enabled: featureToggles[id] !== false })),
+    // 本次启动实际生效的状态；保存后的新值要刷新页面才生效。
+    loaded: id => !disabledFeatureGroups.some(group => group.id === id),
+    hiddenMenuIds: () => disabledFeatureGroups.flatMap(group => group.menu),
+    save(values) {
+      const next = {};
+      for (const group of FEATURE_TOGGLE_GROUPS) next[group.id] = values?.[group.id] !== false;
+      window.localStorage?.setItem(FEATURE_TOGGLE_KEY, JSON.stringify(next));
+      return next;
+    },
+  });
   const scriptPromises = new Map();
   const batch = {
     cssMapEntries: new Set(),
