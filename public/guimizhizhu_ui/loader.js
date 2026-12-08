@@ -591,23 +591,6 @@
         validate: api => validateMethods('cryptLord.battleFieldEffectReference', api, ['create', 'createStatus', 'createReporter', 'createAutoPilot', 'createSkillControlResolver', 'averages', 'mythicConfig', 'exileConfig', 'activeLeaveConfig', 'rewindConfig', 'extraConfig', 'hardConfig', 'mindConfig', 'tempConfig', 'controlConfig', 'possessionConfig', 'ruleConfig', 'environmentConfig', 'dispose']),
       },
       {
-        path: 'core/battle-tactic-cpu.js',
-        key: 'cryptLord.battleTacticCpu',
-        validate: api => validateMethods('cryptLord.battleTacticCpu', api,
-          ['initialize', 'run', 'status', 'dispose']),
-      },
-      {
-        path: 'core/battle-terrain-effects.js',
-        key: 'cryptLord.battleTerrainEffects',
-        validate: api => validateMethods('cryptLord.battleTerrainEffects', api,
-          ['initialize', 'entry', 'turnStart', 'endRound', 'finish', 'describe', 'status', 'dispose']),
-      },
-      {
-        path: 'core/battle-team-conditions.js',
-        key: 'cryptLord.battleTeamConditions',
-        validate: api => validateMethods('cryptLord.battleTeamConditions', api, ['has', 'session', 'recipients', 'blockReason', 'effective', 'dispose']),
-      },
-      {
         path: 'core/battle-play-reference.js',
         key: 'cryptLord.battlePlayReference',
         validate: api => validateMethods('cryptLord.battlePlayReference', api, ['create', 'status', 'dispose']),
@@ -719,10 +702,6 @@
         validate: api => validateMethods('cryptLord.shamanTerritoryState', api, ['create', 'gate', 'guard', 'sync', 'status', 'dispose']),
       },
       {
-        path: 'core/shaman-territory-battle.js', key: 'cryptLord.shamanTerritoryBattle',
-        validate: api => validateMethods('cryptLord.shamanTerritoryBattle', api, ['collect', 'section', 'applyTeam', 'applyPersonal', 'strip', 'status', 'dispose']),
-      },
-      {
         path: 'core/arbiter-jurisdiction-reference.js', key: 'cryptLord.arbiterJurisdictionReference',
         validate: api => validateMethods('cryptLord.arbiterJurisdictionReference', api, ['create', 'status', 'dispose']),
       },
@@ -738,10 +717,6 @@
       {
         path: 'core/arbiter-jurisdiction-state.js', key: 'cryptLord.arbiterJurisdictionState',
         validate: api => validateMethods('cryptLord.arbiterJurisdictionState', api, ['create', 'gate', 'guard', 'status', 'dispose']),
-      },
-      {
-        path: 'core/arbiter-jurisdiction-battle.js', key: 'cryptLord.arbiterJurisdictionBattle',
-        validate: api => validateMethods('cryptLord.arbiterJurisdictionBattle', api, ['section', 'applyTeam', 'applyPersonal', 'strip', 'status', 'dispose']),
       },
     {
       path: 'core/worldbook-toggle-profiles.js',
