@@ -1577,7 +1577,7 @@
     {
       keys: ['cryptLord.worldMap'],
       css: ['modules/world-map/style.css'],
-      js: ['core/world-map.js', 'modules/world-map/index.js'],
+      js: ['modules/world-map/index.js'],
     },
   ]);
   const lazyCssSet = new Set(LAZY_MODULE_GROUPS.flatMap(g => g.css));
