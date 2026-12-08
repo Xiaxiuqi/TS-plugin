@@ -199,7 +199,13 @@
     for (const row of view.attributes) meter(values, row.label,
       row.label === '运气' ? String(row.maximum) : `${row.current} / ${row.maximum}`, row.percentage,
       row.percentage < 34 ? 'low' : row.percentage < 67 ? 'medium' : 'high');
-    fields(values, [['身体年龄', view.bodyAge], ['灵魂年龄', view.soulAge]]);
+    const extraProfileFields = [['身体年龄', view.bodyAge], ['灵魂年龄', view.soulAge]];
+    for (const key of ['长相', '体型', '当前装扮', '临时形态与伪装']) {
+      if (stat[key] !== undefined && stat[key] !== null && String(text(stat[key])).trim()) {
+        extraProfileFields.push([key, stat[key]]);
+      }
+    }
+    fields(values, extraProfileFields);
     overview.append(values); radar(overview, view.radar); profile.append(overview);
     const quests = section(`${text(stat.名称 || stat.姓名 || '<User>')}接受的任务`, 'quests');
     quests.querySelector('h3').append(el('span', 'crypt-lord-archive__count', `${view.quests.length}/10`));
