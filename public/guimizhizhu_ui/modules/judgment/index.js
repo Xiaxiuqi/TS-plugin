@@ -42,7 +42,7 @@
   }
   function release(record) {
     for (const node of record.hidden) node.removeAttribute('data-crypt-lord-judgment-source');
-    record.mount.remove();
+    for (const mount of record.mounts) mount.remove();
     records.delete(record.source);
   }
   function clear() {
@@ -67,6 +67,51 @@
     node.addEventListener('click', callback);
     return node;
   }
+  function createMountNode(doc, messageId, rendered, engine) {
+    const mount = doc.createElement('section');
+    mount.className = 'crypt-lord-judgment-mount';
+    mount.dataset.messageId = String(messageId);
+    mount.classList.toggle('simplified-mode', simplified);
+    mount.setAttribute('aria-label', `楼层 ${messageId} 判定`);
+    const toolbar = doc.createElement('nav');
+    toolbar.className = 'crypt-lord-judgment-controls';
+    toolbar.setAttribute('aria-label', '判定显示');
+    toolbar.append(control(doc, '全部展开', () => rendered.forEach(row => engine.expand(row.block))),
+      control(doc, '全部折叠', () => rendered.forEach(row => engine.collapse(row.block))));
+    const label = doc.createElement('label'), toggle = doc.createElement('input');
+    toggle.type = 'checkbox';
+    toggle.checked = simplified;
+    toggle.addEventListener('change', () => {
+      simplified = toggle.checked;
+      engine.setSimplified(simplified);
+      for (const record of records.values()) {
+        for (const m of record.mounts) {
+          m.classList.toggle('simplified-mode', simplified);
+          const input = m.querySelector('input[type="checkbox"]');
+          if (input) input.checked = simplified;
+        }
+      }
+    });
+    label.append(toggle, doc.createTextNode('简化特效'));
+    toolbar.append(label);
+    mount.append(toolbar);
+    for (const row of rendered) {
+      const block = row.block;
+      block.dataset.blockId ||= `crypt-lord-judgment-block-${++serial}`;
+      block.querySelector('.judgment-details').id ||= `${block.dataset.blockId}-details`;
+      block.querySelector('.judgment-header')?.setAttribute('aria-controls', `${block.dataset.blockId}-details`);
+      block.querySelectorAll('use').forEach(use => {
+        for (const attr of ['href', 'xlink:href']) {
+          const value = use.getAttribute(attr);
+          if (value?.startsWith('#') && !value.startsWith('#crypt-lord-judgment-'))
+            use.setAttribute(attr, value.replace('#', '#crypt-lord-judgment-'));
+        }
+      });
+      mount.append(block);
+    }
+    return mount;
+  }
+
   function beautifyElement(mesText) {
     if (disposed || !mesText?.isConnected || !hostDocument) return false;
     const message = mesText.closest('.mes[mesid]');
@@ -85,76 +130,68 @@
       return false;
     }
     const revision = `${messageId}\0${text}`;
-    if (previous?.revision === revision && previous.mount.isConnected) return false;
+    if (previous?.revision === revision && previous.mounts.every(m => m.isConnected)) return false;
     const engine = service(), doc = mesText.ownerDocument;
-    const logs = state.logs(text);
-    const rendered = logs.map((raw, index) => {
-      const identity = `${index}\0${raw}`;
-      const old = previous?.cards.get(identity);
-      return { raw, identity, block: old || engine.render(raw) };
-    }).filter(row => row.block);
-    if (!rendered.length) {
-      if (previous) release(previous);
-      return false;
-    }
-    const mount = doc.createElement('section');
-    mount.className = 'crypt-lord-judgment-mount';
-    mount.dataset.messageId = String(messageId);
-    mount.classList.toggle('simplified-mode', simplified);
-    mount.setAttribute('aria-label', `楼层 ${messageId} 判定`);
-    const toolbar = doc.createElement('nav');
-    toolbar.className = 'crypt-lord-judgment-controls';
-    toolbar.setAttribute('aria-label', '判定显示');
-    toolbar.append(control(doc, '全部展开', () => rendered.forEach(row => engine.expand(row.block))),
-      control(doc, '全部折叠', () => rendered.forEach(row => engine.collapse(row.block))));
-    const label = doc.createElement('label'), toggle = doc.createElement('input');
-    toggle.type = 'checkbox';
-    toggle.checked = simplified;
-    toggle.addEventListener('change', () => {
-      simplified = toggle.checked;
-      engine.setSimplified(simplified);
-      for (const record of records.values()) {
-        record.mount.classList.toggle('simplified-mode', simplified);
-        record.mount.querySelector('input[type="checkbox"]').checked = simplified;
-      }
-    });
-    label.append(toggle, doc.createTextNode('简化特效'));
-    toolbar.append(label);
-    mount.append(toolbar);
     const cards = new Map();
-    for (const row of rendered) {
-      const block = row.block;
-      block.dataset.blockId ||= `crypt-lord-judgment-block-${++serial}`;
-      block.querySelector('.judgment-details').id ||= `${block.dataset.blockId}-details`;
-      block.querySelector('.judgment-header')?.setAttribute('aria-controls', `${block.dataset.blockId}-details`);
-      block.querySelectorAll('use').forEach(use => {
-        for (const attr of ['href', 'xlink:href']) {
-          const value = use.getAttribute(attr);
-          if (value?.startsWith('#') && !value.startsWith('#crypt-lord-judgment-'))
-            use.setAttribute(attr, value.replace('#', '#crypt-lord-judgment-'));
-        }
-      });
-      mount.append(block);
-      cards.set(row.identity, block);
-    }
-    if (previous) release(previous);
-    mesText.insertAdjacentElement('afterend', mount);
-    // Hide only standalone native log containers; mixed narrative/markup stays untouched.
+    const mounts = [];
     const hidden = [];
+    const inlineMatchedRaws = new Set();
+
+    // 1. 优先在正文内的独立 blockquote / pre 判定代码块原地替换挂载
     for (const source of mesText.querySelectorAll('blockquote,pre')) {
       if (source.parentElement.closest('blockquote,pre')) continue;
+      if (source.querySelector('img,video,audio,iframe')) continue;
       const raw = textOf(source).trim().replace(/^>\s*/gm, '');
-      if (!/^(?:【判定请求\s*\||判定请求\s*\|)/.test(raw) || source.querySelector('img,video,audio,iframe')) continue;
+      if (!/^(?:【判定请求\s*\||判定请求\s*\|)/.test(raw)) continue;
       const last = raw.split('\n').map(line => line.trim()).filter(Boolean).at(-1);
       if (!/^(?:【(?:对抗)?判定结果[：:][^】]+】|.*<[^<>]+[：:]\s*[+-]?\d+>)$/.test(last)) continue;
       const parts = state.logs(raw);
-      if (parts.length && parts.every(part => engine.complete(part)) &&
-        !source.hasAttribute('data-crypt-lord-judgment-source')) {
-        source.setAttribute('data-crypt-lord-judgment-source', '');
-        hidden.push(source);
+      if (!parts.length || !parts.every(part => engine.complete(part))) continue;
+      const rendered = parts.map((part, index) => {
+        const identity = `inline\0${hidden.length}\0${index}\0${part}`;
+        const old = previous?.cards.get(identity);
+        return { raw: part, identity, block: old || engine.render(part) };
+      }).filter(row => row.block);
+      if (!rendered.length) continue;
+      const localMount = createMountNode(doc, messageId, rendered, engine);
+      mounts.push({ anchor: source, where: 'afterend', mount: localMount });
+      hidden.push(source);
+      for (const row of rendered) {
+        cards.set(row.identity, row.block);
+        inlineMatchedRaws.add(row.raw);
       }
     }
-    records.set(mesText, { source: mesText, revision, mount, cards, hidden });
+
+    // 2. 兜底处理未包裹在 blockquote/pre 中的散落判定文本（挂载到正文末尾）
+    const allLogs = state.logs(text);
+    const remainingLogs = allLogs.filter(raw => !inlineMatchedRaws.has(raw));
+    const fallbackRendered = remainingLogs.map((raw, index) => {
+      const identity = `tail\0${index}\0${raw}`;
+      const old = previous?.cards.get(identity);
+      return { raw, identity, block: old || engine.render(raw) };
+    }).filter(row => row.block);
+    if (fallbackRendered.length) {
+      const tailMount = createMountNode(doc, messageId, fallbackRendered, engine);
+      mounts.push({ anchor: mesText, where: 'afterend', mount: tailMount });
+      for (const row of fallbackRendered) cards.set(row.identity, row.block);
+    }
+
+    if (!mounts.length) {
+      if (previous) release(previous);
+      return false;
+    }
+    if (previous) release(previous);
+    const mountedNodes = [];
+    for (const entry of mounts) {
+      entry.anchor.insertAdjacentElement(entry.where, entry.mount);
+      mountedNodes.push(entry.mount);
+    }
+    for (const source of hidden) {
+      if (!source.hasAttribute('data-crypt-lord-judgment-source')) {
+        source.setAttribute('data-crypt-lord-judgment-source', '');
+      }
+    }
+    records.set(mesText, { source: mesText, revision, mounts: mountedNodes, cards, hidden });
     return true;
   }
 
@@ -172,7 +209,7 @@
     }
     ensureSvgSymbols(doc);
     for (const record of [...records.values()])
-      if (!record.source.isConnected || !record.mount.isConnected) release(record);
+      if (!record.source.isConnected || record.mounts.some(m => !m.isConnected)) release(record);
     const messageElements = Array.from(doc.querySelectorAll?.("#chat .mes_text, #chat .custom-mes_text") || []);
     for (const element of messageElements) {
       try { beautifyElement(element); }
@@ -186,6 +223,7 @@
   function observe() {
     if (observer || !hostDocument?.body) return;
     const Observer = hostDocument.defaultView?.MutationObserver || window.MutationObserver;
+    const target = hostDocument.querySelector('#chat') || hostDocument.body;
     // 流式输出期间逐字的 characterData 变化不处理；渲染完成后由 MESSAGE_* 事件和楼层增删触发扫描。
     observer = new Observer(changes => {
       if (changes.some(change => {
@@ -198,7 +236,7 @@
             node.id === 'chat' || node.querySelector('#chat')));
       })) schedule();
     });
-    observer.observe(hostDocument.body, { childList: true, subtree: true,
+    observer.observe(target, { childList: true, subtree: true,
       attributes: true, attributeFilter: ['mesid', 'is_user', 'data-role'] });
   }
   function mount() {

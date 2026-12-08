@@ -22,13 +22,12 @@
     return;
   }
 
-  let enabled = true;
+  let enabled = false;
   try {
     const stored = window.localStorage?.getItem(STORAGE_KEY);
-    enabled = stored === null ? true : stored === 'true';
-    if (stored === null) window.localStorage?.setItem(STORAGE_KEY, 'true');
+    enabled = stored === 'true';
   } catch {
-    enabled = true;
+    enabled = false;
   }
 
   const events = [];

@@ -44,15 +44,17 @@
     check(stored.scope, guard);
     return stored;
   }
-  async function read(guard) {
+  async function readInternal(guard, cloneData = true) {
     check(null, guard);
     const host = await contract.waitGlobalInitialized('cryptLord.hostApi', { timeoutMs: 10000 });
     const scope = identity();
     check(scope, guard);
     if (host !== scope.host) throw Error('原生楼层来源服务已变化');
-    const rows = structuredClone(await host.getChatMessages('0-{{lastMessageId}}'));
+    const rawRows = await host.getChatMessages('0-{{lastMessageId}}');
+    const rows = cloneData ? structuredClone(rawRows) : (Array.isArray(rawRows) ? [...rawRows] : rawRows);
     check(scope, guard);
-    const swipes = structuredClone(await host.getChatMessages('0-{{lastMessageId}}', { include_swipes: true }));
+    const rawSwipes = await host.getChatMessages('0-{{lastMessageId}}', { include_swipes: true });
+    const swipes = cloneData ? structuredClone(rawSwipes) : (Array.isArray(rawSwipes) ? [...rawSwipes] : rawSwipes);
     check(scope, guard);
     if (!Array.isArray(rows) || !Array.isArray(swipes)) throw Error('原生楼层不可读取');
     for (const list of [rows, swipes]) {
@@ -73,16 +75,20 @@
         page.swipes[selected] !== row.message || signature(page.swipes_data[selected]) !== signature(row.data))
         throw Error('原生楼层正文、变量或所选分支已变化，请重新读取');
     }
+    return { rows, swipes, scope };
+  }
+  async function read(guard) {
+    const { rows, swipes, scope } = await readInternal(guard, true);
     const source = { rows, swipes };
     issued.set(source, { scope, signature: signature(source) });
     return source;
   }
   async function assert(source, guard) {
     receipt(source, guard);
-    const current = await read(guard);
+    const current = await readInternal(guard, false);
     receipt(source, guard);
-    if (signature(source) !== signature(current)) throw Error('原生楼层正文、变量或消息页已变化，请重新读取');
-    return current;
+    if (signature(source) !== signature({ rows: current.rows, swipes: current.swipes })) throw Error('原生楼层正文、变量或消息页已变化，请重新读取');
+    return source;
   }
   function floorSignature(source, messageId, guard) {
     receipt(source, guard);

@@ -50,7 +50,6 @@
   })();
   const cssResources = [
     'shared/styles.css',
-    'shared/game-audio.css',
     'modules/native-floor-editor/style.css',
     'modules/generation-repair/style.css',
     'modules/action-options/style.css',
@@ -61,7 +60,6 @@
     'modules/ai-context-config/style.css',
     'modules/system-settings/style.css',
     'modules/appearance/style.css',
-    'modules/danmaku/style.css',
     'modules/response-inspector/style.css',
     'modules/organization-console/style.css',
     'modules/domain-console/style.css',
@@ -79,9 +77,6 @@
     'modules/quick-romance/style.css',
     'modules/divination/style.css',
     'modules/original-plot-guide/style.css',
-    'modules/journey-reader/style.css',
-    'modules/journey-sequence/style.css',
-    'modules/battle-prompt-mode/style.css',
     'modules/collection-growth/style.css',
     'modules/world-report/style.css',
     'modules/cashflow/style.css',
@@ -230,11 +225,6 @@
       path: 'core/story-archive.js',
       key: 'cryptLord.storyArchive',
       validate: api => validateMethods('cryptLord.storyArchive', api, ['status', 'readConfig', 'beginConfig', 'saveConfig', 'prepare', 'begin', 'commit', 'prepareTurn', 'completeTurn', 'dispose']),
-    },
-    {
-      path: 'core/battle-prompt-mode.js',
-      key: 'cryptLord.battlePromptMode',
-      validate: api => validateMethods('cryptLord.battlePromptMode', api, ['status', 'load', 'setMode', 'saveAutomatic', 'prepareTurn', 'completeTurn', 'finishTurn', 'observe', 'dispose']),
     },
     {
       path: 'core/collection-growth.js',
@@ -596,181 +586,9 @@
       validate: api => validateMethods('cryptLord.abilityState', api, ['groups', 'change', 'loadPool', 'assertPool', 'normalizeRecord', 'synchronize', 'locked', 'view', 'load', 'project', 'commit', 'begin', 'prepare', 'signature', 'assertPrepared', 'dispose']),
     },
       {
-        path: 'core/battle-terrain-presets.js',
-        key: 'cryptLord.battleTerrainPresets',
-        validate: api => validateMethods('cryptLord.battleTerrainPresets', api, ['status', 'get', 'option', 'hits', 'tierOf', 'options', 'dispose']),
-      },
-      {
-        path: 'core/battle-effect-reference.js',
-        key: 'cryptLord.battleEffectReference',
-        validate: api => validateMethods('cryptLord.battleEffectReference', api, ['create', 'status', 'dispose']),
-      },
-      {
-        path: 'core/battle-effects.js',
-        key: 'cryptLord.battleEffects',
-        validate: api => validateMethods('cryptLord.battleEffects', api,
-          ['initialize', 'apply', 'store', 'process', 'recalculate', 'describe', 'status', 'dispose']),
-      },
-      {
-        path: 'core/natural-environment.js',
-        key: 'cryptLord.naturalEnvironment',
-        validate: api => validateMethods('cryptLord.naturalEnvironment', api, ['status', 'parse', 'sequenceRank', 'resolve', 'sync', 'dispose']) && api.vocab && api,
-      },
-      {
-        path: 'core/battlefield-painter.js',
-        key: 'cryptLord.battlefieldPainter',
-        validate: api => validateMethods('cryptLord.battlefieldPainter', api, ['status', 'prompt', 'parse', 'rasterize', 'props', 'apply', 'generate', 'dispose']),
-      },
-      {
-        path: 'core/battle-life-save.js',
-        key: 'cryptLord.battleLifeSave',
-        validate: api => validateMethods('cryptLord.battleLifeSave', api, ['status', 'load', 'eligibility', 'initialize', 'reconcile', 'absorb', 'finalEffectVerdict', 'saveStrategy', 'dispose']),
-      },
-      {
-        path: 'core/battle-conditional-params.js',
-        key: 'cryptLord.battleConditionalParams',
-        validate: api => validateMethods('cryptLord.battleConditionalParams', api, ['status', 'evaluate', 'select', 'dispose']),
-      },
-      {
-        path: 'core/personal-battle-state.js',
-        key: 'cryptLord.personalBattleState',
-        validate: api => validateMethods('cryptLord.personalBattleState', api, ['status', 'get', 'start', 'experiencePreview', 'settleExperience', 'act', 'canonOptions', 'useCanon', 'move', 'reachable', 'terrainAt', 'terrainOptions', 'paintTerrain', 'abilities', 'weaponMoves', 'weaponHitChance', 'auxiliaryMoves', 'consumableMoves', 'dispose']),
-      },
-      {
-        path: 'core/battle-formulas.js',
-        key: 'cryptLord.battleFormulas',
-        validate: api => validateMethods('cryptLord.battleFormulas', api, ['status', 'initialize', 'validate', 'value', 'draw', 'attribute', 'damage', 'healing', 'accuracy', 'initiative', 'movement', 'dispose']),
-      },
-      {
-        path: 'core/battle-auras.js',
-        key: 'cryptLord.battleAuras',
-        validate: api => validateMethods('cryptLord.battleAuras', api, ['status', 'initialize', 'eligibility', 'activate', 'deactivate', 'sweepDead', 'tick', 'options', 'statusLines', 'dispose']),
-      },
-      {
         path: 'core/battle-field-effect-reference.js',
         key: 'cryptLord.battleFieldEffectReference',
         validate: api => validateMethods('cryptLord.battleFieldEffectReference', api, ['create', 'createStatus', 'createReporter', 'createAutoPilot', 'createSkillControlResolver', 'averages', 'mythicConfig', 'exileConfig', 'activeLeaveConfig', 'rewindConfig', 'extraConfig', 'hardConfig', 'mindConfig', 'tempConfig', 'controlConfig', 'possessionConfig', 'ruleConfig', 'environmentConfig', 'dispose']),
-      },
-      {
-        path: 'core/battle-field-effects.js',
-        key: 'cryptLord.battleFieldEffects',
-        validate: api => validateMethods('cryptLord.battleFieldEffects', api, ['initialize', 'options', 'preview', 'attempt', 'npc', 'sweep', 'endRound', 'turnStart', 'redirect', 'pending', 'consume', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-effect-transfer.js',
-        key: 'cryptLord.battleEffectTransfer',
-        validate: api => validateMethods('cryptLord.battleEffectTransfer', api, ['initialize', 'options', 'preview', 'attempt', 'npc', 'loss', 'routeEffect', 'sweep', 'finish', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-bribery.js',
-        key: 'cryptLord.battleBribery',
-        validate: api => validateMethods('cryptLord.battleBribery', api, ['initialize', 'options', 'preview', 'attempt', 'npc', 'blockReason', 'weakenPercent', 'originSide', 'sweep', 'finish', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-balance.js',
-        key: 'cryptLord.battleBalance',
-        validate: api => validateMethods('cryptLord.battleBalance', api, ['initialize', 'options', 'preview', 'attempt', 'pair', 'priorityTarget', 'npc', 'sweep', 'finish', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-punishment.js',
-        key: 'cryptLord.battlePunishment',
-        validate: api => validateMethods('cryptLord.battlePunishment', api, ['initialize', 'options', 'preview', 'attempt', 'multiplier', 'priorityTarget', 'npc', 'sweep', 'finish', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-mythic-form.js',
-        key: 'cryptLord.battleMythicForm',
-        validate: api => validateMethods('cryptLord.battleMythicForm', api, ['initialize', 'options', 'attempt', 'description', 'activeCount', 'npc', 'tick', 'finish', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-exile.js',
-        key: 'cryptLord.battleExile',
-        validate: api => validateMethods('cryptLord.battleExile', api,
-          ['initialize', 'options', 'resolve', 'checkDead', 'endRound', 'finish', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-active-leave.js',
-        key: 'cryptLord.battleActiveLeave',
-        validate: api => validateMethods('cryptLord.battleActiveLeave', api,
-          ['initialize', 'options', 'prepare', 'npc', 'checkDead', 'finish', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-events.js',
-        key: 'cryptLord.battleEvents',
-        validate: api => validateMethods('cryptLord.battleEvents', api,
-          ['initialize', 'options', 'attempt', 'npc', 'tick', 'finish', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-rewind.js',
-        key: 'cryptLord.battleRewind',
-        validate: api => validateMethods('cryptLord.battleRewind', api,
-          ['initialize', 'snapshot', 'options', 'apply', 'npc', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-extra-action.js',
-        key: 'cryptLord.battleExtraAction',
-        validate: api => validateMethods('cryptLord.battleExtraAction', api,
-          ['initialize', 'options', 'grant', 'npc', 'expand', 'currentSlot', 'check', 'enter', 'finish', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-hard-control.js',
-        key: 'cryptLord.battleHardControl',
-        validate: api => validateMethods('cryptLord.battleHardControl', api,
-          ['initialize', 'options', 'resolve', 'occupied', 'shouldSkip', 'consume', 'sweep', 'finish', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-mind-deprive.js',
-        key: 'cryptLord.battleMindDeprive',
-        validate: api => validateMethods('cryptLord.battleMindDeprive', api,
-          ['initialize', 'options', 'prepare', 'apply', 'sweep', 'endRound', 'finish', 'originSide', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-temp-control.js',
-        key: 'cryptLord.battleTempControl',
-        validate: api => validateMethods('cryptLord.battleTempControl', api,
-          ['initialize', 'options', 'prepare', 'apply', 'endRound', 'finish', 'originSide', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-permanent-control.js',
-        key: 'cryptLord.battlePermanentControl',
-        validate: api => validateMethods('cryptLord.battlePermanentControl', api,
-          ['initialize', 'options', 'maintain', 'prepare', 'apply', 'sweep', 'markDamaged', 'finish', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-possession.js',
-        key: 'cryptLord.battlePossession',
-        validate: api => validateMethods('cryptLord.battlePossession', api,
-          ['initialize', 'options', 'maintain', 'prepare', 'apply', 'sweep', 'finish', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-rule-change.js',
-        key: 'cryptLord.battleRuleChange',
-        validate: api => validateMethods('cryptLord.battleRuleChange', api,
-          ['initialize', 'options', 'preview', 'prepare', 'apply', 'sweep', 'finish', 'slots', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-environment.js',
-        key: 'cryptLord.battleEnvironment',
-        validate: api => validateMethods('cryptLord.battleEnvironment', api,
-          ['initialize', 'options', 'preview', 'prepare', 'apply', 'sync', 'finish', 'slots', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-fundamental.js',
-        key: 'cryptLord.battleFundamental',
-        validate: api => validateMethods('cryptLord.battleFundamental', api,
-          ['initialize', 'options', 'preview', 'apply', 'sweep', 'finish', 'rows', 'resolve', 'dispose']),
-      },
-      {
-        path: 'core/battle-summon.js',
-        key: 'cryptLord.battleSummon',
-        validate: api => validateMethods('cryptLord.battleSummon', api,
-          ['initialize', 'options', 'preview', 'apply', 'npc', 'sweep', 'finish', 'flush', 'dispose']),
-      },
-      {
-        path: 'core/battle-ability-borrow.js',
-        key: 'cryptLord.battleAbilityBorrow',
-        validate: api => validateMethods('cryptLord.battleAbilityBorrow', api,
-          ['initialize', 'options', 'selection', 'project', 'facade', 'apply', 'npc',
-            'validateRequest', 'validateNative', 'dispose']),
       },
       {
         path: 'core/battle-tactic-cpu.js',
@@ -779,34 +597,10 @@
           ['initialize', 'run', 'status', 'dispose']),
       },
       {
-        path: 'core/battle-action-cpu.js',
-        key: 'cryptLord.battleActionCpu',
-        validate: api => validateMethods('cryptLord.battleActionCpu', api,
-          ['initialize', 'reachable', 'preview', 'step', 'status', 'dispose']),
-      },
-      {
         path: 'core/battle-terrain-effects.js',
         key: 'cryptLord.battleTerrainEffects',
         validate: api => validateMethods('cryptLord.battleTerrainEffects', api,
           ['initialize', 'entry', 'turnStart', 'endRound', 'finish', 'describe', 'status', 'dispose']),
-      },
-      {
-        path: 'core/battle-resource-status.js',
-        key: 'cryptLord.battleResourceStatus',
-        validate: api => validateMethods('cryptLord.battleResourceStatus', api,
-          ['initialize', 'configure', 'manager', 'turnStart', 'agilityThresholds', 'statusLines', 'finish', 'status', 'dispose']),
-      },
-      {
-        path: 'core/battle-skill-control.js',
-        key: 'cryptLord.battleSkillControl',
-        validate: api => validateMethods('cryptLord.battleSkillControl', api,
-          ['initialize', 'skills', 'moves', 'eligibility', 'contest', 'attempt', 'apply', 'tick', 'finish', 'statusLines', 'dispose']),
-      },
-      {
-        path: 'core/battle-auto-pilot.js',
-        key: 'cryptLord.battleAutoPilot',
-        validate: api => validateMethods('cryptLord.battleAutoPilot', api,
-          ['initialize', 'isOn', 'drives', 'autoAuras', 'skillsFor', 'set', 'step', 'finish', 'status', 'dispose']),
       },
       {
         path: 'core/battle-team-conditions.js',
@@ -949,28 +743,6 @@
         path: 'core/arbiter-jurisdiction-battle.js', key: 'cryptLord.arbiterJurisdictionBattle',
         validate: api => validateMethods('cryptLord.arbiterJurisdictionBattle', api, ['section', 'applyTeam', 'applyPersonal', 'strip', 'status', 'dispose']),
       },
-      {
-        path: 'core/battle-report.js',
-        key: 'cryptLord.battleReport',
-        validate: api => validateMethods('cryptLord.battleReport', api,
-          ['initialize', 'capture', 'roundStart', 'cost', 'hit', 'miss', 'effect', 'trigger', 'mercyChoices', 'build', 'status', 'dispose']),
-      },
-      {
-        path: 'core/team-battle-state.js',
-        key: 'cryptLord.teamBattleState',
-        validate: api => validateMethods('cryptLord.teamBattleState', api, ['status', 'roster', 'get', 'start', 'startDuel', 'options', 'actionPreview', 'reachable', 'action', 'tactic', 'tacticPrompt', 'parsePlan', 'parseProps', 'skillControlEligibility', 'skillControlOptions', 'skillControl', 'auraOptions', 'aura', 'fieldEffectOptions', 'fieldEffectPreview', 'fieldEffect', 'effectTransferPreview', 'effectTransferOptions', 'effectTransfer', 'briberyOptions', 'briberyPreview', 'bribery', 'balanceOptions', 'balancePreview', 'balance', 'punishmentOptions', 'punishmentPreview', 'punishment', 'mythicOptions', 'mythicForm', 'exileOptions', 'exile', 'activeLeaveOptions', 'activeLeave', 'battleEventOptions', 'battleEvent', 'rewindOptions', 'rewind', 'extraActionOptions', 'extraAction', 'hardControlOptions', 'hardControl', 'mindDepriveOptions', 'mindDeprive', 'tempControlOptions', 'tempControl', 'permanentControlOptions', 'permanentControl', 'possessionOptions', 'possession', 'ruleChangeOptions', 'ruleChangePreview', 'ruleChange', 'environmentOptions', 'environmentPreview', 'changeEnvironment', 'fundamentalOptions', 'fundamentalPreview', 'fundamentalRule', 'terrainEntry', 'advanceAuto', 'report', 'settle', 'dispose']),
-      },
-      {
-        path: 'core/battle-session.js',
-        key: 'cryptLord.battleSession',
-        validate: api => validateMethods('cryptLord.battleSession', api, ['prepare', 'status', 'dispose']),
-      },
-    {
-      path: 'core/game-audio.js',
-      key: 'cryptLord.gameAudio',
-      validate: api => validateMethods('cryptLord.gameAudio', api, ['status', 'get', 'set', 'enter', 'leave',
-        'stop', 'preload', 'fireVolley', 'createScene', 'createReplay', 'campaignGroup', 'dispose']),
-    },
     {
       path: 'core/worldbook-toggle-profiles.js',
       key: 'cryptLord.worldbookToggleProfiles',
@@ -1005,11 +777,6 @@
       ]),
     },
     {
-      path: 'shared/game-audio-control.js',
-      key: 'cryptLord.gameAudioControl',
-      validate: api => validateMethods('cryptLord.gameAudioControl', api, ['status', 'create', 'dispose']),
-    },
-    {
       path: 'core/quick-shortcuts.js',
       key: 'cryptLord.quickShortcuts',
       validate: api => validateMethods('cryptLord.quickShortcuts', api, ['status', 'parse', 'load', 'save', 'saveCommands', 'saveState', 'consumeSupplementary', 'consumeNative', 'prepareTurn', 'assertTurn', 'consumeTurn', 'format', 'dispose']),
@@ -1038,11 +805,6 @@
       path: 'core/native-editor.js',
       key: 'cryptLord.nativeEditor',
       validate: api => validateMethods('cryptLord.nativeEditor', api, ['status', 'sections', 'compose', 'open', 'begin', 'commit', 'save', 'prepareSync', 'beginSync', 'syncJourney', 'dispose']),
-    },
-    {
-      path: 'core/journey-sequence.js',
-      key: 'cryptLord.journeySequence',
-      validate: api => validateMethods('cryptLord.journeySequence', api, ['status', 'load', 'prepare', 'beginCommit', 'beginRestore', 'commit', 'restore', 'cancel', 'dispose']),
     },
     {
       path: 'core/theater-actions.js',
@@ -1122,21 +884,6 @@
       validate: api => validateMethods('cryptLord.appearanceUi', api, ['status', 'current', 'mount', 'open', 'close', 'reload', 'save', 'dispose']),
     },
     {
-      path: 'core/danmaku.js',
-      key: 'cryptLord.danmaku',
-      validate: api => validateMethods('cryptLord.danmaku', api, ['status', 'extract', 'project', 'readFloors', 'readMode', 'setMode', 'dispose']),
-    },
-    {
-      path: 'core/danmaku-engine.js',
-      key: 'cryptLord.danmakuEngine',
-      validate: api => validateMethods('cryptLord.danmakuEngine', api, ['status', 'create', 'dispose']),
-    },
-    {
-      path: 'modules/danmaku/index.js',
-      key: 'cryptLord.danmakuUi',
-      validate: api => validateMethods('cryptLord.danmakuUi', api, ['status', 'mount', 'mountSettings', 'open', 'close', 'play', 'reloadMode', 'dispose']),
-    },
-    {
       path: 'modules/response-inspector/index.js',
       key: 'cryptLord.responseInspectorUi',
       validate: api => validateMethods('cryptLord.responseInspectorUi', api, ['status', 'mount', 'open', 'close', 'reload', 'dispose']),
@@ -1145,21 +892,6 @@
       path: 'modules/system-settings/index.js',
       key: 'cryptLord.systemSettingsUi',
       validate: api => validateMethods('cryptLord.systemSettingsUi', api, ['status', 'mount', 'open', 'close', 'reload', 'save', 'dispose']),
-    },
-    {
-      path: 'modules/journey-reader/index.js',
-      key: 'cryptLord.journeyReaderUi',
-      validate: api => validateMethods('cryptLord.journeyReaderUi', api, ['status', 'mount', 'open', 'close', 'reload', 'dispose']),
-    },
-    {
-      path: 'modules/journey-sequence/index.js',
-      key: 'cryptLord.journeySequenceUi',
-      validate: api => validateMethods('cryptLord.journeySequenceUi', api, ['status', 'mount', 'open', 'close', 'reload', 'dispose']),
-    },
-    {
-      path: 'modules/battle-prompt-mode/index.js',
-      key: 'cryptLord.battlePromptModeUi',
-      validate: api => validateMethods('cryptLord.battlePromptModeUi', api, ['status', 'mount', 'open', 'close', 'reload', 'dispose']),
     },
     {
       path: 'modules/collection-growth/index.js',
@@ -1371,11 +1103,6 @@
       validate: api => validateMethods('cryptLord.judgmentUi', api, ['status', 'mount', 'scanAll', 'beautifyElement', 'dispose']),
     },
     {
-      path: 'modules/game-shell/battle-panel.js',
-      key: 'cryptLord.gameShellBattlePanel',
-      validate: api => validateMethods('cryptLord.gameShellBattlePanel', api, ['create', 'dispose']),
-    },
-    {
       path: 'modules/game-shell/pathway-panel.js',
       key: 'cryptLord.gameShellPathwayPanel',
       validate: api => validateMethods('cryptLord.gameShellPathwayPanel', api, ['create', 'dispose']),
@@ -1395,43 +1122,15 @@
   // 功能开关：关闭的功能组在启动时整组跳过加载，不注册事件、观察器和定时器。改动刷新页面后生效。
   const FEATURE_TOGGLE_KEY = 'cryptLord.features.v1';
   const FEATURE_TOGGLE_GROUPS = Object.freeze([
-    { id: 'battle', label: '战斗系统（含战斗提示模式）', menu: ['battle', 'battle-prompt-mode'],
-      pattern: /^(?:core\/(?:battle-(?!experience|field-effect-reference|play-units|play-reference|team-builder|tags)[\w-]+|team-battle-state|personal-battle-state|natural-environment|battlefield-painter)\.js|modules\/game-shell\/battle-panel\.js|modules\/battle-prompt-mode\/[\w.-]+)$/ },
     { id: 'management', label: '产业、势力、领地与战争', menu: ['industry', 'faction', 'domain'],
       pattern: /^(?:core\/(?:war-sim|war-replay|war-sandbox|domain-campaign|domain-affairs)\.js|modules\/(?:organization-console|domain-console|domain-affairs|domain-campaign|war-replay|war-sandbox)\/)/ },
     { id: 'judgment', label: '判定美化', menu: [], pattern: /^(?:core\/judgment-state\.js|modules\/judgment\/)/ },
-    { id: 'danmaku', label: '楼层弹幕', menu: ['danmaku'], pattern: /^(?:core\/danmaku(?:-engine)?\.js|modules\/danmaku\/)/ },
     { id: 'divination', label: '占卜系统', menu: ['divination'], pattern: /^(?:core\/divination-(?:presets|state)\.js|modules\/divination\/)/ },
     { id: 'detective', label: '事件真相', menu: ['detective'], pattern: /^(?:core\/detective-(?:rules|state)\.js|modules\/detective-case\/)/ },
     { id: 'quick-romance', label: '快速色色', menu: ['quick-romance'], pattern: /^(?:core\/quick-romance-(?:presets|state)\.js|modules\/quick-romance\/)/ },
     { id: 'random-events', label: '随机事件与事件词库', menu: ['random-events', 'event-generator'],
       pattern: /^(?:core\/(?:random-events|event-generator)\.js|modules\/(?:random-events|event-generator)\/)/ },
   ].map(group => Object.freeze(group)));
-  function readFeatureToggles() {
-    try {
-      const saved = JSON.parse(window.localStorage?.getItem(FEATURE_TOGGLE_KEY) || '{}');
-      return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
-    } catch {
-      return {};
-    }
-  }
-  const featureToggles = readFeatureToggles();
-  const disabledFeatureGroups = FEATURE_TOGGLE_GROUPS.filter(group => featureToggles[group.id] === false);
-  const featureEnabledForPath = path => !disabledFeatureGroups.some(group => group.pattern.test(path));
-  root.featureToggles = Object.freeze({
-    key: FEATURE_TOGGLE_KEY,
-    groups: () => FEATURE_TOGGLE_GROUPS.map(({ id, label, menu }) => ({ id, label, menu: [...menu],
-      enabled: featureToggles[id] !== false })),
-    // 本次启动实际生效的状态；保存后的新值要刷新页面才生效。
-    loaded: id => !disabledFeatureGroups.some(group => group.id === id),
-    hiddenMenuIds: () => disabledFeatureGroups.flatMap(group => group.menu),
-    save(values) {
-      const next = {};
-      for (const group of FEATURE_TOGGLE_GROUPS) next[group.id] = values?.[group.id] !== false;
-      window.localStorage?.setItem(FEATURE_TOGGLE_KEY, JSON.stringify(next));
-      return next;
-    },
-  });
   const scriptPromises = new Map();
   const batch = {
     cssMapEntries: new Set(),
@@ -1835,7 +1534,10 @@
     debugEvent('lifecycle', 'loading', '阶段1资源加载开始');
     try {
       // 顺序加载，确保失败后没有仍在后台完成并晚到注入的同批资源。
-      for (const path of cssResources.filter(featureEnabledForPath)) await loadCss(path);
+      const enabledCss = cssResources.filter(featureEnabledForPath);
+      for (let i = 0; i < enabledCss.length; i += 8) {
+        await Promise.all(enabledCss.slice(i, i + 8).map(loadCss));
+      }
       for (const resource of scriptResources.filter(item => featureEnabledForPath(item.path))) {
         if (resource.type === 'css') await loadCss(resource.path);
         else await loadScript(resource);

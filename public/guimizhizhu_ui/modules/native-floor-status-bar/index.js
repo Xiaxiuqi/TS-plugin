@@ -20,6 +20,16 @@
   let disposed = false;
   let observer = null;
   let repairQueued = false;
+  let scanTimer = null;
+
+  function scheduleScan(delay = 150) {
+    if (disposed || generating) return;
+    if (scanTimer !== null) clearTimeout(scanTimer);
+    scanTimer = setTimeout(() => {
+      scanTimer = null;
+      if (!disposed && !generating) void scan();
+    }, delay);
+  }
   let epoch = 0;
   let scanToken = 0;
   let generating = false;
@@ -332,7 +342,7 @@
       repairQueued = true;
       Promise.resolve().then(() => {
         repairQueued = false;
-        if (!disposed && !generating && (identityChanged || structureChanged || needsRepair())) void scan();
+        if (!disposed && !generating && (identityChanged || structureChanged || needsRepair())) scheduleScan(120);
       });
     });
     observer.observe(chat, { childList: true, subtree: true, attributes: true,
@@ -349,23 +359,23 @@
     if (!subscriptions.length) {
       const events = afterNative.tavernEvents();
       if (events) {
-        bind(events.CHARACTER_MESSAGE_RENDERED, () => { void scan(); });
-        bind(events.MESSAGE_UPDATED, () => { void scan(); });
-        bind(events.MESSAGE_SWIPED, () => { void scan(); });
-        bind(events.MESSAGE_RECEIVED, () => { void scan(); });
+        bind(events.CHARACTER_MESSAGE_RENDERED, () => { scheduleScan(); });
+        bind(events.MESSAGE_UPDATED, () => { scheduleScan(); });
+        bind(events.MESSAGE_SWIPED, () => { scheduleScan(); });
+        bind(events.MESSAGE_RECEIVED, () => { scheduleScan(); });
         bind(events.MESSAGE_DELETED, messageId => {
-          scanToken++; remove(messageId); void scan();
+          scanToken++; remove(messageId); scheduleScan(50);
         });
         bind(events.GENERATION_STARTED, (type, options, dryRun) => {
           if (type === 'quiet' || dryRun || options?.dryRun) return;
           generating = true; epoch++; scanToken++; Array.from(mounted.keys()).forEach(remove);
         });
         for (const name of new Set([events.GENERATION_ENDED, events.GENERATION_STOPPED].filter(Boolean)))
-          bind(name, () => { generating = false; void scan(); });
+          bind(name, () => { generating = false; scheduleScan(50); });
         bind(events.CHAT_CHANGED, () => {
           epoch++; scanToken++; generating = false;
           Array.from(mounted.keys()).forEach(remove);
-          void Promise.resolve().then(scan);
+          scheduleScan(50);
         });
       }
       const hostWindow = afterNative.getHost()?.window || window;

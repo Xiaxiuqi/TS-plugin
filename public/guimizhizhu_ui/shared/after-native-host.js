@@ -22,6 +22,7 @@
 
   const stacks = new Map();
   const topStacks = new Map();
+  const inFlightReads = new Map();
   let cachedHost = null;
   let disposed = false;
 
@@ -276,7 +277,7 @@
     return true;
   }
 
-  async function readChatMessages(range = '0-{{lastMessageId}}') {
+  async function fetchChatMessagesRaw(range) {
     const hostApi = modules[HOST_API_KEY];
     if (hostApi) {
       try {
@@ -295,6 +296,17 @@
       }
     }
     return [];
+  }
+
+  function readChatMessages(range = '0-{{lastMessageId}}') {
+    const key = String(range);
+    const existing = inFlightReads.get(key);
+    if (existing) return existing;
+    const promise = fetchChatMessagesRaw(range).finally(() => {
+      if (inFlightReads.get(key) === promise) inFlightReads.delete(key);
+    });
+    inFlightReads.set(key, promise);
+    return promise;
   }
 
   async function listAssistantMessages() {
@@ -401,6 +413,7 @@
     dispose() {
       if (disposed) return true;
       disposed = true;
+      inFlightReads.clear();
       clearAll();
       cachedHost = null;
       try { contract.releaseGlobal(KEY, api); } catch { /* Loader owns final cleanup. */ }

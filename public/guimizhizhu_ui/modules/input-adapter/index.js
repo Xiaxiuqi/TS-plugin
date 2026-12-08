@@ -18,7 +18,7 @@
     nativeSendButton: '#send_but',
     nativeForm: '#send_form',
   });
-  const state = { scope: null, host: null, observer: null, installing: null, disposed: false, ready: false, lastFailure: '' };
+  const state = { scope: null, host: null, observer: null, refreshTimer: null, installing: null, disposed: false, ready: false, lastFailure: '' };
 
   function debugEvent(category, action, details, level = 'info') {
     try { root.debug?.event?.(category, KEY, action, details, level); } catch { /* Diagnostics are optional. */ }
@@ -93,6 +93,14 @@
     return state.ready;
   }
 
+  function scheduleRefresh() {
+    if (state.disposed || state.refreshTimer !== null) return;
+    state.refreshTimer = setTimeout(() => {
+      state.refreshTimer = null;
+      refreshAvailability();
+    }, 300);
+  }
+
   async function install() {
     if (state.disposed) throw new Error(`[${KEY}] 模块已释放`);
     if (state.installing) return state.installing;
@@ -107,9 +115,15 @@
       }
       state.host = host;
       state.scope = lifecycle.createScope(KEY);
-      state.observer = new host.window.MutationObserver(refreshAvailability);
-      state.observer.observe(host.document.documentElement, { childList: true, subtree: true });
-      state.scope.addCleanup(() => state.observer?.disconnect());
+      const sendForm = host.document.querySelector(SELECTORS.nativeForm);
+      const observeTarget = sendForm?.parentElement || host.document.body || host.document.documentElement;
+      state.observer = new host.window.MutationObserver(scheduleRefresh);
+      state.observer.observe(observeTarget, { childList: true, subtree: Boolean(sendForm) });
+      state.scope.addCleanup(() => {
+        if (state.refreshTimer !== null) clearTimeout(state.refreshTimer);
+        state.refreshTimer = null;
+        state.observer?.disconnect();
+      });
       state.scope.addCleanup(() => { state.observer = null; });
       const ready = refreshAvailability();
       debugEvent('lifecycle', 'installed', `host=${host.document.URL}; ready=${ready}`);

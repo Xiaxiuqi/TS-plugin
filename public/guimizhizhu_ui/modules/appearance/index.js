@@ -320,7 +320,8 @@
         [...change.addedNodes].some(relevant) ||
         [...change.removedNodes].some(value => relevant(value) && !change.target.closest?.('.mes')))) scheduleScan();
     });
-    state.observer.observe(doc().body, { childList: true, subtree: true, attributes: true, attributeFilter: ['mesid', 'is_user'] });
+    const observeTarget = doc().querySelector('#chat') || doc().body;
+    state.observer.observe(observeTarget, { childList: true, subtree: true, attributes: true, attributeFilter: ['mesid', 'is_user'] });
     win().addEventListener('resize', repaint);
     const events = host.tavernEvents();
     if (events?.CHAT_CHANGED) state.subscriptions.push(host.bindEvent(events.CHAT_CHANGED, () => {

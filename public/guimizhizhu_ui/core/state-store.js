@@ -189,8 +189,12 @@
     result.dynamicService.assertIdentity?.(result.dynamicPrepared, guard);
   }
 
+  async function getHostApi() {
+    return contract.waitGlobalInitialized(HOST_API_KEY, { timeoutMs: 10000 });
+  }
+
   async function messages() {
-    const hostApi = await contract.waitGlobalInitialized(HOST_API_KEY, { timeoutMs: 10000 });
+    const hostApi = await getHostApi();
     const list = await hostApi.getChatMessages('0-{{lastMessageId}}');
     return { hostApi, list: Array.isArray(list) ? list : [] };
   }
@@ -199,8 +203,14 @@
   async function ensureOpeningState() {
     if (openingPromise) return openingPromise;
     openingPromise = (async () => {
-      const { hostApi, list } = await messages();
-      const opening = list.find(message => Number(message?.message_id) === 0 && message?.role === 'assistant');
+      const hostApi = await getHostApi();
+      let list = null;
+      try {
+        list = await hostApi.getChatMessages('0');
+      } catch {
+        return null;
+      }
+      const opening = Array.isArray(list) ? list.find(message => Number(message?.message_id) === 0 && message?.role === 'assistant') : null;
       if (!opening || !/<UpdateVariable\b/i.test(String(opening.message || ''))) return null;
       const patch = await contract.waitGlobalInitialized(PATCH_KEY, { timeoutMs: 10000 });
       const commands = patch.commands(opening.message);
@@ -231,8 +241,18 @@
 
   async function findLatestAssistant(beforeMessageId = Infinity) {
     await ensureOpeningState();
-    const { list } = await messages();
-    for (let index = list.length - 1; index >= 0; index -= 1) {
+    const hostApi = await getHostApi();
+    if (beforeMessageId === Infinity) {
+      const tail = await hostApi.getChatMessages('{{lastMessageId}}');
+      const last = Array.isArray(tail) ? tail[0] : null;
+      if (last?.role === 'assistant') {
+        const latest = clone(last);
+        latest.data = cleanData(latest.data);
+        return latest;
+      }
+    }
+    const list = await hostApi.getChatMessages('0-{{lastMessageId}}');
+    for (let index = (Array.isArray(list) ? list.length : 0) - 1; index >= 0; index -= 1) {
       const message = list[index];
       if (message?.role === 'assistant' && message.message_id < beforeMessageId) {
         const latest = clone(message);
@@ -250,7 +270,7 @@
   async function readMessageData(messageId) {
     if (!Number.isInteger(messageId)) throw new Error(`[${KEY}] 消息楼层 ID 无效`);
     if (messageId === 0) await ensureOpeningState();
-    const { hostApi } = await messages();
+    const hostApi = await getHostApi();
     const list = await hostApi.getChatMessages(String(messageId));
     return cleanData(Array.isArray(list) ? list[0]?.data : {});
   }
@@ -258,7 +278,7 @@
   async function readMessage(messageId) {
     if (!Number.isInteger(messageId)) throw new Error(`[${KEY}] 消息楼层 ID 无效`);
     if (messageId === 0) await ensureOpeningState();
-    const { hostApi } = await messages();
+    const hostApi = await getHostApi();
     const list = await hostApi.getChatMessages(String(messageId));
     if (!Array.isArray(list) || !list[0]) return null;
     const message = clone(list[0]);
@@ -327,10 +347,13 @@
     const hostApi = await contract.waitGlobalInitialized(HOST_API_KEY, { timeoutMs: 10000 });
     const target = clone((await hostApi.getChatMessages(String(messageId)))?.find(row => row.message_id === messageId));
     if (target?.role !== 'assistant') throw new Error(`[${KEY}] 只能编辑真实 assistant 楼层`);
+    const pickWorldRow = row => row && typeof row === 'object'
+      ? [row.message_id, row.role, row.message, row.swipe_id ?? null, row.swipes ?? null, row.data] : row;
+    const worldSourceKey = rows => JSON.stringify([(rows || []).length, ...(rows || []).slice(-2).map(pickWorldRow)]);
     const worldRevision = !options.itemOnly && (!options.skipWorldSettlement && modules['cryptLord.nativeSettlement']?.prepare ||
       modules['cryptLord.abilityState']?.prepare || modules['cryptLord.dynamicStatus'] ||
       options.variablePrepared || options.rulePool || options.warfareRules || options.affairRules || options.forgeRules || options.industryRules || options.detectiveSource)
-      ? clone(await hostApi.getChatMessages('0-{{lastMessageId}}', { include_swipes: true })) : null;
+      ? worldSourceKey(await hostApi.getChatMessages('0-{{lastMessageId}}', { include_swipes: true })) : null;
     const dependencies = Object.fromEntries([KEY, HOST_API_KEY, 'cryptLord.afterNativeHost',
       'cryptLord.itemDerivation', 'cryptLord.playerProgression', 'cryptLord.npcProgression',
       'cryptLord.abilityState', 'cryptLord.attributeRecalculation', 'cryptLord.nativeSettlement',
@@ -364,7 +387,7 @@
       await result.worldService.assertPrepared(result.worldSettlement, guard);
     }
     await assertGenerationRules(result, options, guard);
-    if (worldRevision && JSON.stringify(await hostApi.getChatMessages('0-{{lastMessageId}}', { include_swipes: true })) !== JSON.stringify(worldRevision))
+    if (worldRevision && worldSourceKey(await hostApi.getChatMessages('0-{{lastMessageId}}', { include_swipes: true })) !== worldRevision)
       throw Error('世界结算来源正文、变量、消息页或末楼已变化，未写入');
     const current = (await hostApi.getChatMessages(String(messageId)))?.find(row => row.message_id === messageId);
     if (JSON.stringify(current) !== JSON.stringify(target)) throw Error('目标assistant楼层已变化，未覆盖外部修改');

@@ -44,8 +44,8 @@
   // Launcher groups; every FEATURES id must appear exactly once.
   const FEATURE_GROUPS = Object.freeze([
     Object.freeze({ label: '角色', icon: 'user', ids: ['archive', 'abilities', 'inventory', 'relationships', 'npc-progression', 'attribute-recalculation', 'cashflow'] }),
-    Object.freeze({ label: '剧情与记录', icon: 'book-open', ids: ['actions', 'journey', 'journey-sequence', 'current-clues', 'world-report', 'original-plot-guide', 'danmaku', 'extracted'] }),
-    Object.freeze({ label: '玩法', icon: 'dice-d20', ids: ['battle', 'battle-prompt-mode', 'pathway-play', 'divination', 'detective', 'source-castle', 'theater', 'quick-romance'] }),
+    Object.freeze({ label: '剧情与记录', icon: 'book-open', ids: ['actions', 'current-clues', 'world-report', 'original-plot-guide', 'extracted'] }),
+    Object.freeze({ label: '玩法', icon: 'dice-d20', ids: ['pathway-play', 'divination', 'detective', 'source-castle', 'theater', 'quick-romance'] }),
     Object.freeze({ label: '经营', icon: 'chess-rook', ids: ['industry', 'faction', 'domain'] }),
     Object.freeze({ label: '世界与生成', icon: 'earth-europe', ids: ['map', 'random-events', 'event-generator', 'custom-content', 'dlc'] }),
     Object.freeze({ label: '变量与系统', icon: 'sliders', ids: ['variables', 'variable-ai-config', 'collection-growth', 'worldbook', 'worldbook-profiles', 'dual-worldbook', 'command', 'settings'] }),
@@ -53,9 +53,9 @@
   const FEATURE_ICONS = Object.freeze({
     archive: 'id-card', abilities: 'wand-magic-sparkles', inventory: 'box-archive', relationships: 'people-group',
     'npc-progression': 'user-plus', 'attribute-recalculation': 'calculator', cashflow: 'coins',
-    actions: 'list-check', journey: 'scroll', 'journey-sequence': 'arrow-down-1-9', 'current-clues': 'magnifying-glass',
-    'world-report': 'satellite-dish', 'original-plot-guide': 'book-bookmark', danmaku: 'comments', extracted: 'file-lines',
-    battle: 'khanda', 'battle-prompt-mode': 'shield-halved', 'pathway-play': 'route', divination: 'eye',
+    actions: 'list-check', 'current-clues': 'magnifying-glass',
+    'world-report': 'satellite-dish', 'original-plot-guide': 'book-bookmark', extracted: 'file-lines',
+    'pathway-play': 'route', divination: 'eye',
     detective: 'user-secret', 'source-castle': 'chess-king', theater: 'masks-theater', 'quick-romance': 'heart',
     industry: 'industry', faction: 'flag', domain: 'chess-rook', map: 'map-location-dot', 'random-events': 'shuffle',
     'event-generator': 'feather-pointed', 'custom-content': 'pen-ruler', dlc: 'puzzle-piece',
@@ -93,7 +93,7 @@
   if (!inventoryState) throw new Error(`[${KEY}] core/inventory-state.js 尚未加载`);
   const abilityState = modules[ABILITY_STATE_KEY];
   if (!abilityState) throw new Error(`[${KEY}] core/ability-state.js 尚未加载`);
-  const battleFeatureLoaded = root.featureToggles?.loaded?.('battle') !== false;
+  const battleFeatureLoaded = false;
   // 战斗功能组被关闭时用只读空实现，途径面板等仍可判断“当前不在战斗中”。
   const personalBattleState = modules[PERSONAL_BATTLE_STATE_KEY] || (!battleFeatureLoaded ? Object.freeze({ get: () => null }) : null);
   if (!personalBattleState) throw new Error(`[${KEY}] core/personal-battle-state.js 尚未加载`);
@@ -114,19 +114,14 @@
     Object.freeze({ id: 'pathway-play', label: '途径玩法', keys: ['途径专属', '放牧', '秘偶', '分身'] }),
     Object.freeze({ id: 'detective', label: '事件真相', keys: ['案件', '破案', '侦探', '线索'] }),
     Object.freeze({ id: 'quick-romance', label: '快速色色（NSFW）', keys: [] }),
-    Object.freeze({ id: 'journey', label: '本周目经历', keys: [] }),
-    Object.freeze({ id: 'journey-sequence', label: '经历序号修正', keys: [] }),
     Object.freeze({ id: 'current-clues', label: '当前线索', keys: [] }),
     Object.freeze({ id: 'world-report', label: '世界线同步报告', keys: [] }),
     Object.freeze({ id: 'cashflow', label: '钱包与稳定收支', keys: [] }),
     Object.freeze({ id: 'attribute-recalculation', label: '属性上限与重算', keys: [] }),
     Object.freeze({ id: 'npc-progression', label: 'NPC成长与初始化', keys: [] }),
-    Object.freeze({ id: 'danmaku', label: '楼层弹幕', keys: [] }),
     Object.freeze({ id: 'inventory', label: '物品栏', keys: ['物品栏', '物品', '背包'] }),
     Object.freeze({ id: 'relationships', label: '人物关系', keys: ['人物关系', 'npc_data', 'NPC数据'] }),
     Object.freeze({ id: 'abilities', label: '序列能力', keys: ['序列能力列表', '能力清单'] }),
-    Object.freeze({ id: 'battle', label: '战斗系统', keys: ['战斗', '战斗数据'] }),
-    Object.freeze({ id: 'battle-prompt-mode', label: '战斗提示模式', keys: [] }),
     Object.freeze({ id: 'divination', label: '占卜系统', keys: ['占卜'] }),
     Object.freeze({ id: 'original-plot-guide', label: '原著剧情指引', keys: [] }),
     Object.freeze({ id: 'command', label: '指令中心', keys: ['指令', '命令'] }),
@@ -1238,7 +1233,6 @@
     }
     if (feature.id === 'divination') return void contract.waitGlobalInitialized(DIVINATION_UI_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开占卜失败：${error?.message || error}`, 'error'));
     if (feature.id === 'original-plot-guide') return void contract.waitGlobalInitialized(ORIGINAL_PLOT_GUIDE_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开原著剧情指引失败：${error?.message || error}`, 'error'));
-    if (feature.id === 'battle') return void renderBattleSystem();
     if (feature.id === 'pathway-play') return renderPathwayPlay();
     if (feature.id === 'detective') return void contract.waitGlobalInitialized(DETECTIVE_CASE_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开事件真相失败：${error?.message || error}`, 'error'));
     if (feature.id === 'quick-romance') return void contract.waitGlobalInitialized(QUICK_ROMANCE_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开快速色色失败：${error?.message || error}`, 'error'));
@@ -1246,33 +1240,11 @@
     if (feature.id === 'random-events') return void contract.waitGlobalInitialized(RANDOM_EVENTS_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开随机事件失败：${error?.message || error}`, 'error'));
     if (feature.id === 'event-generator') return void contract.waitGlobalInitialized(EVENT_GENERATOR_KEY, { timeoutMs: 10000 }).then(api => api.open()).catch(error => notify(`打开事件词库生成失败：${error?.message || error}`, 'error'));
     if (feature.id === 'inventory') return renderInventory();
-    if (feature.id === 'journey') return void contract.waitGlobalInitialized(JOURNEY_READER_KEY, { timeoutMs: 10000 })
-      .then(api => api.open(Number.isInteger(state.current?.message_id) ? state.current.message_id : null))
-      .catch(error => notify(`打开本周目经历失败：${error?.message || error}`, 'error'));
-    if (feature.id === 'battle-prompt-mode') {
-      const token = state.chatToken;
-      return void contract.waitGlobalInitialized('cryptLord.battlePromptModeUi', { timeoutMs: 10000 })
-        .then(api => token === state.chatToken && !state.disposed && api.open())
-        .catch(error => notify(`打开战斗提示模式失败：${error?.message || error}`, 'error'));
-    }
     if (feature.id === 'collection-growth') {
       const token = state.chatToken;
       return void contract.waitGlobalInitialized('cryptLord.collectionGrowthUi', { timeoutMs: 10000 })
         .then(api => token === state.chatToken && !state.disposed && api.open())
         .catch(error => notify(`打开变量增殖提醒失败：${error?.message || error}`, 'error'));
-    }
-    if (feature.id === 'journey-sequence') {
-      const token = state.chatToken;
-      return void contract.waitGlobalInitialized('cryptLord.journeySequenceUi', { timeoutMs: 10000 })
-        .then(api => token === state.chatToken && !state.disposed && api.open())
-        .catch(error => notify(`打开经历序号修正失败：${error?.message || error}`, 'error'));
-    }
-    if (feature.id === 'danmaku') {
-      const token = state.chatToken;
-      return void contract.waitGlobalInitialized('cryptLord.danmakuUi', { timeoutMs: 10000 })
-        .then(api => token === state.chatToken && !state.disposed &&
-          api.open(Number.isInteger(state.current?.message_id) ? state.current.message_id : null))
-        .catch(error => notify(`打开楼层弹幕失败：${error?.message || error}`, 'error'));
     }
     if (feature.id === 'current-clues') return void contract.waitGlobalInitialized(CURRENT_CLUES_KEY, { timeoutMs: 10000 })
       .then(api => api.open(Number.isInteger(state.current?.message_id) ? state.current.message_id : null))

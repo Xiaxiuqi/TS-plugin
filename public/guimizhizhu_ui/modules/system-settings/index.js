@@ -198,7 +198,6 @@
     state.panel.style.top = `${Math.max(8, Math.min(parseFloat(state.panel.style.top) || rect.top, win.innerHeight - state.panel.offsetHeight - 8))}px`;
   }
   function close(closeAppearance = true) {
-    modules['cryptLord.danmakuUi']?.closeSettings();
     if (closeAppearance) modules['cryptLord.appearanceUi']?.close();
     state.token++; state.listToken++; state.listing = false; state.busy = false;
     state.qualityBusy = false;
@@ -217,7 +216,6 @@
     state.focus = doc().activeElement; state.token++; state.panel.dataset.open = 'true';
     state.panel.focus(); clamp();
     void modules['cryptLord.appearanceUi']?.open();
-    void modules['cryptLord.danmakuUi']?.reloadMode();
     if (!state.qualityDirty || !state.qualityRevision) void qualityRequest();
     if (!state.progressionDirty || !state.progressionRevision) void progressionRequest();
     else {
@@ -254,7 +252,6 @@
     appearance.append(themeGroup);
     if (modules['cryptLord.appearanceUi']) modules['cryptLord.appearanceUi'].mount(main);
     else main.append(appearance);
-    modules['cryptLord.danmakuUi']?.mountSettings(main);
     if (modules['cryptLord.playerProgression']) {
       const section = node('section', 'crypt-lord-system-settings__section'); section.append(node('h3', '', '玩家成长'));
       const row = node('label', 'crypt-lord-system-settings__row'), input = node('input');
