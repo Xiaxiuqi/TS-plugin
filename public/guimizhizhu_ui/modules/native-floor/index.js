@@ -310,7 +310,14 @@
 
   async function snapshotFloors() {
     const hostApi = await getHostApi();
-    const list = await hostApi.getChatMessages('0-{{lastMessageId}}');
+    let range = '0-{{lastMessageId}}';
+    try {
+      const chat = afterNative.getHost()?.window?.SillyTavern?.getContext?.()?.chat || window.SillyTavern?.getContext?.()?.chat;
+      if (Array.isArray(chat) && chat.length > 6) {
+        range = `${chat.length - 6}-{{lastMessageId}}`;
+      }
+    } catch { /* fallback to full range */ }
+    const list = await hostApi.getChatMessages(range);
     return Array.isArray(list) ? list : [];
   }
 

@@ -308,11 +308,12 @@
     const target = directHost ? clone((await directHost.getChatMessages(String(messageId)))?.[0]) : await readMessage(messageId);
     if (target?.role !== 'assistant') throw new Error(`[${KEY}] 只能编辑真实 assistant 楼层`);
     const hostApi = directHost || await contract.waitGlobalInitialized(HOST_API_KEY, { timeoutMs: 10000 });
+    const worldRange = modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || '0-{{lastMessageId}}';
     const worldRevision = !options.preserveData && !options.npcOnly && !options.itemOnly &&
       (!options.skipWorldSettlement && modules['cryptLord.nativeSettlement']?.prepare ||
         modules['cryptLord.abilityState']?.prepare || modules['cryptLord.dynamicStatus'] ||
         options.variablePrepared || options.rulePool || options.warfareRules || options.affairRules || options.forgeRules || options.industryRules)
-      ? clone(await hostApi.getChatMessages('0-{{lastMessageId}}', { include_swipes: true })) : null;
+      ? clone(await hostApi.getChatMessages(worldRange, { include_swipes: true })) : null;
     const result = options.preserveData ? { data: clone(target.data) } :
       await settledData(options.npcOnly ? { ...clone(target.data), npc_data: clone(data?.npc_data) } : data ?? target.data,
         { ...options, settlementPrevious: options.settlementPrevious ?? target.data,
@@ -329,7 +330,7 @@
       await result.worldService.assertPrepared(result.worldSettlement, options.guard);
     }
     await assertGenerationRules(result, options, options.guard);
-    if (worldRevision && sourceKey(await hostApi.getChatMessages('0-{{lastMessageId}}', { include_swipes: true })) !== sourceKey(worldRevision))
+    if (worldRevision && sourceKey(await hostApi.getChatMessages(worldRange, { include_swipes: true })) !== sourceKey(worldRevision))
       throw Error('世界结算来源正文、变量、消息页或末楼已变化，未写入');
     const current = (await hostApi.getChatMessages(String(messageId)))?.[0];
     if (sourceKey([current]) !== sourceKey([target])) throw Error('目标assistant楼层已变化，未覆盖外部修改');
@@ -350,10 +351,11 @@
     const pickWorldRow = row => row && typeof row === 'object'
       ? [row.message_id, row.role, row.message, row.swipe_id ?? null, row.swipes ?? null, row.data] : row;
     const worldSourceKey = rows => JSON.stringify([(rows || []).length, ...(rows || []).slice(-2).map(pickWorldRow)]);
+    const worldRange = modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || '0-{{lastMessageId}}';
     const worldRevision = !options.itemOnly && (!options.skipWorldSettlement && modules['cryptLord.nativeSettlement']?.prepare ||
       modules['cryptLord.abilityState']?.prepare || modules['cryptLord.dynamicStatus'] ||
       options.variablePrepared || options.rulePool || options.warfareRules || options.affairRules || options.forgeRules || options.industryRules || options.detectiveSource)
-      ? worldSourceKey(await hostApi.getChatMessages('0-{{lastMessageId}}', { include_swipes: true })) : null;
+      ? worldSourceKey(await hostApi.getChatMessages(worldRange, { include_swipes: true })) : null;
     const dependencies = Object.fromEntries([KEY, HOST_API_KEY, 'cryptLord.afterNativeHost',
       'cryptLord.itemDerivation', 'cryptLord.playerProgression', 'cryptLord.npcProgression',
       'cryptLord.abilityState', 'cryptLord.attributeRecalculation', 'cryptLord.nativeSettlement',
@@ -387,7 +389,7 @@
       await result.worldService.assertPrepared(result.worldSettlement, guard);
     }
     await assertGenerationRules(result, options, guard);
-    if (worldRevision && worldSourceKey(await hostApi.getChatMessages('0-{{lastMessageId}}', { include_swipes: true })) !== worldRevision)
+    if (worldRevision && worldSourceKey(await hostApi.getChatMessages(worldRange, { include_swipes: true })) !== worldRevision)
       throw Error('世界结算来源正文、变量、消息页或末楼已变化，未写入');
     const current = (await hostApi.getChatMessages(String(messageId)))?.find(row => row.message_id === messageId);
     if (JSON.stringify(current) !== JSON.stringify(target)) throw Error('目标assistant楼层已变化，未覆盖外部修改');

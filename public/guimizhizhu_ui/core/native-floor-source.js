@@ -50,10 +50,11 @@
     const scope = identity();
     check(scope, guard);
     if (host !== scope.host) throw Error('原生楼层来源服务已变化');
-    const rawRows = await host.getChatMessages('0-{{lastMessageId}}');
+    const range = modules['cryptLord.afterNativeHost']?.retainedChatRange?.() || '0-{{lastMessageId}}';
+    const rawRows = await host.getChatMessages(range);
     const rows = cloneData ? structuredClone(rawRows) : (Array.isArray(rawRows) ? [...rawRows] : rawRows);
     check(scope, guard);
-    const rawSwipes = await host.getChatMessages('0-{{lastMessageId}}', { include_swipes: true });
+    const rawSwipes = await host.getChatMessages(range, { include_swipes: true });
     const swipes = cloneData ? structuredClone(rawSwipes) : (Array.isArray(rawSwipes) ? [...rawSwipes] : rawSwipes);
     check(scope, guard);
     if (!Array.isArray(rows) || !Array.isArray(swipes)) throw Error('原生楼层不可读取');
