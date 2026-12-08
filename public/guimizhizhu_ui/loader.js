@@ -1518,6 +1518,96 @@
     return error;
   }
 
+  const LAZY_MODULE_GROUPS = Object.freeze([
+    {
+      keys: ['cryptLord.divinationPresets', 'cryptLord.divinationState', 'cryptLord.divinationUi'],
+      css: ['modules/divination/style.css'],
+      js: ['core/divination-presets.js', 'core/divination-state.js', 'modules/divination/index.js'],
+    },
+    {
+      keys: ['cryptLord.detectiveRules', 'cryptLord.detectiveState', 'cryptLord.detectiveCaseUi'],
+      css: ['modules/detective-case/style.css'],
+      js: ['core/detective-rules.js', 'core/detective-state.js', 'modules/detective-case/index.js'],
+    },
+    {
+      keys: ['cryptLord.quickRomancePresets', 'cryptLord.quickRomanceState', 'cryptLord.quickRomanceUi'],
+      css: ['modules/quick-romance/style.css'],
+      js: ['core/quick-romance-presets.js', 'core/quick-romance-state.js', 'modules/quick-romance/index.js'],
+    },
+    {
+      keys: ['cryptLord.randomEvents', 'cryptLord.randomEventsUi'],
+      css: ['modules/random-events/style.css'],
+      js: ['core/random-events.js', 'modules/random-events/index.js'],
+    },
+    {
+      keys: ['cryptLord.eventGenerator', 'cryptLord.eventGeneratorUi'],
+      css: ['modules/event-generator/style.css'],
+      js: ['core/event-generator.js', 'modules/event-generator/index.js'],
+    },
+    {
+      keys: ['cryptLord.customContent', 'cryptLord.customContentUi'],
+      css: ['modules/custom-content/style.css'],
+      js: ['core/custom-content.js', 'modules/custom-content/index.js'],
+    },
+    {
+      keys: ['cryptLord.dlcManager'],
+      css: ['modules/dlc-manager/style.css'],
+      js: ['core/dlc-manager.js', 'modules/dlc-manager/index.js'],
+    },
+    {
+      keys: ['cryptLord.worldbookToggleProfiles', 'cryptLord.worldbookToggleProfilesUi'],
+      css: ['modules/worldbook-toggle-profiles/style.css'],
+      js: ['core/worldbook-toggle-profiles.js', 'modules/worldbook-toggle-profiles/index.js'],
+    },
+    {
+      keys: ['cryptLord.dualWorldbook', 'cryptLord.dualWorldbookUi'],
+      css: ['modules/dual-worldbook/style.css'],
+      js: ['core/dual-worldbook.js', 'modules/dual-worldbook/index.js'],
+    },
+    {
+      keys: ['cryptLord.originalPlotGuide', 'cryptLord.originalPlotGuideUi'],
+      css: ['modules/original-plot-guide/style.css'],
+      js: ['core/original-plot-guide.js', 'modules/original-plot-guide/index.js'],
+    },
+    {
+      keys: ['cryptLord.theaterConsole'],
+      css: ['modules/theater-console/style.css'],
+      js: ['modules/theater-console/index.js'],
+    },
+    {
+      keys: ['cryptLord.worldMap'],
+      css: ['modules/world-map/style.css'],
+      js: ['core/world-map.js', 'modules/world-map/index.js'],
+    },
+  ]);
+  const lazyCssSet = new Set(LAZY_MODULE_GROUPS.flatMap(g => g.css));
+  const lazyJsSet = new Set(LAZY_MODULE_GROUPS.flatMap(g => g.js));
+  const lazyGroupPromises = new WeakMap();
+  const scriptByPath = new Map(scriptResources.map(item => [item.path, item]));
+
+  async function ensureModule(key) {
+    if (batch.disposed) throw disposalError();
+    const group = LAZY_MODULE_GROUPS.find(g => g.keys.includes(key));
+    if (!group) return false;
+    const existing = lazyGroupPromises.get(group);
+    if (existing) return existing;
+    const promise = (async () => {
+      const enabledCss = group.css.filter(featureEnabledForPath);
+      if (enabledCss.length) await Promise.all(enabledCss.map(loadCss));
+      for (const path of group.js) {
+        if (!featureEnabledForPath(path)) continue;
+        const resource = scriptByPath.get(path);
+        if (resource) await loadScript(resource);
+      }
+      return true;
+    })().catch(error => {
+      lazyGroupPromises.delete(group);
+      throw error;
+    });
+    lazyGroupPromises.set(group, promise);
+    return promise;
+  }
+
   const state = {
     version: VERSION,
     publicBaseUrl: PUBLIC_BASE_URL,
@@ -1526,6 +1616,7 @@
     status: 'loading',
     error: '',
     ready: null,
+    ensureModule,
     dispose: cleanup,
   };
   root.loader = state;
@@ -1534,11 +1625,11 @@
     debugEvent('lifecycle', 'loading', '阶段1资源加载开始');
     try {
       // 顺序加载，确保失败后没有仍在后台完成并晚到注入的同批资源。
-      const enabledCss = cssResources.filter(featureEnabledForPath);
+      const enabledCss = cssResources.filter(path => featureEnabledForPath(path) && !lazyCssSet.has(path));
       for (let i = 0; i < enabledCss.length; i += 8) {
         await Promise.all(enabledCss.slice(i, i + 8).map(loadCss));
       }
-      for (const resource of scriptResources.filter(item => featureEnabledForPath(item.path))) {
+      for (const resource of scriptResources.filter(item => featureEnabledForPath(item.path) && !lazyJsSet.has(item.path))) {
         if (resource.type === 'css') await loadCss(resource.path);
         else await loadScript(resource);
       }

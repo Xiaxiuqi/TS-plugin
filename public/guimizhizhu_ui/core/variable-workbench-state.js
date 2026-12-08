@@ -191,12 +191,13 @@
     await verify(expected, guard, token);
     if (variablePrepared) await modules['cryptLord.variableSettlementApi'].assertResult(variablePrepared, valid);
     const host = await contract.waitGlobalInitialized('cryptLord.hostApi', { timeoutMs: 10000 });
-    const page = clone(await host.getChatMessages('0-{{lastMessageId}}', { include_swipes: true }));
+    const range = modules['cryptLord.afterNativeHost']?.retainedChatRange?.(expected.floor?.message_id) || '0-{{lastMessageId}}';
+    const page = clone(await host.getChatMessages(range, { include_swipes: true }));
     const next = workingData(expected, working);
     const store = await contract.waitGlobalInitialized('cryptLord.stateStore', { timeoutMs: 10000 });
     const result = await store.previewAssistantData(next, expected.floor.data, valid), prepared = result.worldSettlement;
     await verify(expected, guard, token);
-    if (!same(page, await host.getChatMessages('0-{{lastMessageId}}', { include_swipes: true })))
+    if (!same(page, await host.getChatMessages(range, { include_swipes: true })))
       throw Error('联动预览来源消息页已变化，请重新读取');
     if (result.dynamicPrepared && result.dynamicService?.assertLoaded)
       await result.dynamicService.assertLoaded(result.dynamicPrepared, valid);
@@ -205,7 +206,7 @@
       changes: changes(next, result.data) };
     previews.set(preview, { expected, working, prepared, abilityPrepared: result.abilityDerivation,
       dynamicPrepared: result.dynamicService?.assertLoaded ? result.dynamicPrepared : null,
-      variablePrepared, public: clone(preview), page, token });
+      variablePrepared, public: clone(preview), page, range, token });
     return preview;
   }
   function commit(baseline, draft, guard, response = null, preview = null, variablePrepared = null) {
@@ -217,7 +218,7 @@
         await verify(expected, guard, token);
         if (source) {
           const host = await contract.waitGlobalInitialized('cryptLord.hostApi', { timeoutMs: 10000 });
-          if (!same(source.page, await host.getChatMessages('0-{{lastMessageId}}', { include_swipes: true })))
+          if (!same(source.page, await host.getChatMessages(source.range || '0-{{lastMessageId}}', { include_swipes: true })))
             throw Error('联动预览来源消息页已变化，请重新读取');
           check(guard, token);
         }

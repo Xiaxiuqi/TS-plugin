@@ -307,9 +307,10 @@
     if (messageId !== null && (!Number.isInteger(messageId) || messageId < 0)) throw Error('楼层编号无效');
     const host = await hostApi(), source = sourceFor(host);
     checkSource(source, guard);
-    const messages = clone(await host.getChatMessages('0-{{lastMessageId}}'));
+    const range = modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || '0-{{lastMessageId}}';
+    const messages = clone(await host.getChatMessages(range));
     checkSource(source, guard);
-    const pages = clone(await host.getChatMessages('0-{{lastMessageId}}', { include_swipes: true }));
+    const pages = clone(await host.getChatMessages(range, { include_swipes: true }));
     checkSource(source, guard);
     const selected = selectedPages(pages).map(({ extra, ...row }) => row);
     if (!same(selected, visibleRows(messages))) throw Error('原生当前页与正文或变量不一致，请重新读取');
@@ -317,21 +318,22 @@
     const floor = messageId === null ? [...messages].reverse().find(row => row.role === 'assistant')
       : messages.find(row => row.message_id === messageId && row.role === 'assistant');
     if (!floor || !record(floor.data)) throw Error('所选 assistant 楼层没有有效变量对象');
-    if (!same(pages, await host.getChatMessages('0-{{lastMessageId}}', { include_swipes: true })) ||
-      !same(messages, await host.getChatMessages('0-{{lastMessageId}}')))
+    if (!same(pages, await host.getChatMessages(range, { include_swipes: true })) ||
+      !same(messages, await host.getChatMessages(range)))
       throw Error('读取期间原生正文、变量或消息页已变化，请重新读取');
     checkSource(source, guard);
     const loaded = { floor: clone(floor), latest: clone(latest), messages: clone(messages) };
-    floorProofs.set(loaded, { source, pages, messages, public: clone(loaded) });
+    floorProofs.set(loaded, { source, pages, messages, range, public: clone(loaded) });
     return loaded;
   }
   async function assertFloorSource(loaded, guard) {
     const proof = floorProofs.get(loaded);
     if (!proof || !same(loaded, proof.public)) throw Error('原生楼层来源凭据无效或已被修改');
     checkSource(proof.source, guard);
-    const fresh = await proof.source.host.getChatMessages('0-{{lastMessageId}}', { include_swipes: true });
+    const range = proof.range || '0-{{lastMessageId}}';
+    const fresh = await proof.source.host.getChatMessages(range, { include_swipes: true });
     checkSource(proof.source, guard);
-    if (!same(proof.pages, fresh) || !same(proof.messages, await proof.source.host.getChatMessages('0-{{lastMessageId}}')))
+    if (!same(proof.pages, fresh) || !same(proof.messages, await proof.source.host.getChatMessages(range)))
       throw Error('原生正文、行动、消息页或前状态已变化，请重新读取');
     checkSource(proof.source, guard);
   }

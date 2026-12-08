@@ -384,7 +384,7 @@
     if (state.scanning) { state.rescan = true; return; }
     state.scanning = true; const epoch = state.epoch, token = state.scanToken;
     try {
-      const rows = await host.listAssistantMessages();
+      const rows = await host.listAssistantMessages({ retainedOnly: false });
       if (state.disposed || epoch !== state.epoch || token !== state.scanToken || state.generating) return;
       if (state.loaded && openNow()) {
         const current = rows.find(row => row.message_id === state.loaded.messageId);
@@ -528,15 +528,8 @@
     for (const name of ['MESSAGE_RECEIVED', 'MESSAGE_UPDATED', 'MESSAGE_EDITED', 'MESSAGE_SWIPED',
       'MESSAGE_DELETED', 'MESSAGE_REASONING_EDITED', 'MESSAGE_REASONING_DELETED', 'MESSAGE_SWIPE_DELETED']) bind(name, changed);
     bind('CHARACTER_MESSAGE_RENDERED', schedule);
-    const chat = doc().querySelector('#chat');
-    if (chat) {
-      state.observer = new (win().MutationObserver)(changes => {
-        if (changes.some(change => change.type === 'attributes' ||
-          [...change.addedNodes, ...change.removedNodes].some(item => item.nodeType === 1 &&
-            !item.matches('[class^="crypt-lord-"]') && (item.matches('.mes,.mes_text') || item.querySelector('.mes,.mes_text'))))) schedule();
-      });
-      state.observer.observe(chat, { childList: true, subtree: true, attributes: true, attributeFilter: ['is_user', 'mesid'] });
-    }
+    const chatSub = host.observeChat?.(() => schedule());
+    if (chatSub) state.cleanups.push(() => chatSub.stop());
     render(); schedule(); return true;
   }
   const api = Object.freeze({ status: () => ({ key: KEY, ready: !state.disposed, open: openNow(), busy: state.busy || state.cardBusy || state.archiveBusy, messageId: state.selected }),

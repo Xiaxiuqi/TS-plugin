@@ -143,26 +143,27 @@
     if (disposed || token !== epoch || guard && !guard()) throw new DOMException('钱包读取已取消', 'AbortError');
     if (generating) throw Error('正在生成，等待完整楼层');
   }
-  async function snapshot(host, guard, token) {
+  async function snapshot(host, guard, token, range) {
     check(guard, token);
-    const rows = structuredClone(await host.getChatMessages('0-{{lastMessageId}}')); check(guard, token);
-    const revision = structuredClone(await host.getChatMessages('0-{{lastMessageId}}', { include_swipes: true })); check(guard, token);
+    const rows = structuredClone(await host.getChatMessages(range)); check(guard, token);
+    const revision = structuredClone(await host.getChatMessages(range, { include_swipes: true })); check(guard, token);
     if (!Array.isArray(rows) || !Array.isArray(revision)) throw Error('原生楼层不可读取');
     if (rows.some(row => !Number.isInteger(row.message_id) || row.message_id < 0) ||
       new Set(rows.map(row => row.message_id)).size !== rows.length) throw Error('原生楼层编号异常');
     return { rows: rows.sort((a, b) => a.message_id - b.message_id), revision };
   }
-  async function scan(guard) {
+  async function scan(guard, messageId = null) {
     const token = epoch; check(guard, token);
     const host = await contract.waitGlobalInitialized('cryptLord.hostApi', { timeoutMs: 10000 }); check(guard, token);
-    const first = await snapshot(host, guard, token), final = await snapshot(host, guard, token);
+    const range = modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || '0-{{lastMessageId}}';
+    const first = await snapshot(host, guard, token, range), final = await snapshot(host, guard, token, range);
     if (JSON.stringify(first) !== JSON.stringify(final)) throw Error('读取期间正文、变量或消息页已变化，请重新读取');
     const rows = first.rows.filter(row => row.role === 'assistant' && !row.is_hidden);
     return { rows, reports: rows.map(project), floors: rows.map(row => ({ messageId: row.message_id, name: String(row.name || '') })) };
   }
   async function load(messageId = null, guard) {
     if (messageId !== null && (!Number.isInteger(messageId) || messageId < 0)) throw Error('楼层编号无效');
-    const result = await scan(guard), report = messageId === null ? result.reports.at(-1) :
+    const result = await scan(guard, messageId), report = messageId === null ? result.reports.at(-1) :
       result.reports.find(item => item.messageId === messageId);
     if (!report) throw Object.assign(Error('所选原生 assistant 楼层不存在或已隐藏'), { code: 'CASHFLOW_FLOOR_UNAVAILABLE', floors: result.floors });
     return { report, floors: result.floors };

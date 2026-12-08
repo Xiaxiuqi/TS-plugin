@@ -223,9 +223,10 @@
       throw Error('NPC修正预览与保存来源不一致');
     return { data: clone(data), reports: result.reports, skipped: result.skipped, prepared: result };
   }
-  async function snapshot(host, guard, token) {
-    const rows = clone(await host.getChatMessages('0-{{lastMessageId}}')); check(guard, token);
-    const pages = clone(await host.getChatMessages('0-{{lastMessageId}}', { include_swipes: true })); check(guard, token);
+  async function snapshot(host, guard, token, messageId = null) {
+    const range = modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || '0-{{lastMessageId}}';
+    const rows = clone(await host.getChatMessages(range)); check(guard, token);
+    const pages = clone(await host.getChatMessages(range, { include_swipes: true })); check(guard, token);
     if (!Array.isArray(rows) || !Array.isArray(pages) || rows.some(row => !Number.isInteger(row.message_id) || row.message_id < 0) ||
       new Set(rows.map(row => row.message_id)).size !== rows.length) throw Error('原生楼层不可读取');
     return { rows: rows.sort((a, b) => a.message_id - b.message_id), pages };
@@ -237,7 +238,7 @@
     check(guard, token); if (generating) throw Error('正在生成，等待完整楼层');
     if (messageId !== null && (!Number.isInteger(messageId) || messageId < 0)) throw Error('楼层编号无效');
     const host = await hostApi(); check(guard, token);
-    const baseline = await snapshot(host, guard, token), floors = baseline.rows.filter(row => row.role === 'assistant' && !row.is_hidden);
+    const baseline = await snapshot(host, guard, token, messageId), floors = baseline.rows.filter(row => row.role === 'assistant' && !row.is_hidden);
     const floor = messageId === null ? floors.at(-1) : floors.find(row => row.message_id === messageId);
     if (!floor) throw Object.assign(Error('所选assistant楼层不存在'), {
       floors: floors.map(row => ({ messageId: row.message_id, name: String(row.name || '') })),

@@ -42,6 +42,9 @@
     validateKey(key);
     const existing = registry.get(key);
     if (existing) return Promise.resolve(existing);
+    if (typeof root.loader?.ensureModule === 'function') {
+      void Promise.resolve(root.loader.ensureModule(key)).catch(() => {});
+    }
     const timeoutMs = options.timeoutMs === undefined ? 10000 : Number(options.timeoutMs);
     if (!Number.isFinite(timeoutMs) || timeoutMs < 0) {
       return Promise.reject(new TypeError(`timeoutMs必须是非负有限数: ${key}`));

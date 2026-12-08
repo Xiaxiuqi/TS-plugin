@@ -23,6 +23,11 @@
   const stacks = new Map();
   const topStacks = new Map();
   const inFlightReads = new Map();
+  const chatListeners = new Set();
+  let chatObserver = null;
+  let chatObserverDoc = null;
+  let chatObserverTimer = null;
+  let pendingChatRecords = [];
   let cachedHost = null;
   let disposed = false;
 
@@ -309,8 +314,60 @@
     return promise;
   }
 
-  async function listAssistantMessages() {
-    const messages = await readChatMessages('0-{{lastMessageId}}');
+  function getVariableRetentionLimit() {
+    try {
+      const hostWin = getHost()?.window || window;
+      const raw = hostWin?.localStorage?.getItem('cryptLord.variableRetention.v1') ?? window.localStorage?.getItem('cryptLord.variableRetention.v1');
+      if (raw === null || raw === undefined || raw === '') return null;
+      const value = Number(raw);
+      return Number.isInteger(value) && value >= 0 ? (value === 0 ? 0 : Math.max(2, value)) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function resolveRetainedChatRange(limit, includeMessageId = null) {
+    if (!limit || limit <= 0) return '0-{{lastMessageId}}';
+    try {
+      const chat = getHost()?.window?.SillyTavern?.getContext?.()?.chat || window.SillyTavern?.getContext?.()?.chat;
+      if (!Array.isArray(chat) || chat.length === 0) return '0-{{lastMessageId}}';
+      const retainedKeys = ['stat_data', 'npc_data', 'world_data'];
+      const hasVar = msg => Array.isArray(msg?.variables) && msg.variables.some(vars =>
+        vars && typeof vars === 'object' && retainedKeys.some(k => Object.hasOwn(vars, k)));
+      let count = 0;
+      let fallbackStart = chat.length - 1;
+      let aiSeen = 0;
+      let startIdx = -1;
+      for (let idx = chat.length - 1; idx >= 0; idx -= 1) {
+        const msg = chat[idx];
+        if (msg?.is_user) continue;
+        aiSeen += 1;
+        if (aiSeen <= limit) fallbackStart = idx;
+        if (hasVar(msg)) {
+          count += 1;
+          if (count >= limit) { startIdx = idx; break; }
+        }
+      }
+      if (startIdx < 0) startIdx = Math.min(fallbackStart, Math.max(0, chat.length - 1));
+      if (Number.isInteger(includeMessageId) && includeMessageId >= 0) {
+        startIdx = Math.min(startIdx, includeMessageId);
+      }
+      return `${Math.max(0, startIdx)}-{{lastMessageId}}`;
+    } catch {
+      return '0-{{lastMessageId}}';
+    }
+  }
+
+  function retainedChatRange(includeMessageId = null) {
+    const limit = getVariableRetentionLimit();
+    return limit ? resolveRetainedChatRange(limit, includeMessageId) : '0-{{lastMessageId}}';
+  }
+
+  async function listAssistantMessages(options = {}) {
+    const retainedOnly = options?.retainedOnly !== false;
+    const limit = retainedOnly ? getVariableRetentionLimit() : null;
+    const range = limit ? resolveRetainedChatRange(limit) : '0-{{lastMessageId}}';
+    const messages = await readChatMessages(range);
     return messages.filter(message => message?.role === 'assistant' && Number.isInteger(Number(message.message_id)));
   }
 
@@ -373,6 +430,60 @@
     return null;
   }
 
+  function disconnectChatObserver() {
+    if (chatObserverTimer !== null) clearTimeout(chatObserverTimer);
+    chatObserverTimer = null;
+    pendingChatRecords = [];
+    chatObserver?.disconnect();
+    chatObserver = null;
+    chatObserverDoc = null;
+  }
+
+  function ensureChatObserver() {
+    if (disposed || !chatListeners.size) return false;
+    const doc = getHost()?.document;
+    const chat = doc?.querySelector?.('#chat');
+    const Observer = doc?.defaultView?.MutationObserver || window.MutationObserver;
+    if (!chat || typeof Observer !== 'function') return false;
+    if (chatObserver && chatObserverDoc === doc) return true;
+    disconnectChatObserver();
+    chatObserverDoc = doc;
+    chatObserver = new Observer(records => {
+      if (disposed || !chatListeners.size) return;
+      const relevant = records.some(item => item.type === 'attributes' ||
+        !item.target?.closest?.('.crypt-lord-after-native-stack,.crypt-lord-before-native-stack,.crypt-lord-judgment-mount') &&
+        [...(item.addedNodes || []), ...(item.removedNodes || [])].some(node => node.nodeType === 1 &&
+          !node.matches?.('[class^="crypt-lord-"]') &&
+          (node.matches?.('.mes,.mes_text,.custom-mes_text') || node.querySelector?.('.mes,.mes_text,.custom-mes_text'))));
+      if (!relevant) return;
+      pendingChatRecords.push(...records);
+      if (chatObserverTimer !== null) return;
+      chatObserverTimer = setTimeout(() => {
+        chatObserverTimer = null;
+        const batch = pendingChatRecords.splice(0);
+        if (disposed || !batch.length) return;
+        for (const listener of Array.from(chatListeners)) {
+          try { listener(batch); } catch { /* Listener isolation */ }
+        }
+      }, 150);
+    });
+    chatObserver.observe(chat, { childList: true, subtree: true, attributes: true,
+      attributeFilter: ['mesid', 'is_user', 'is_system', 'is_hidden'] });
+    return true;
+  }
+
+  function observeChat(listener) {
+    if (disposed || typeof listener !== 'function') return { stop() {} };
+    chatListeners.add(listener);
+    ensureChatObserver();
+    return {
+      stop() {
+        chatListeners.delete(listener);
+        if (!chatListeners.size) disconnectChatObserver();
+      },
+    };
+  }
+
   function isSideGeneration(type, options, dryRun) {
     if (modules[HOST_API_KEY]?.sideRequestActive?.()) return true;
     if (dryRun === true) return true;
@@ -406,13 +517,17 @@
     clearMessage,
     clearAll,
     readChatMessages,
+    retainedChatRange,
     listAssistantMessages,
     tavernEvents,
     bindEvent,
+    observeChat,
     isSideGeneration,
     dispose() {
       if (disposed) return true;
       disposed = true;
+      chatListeners.clear();
+      disconnectChatObserver();
       inFlightReads.clear();
       clearAll();
       cachedHost = null;

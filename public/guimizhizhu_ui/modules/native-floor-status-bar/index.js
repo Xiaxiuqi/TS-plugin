@@ -329,24 +329,17 @@
   }
 
   function observeReplacements() {
-    if (observer || typeof MutationObserver !== 'function') return;
-    const chat = afterNative.getHost()?.document?.querySelector?.('#chat');
-    if (!chat) return;
-    observer = new MutationObserver((records = []) => {
+    if (observer) return;
+    const sub = afterNative.observeChat?.(records => {
       const identityChanged = records.some(item => item.type === 'attributes');
-      const structureChanged = records.some(item => !item.target?.closest?.('.crypt-lord-after-native-stack,.crypt-lord-before-native-stack') &&
-        [...(item.addedNodes || []), ...(item.removedNodes || [])].some(node => node.nodeType === 1 &&
-          (node.matches?.('.mes,.mes_text') || node.querySelector?.('.mes,.mes_text'))));
       if (identityChanged) { scanToken++; Array.from(mounted.keys()).forEach(remove); }
-      if (disposed || generating || repairQueued || !identityChanged && !structureChanged && !needsRepair()) return;
-      repairQueued = true;
-      Promise.resolve().then(() => {
-        repairQueued = false;
-        if (!disposed && !generating && (identityChanged || structureChanged || needsRepair())) scheduleScan(120);
-      });
+      if (disposed || generating) return;
+      scheduleScan(120);
     });
-    observer.observe(chat, { childList: true, subtree: true, attributes: true,
-      attributeFilter: ['mesid', 'is_user', 'is_system', 'is_hidden'] });
+    if (sub) {
+      observer = { disconnect: () => sub.stop() };
+      subscriptions.push(sub);
+    }
   }
 
   function bind(name, handler) {

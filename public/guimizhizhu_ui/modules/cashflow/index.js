@@ -150,16 +150,8 @@
       events.MESSAGE_RECEIVED, events.CHARACTER_MESSAGE_RENDERED].filter(Boolean))) bind(name, updated);
     win().addEventListener('cryptLord:variables-updated', updated);
     state.subscriptions.push({ stop: () => win().removeEventListener('cryptLord:variables-updated', updated) });
-    const chat = doc().querySelector('#chat'), Observer = win().MutationObserver;
-    if (chat && Observer) {
-      state.observer = new Observer(records => {
-        if (records.some(item => item.type === 'attributes' || !item.target.closest?.('.crypt-lord-after-native-stack,.crypt-lord-before-native-stack') &&
-          [...item.addedNodes, ...item.removedNodes].some(value => value.nodeType === 1 &&
-            (value.matches?.('.mes,.mes_text') || value.querySelector?.('.mes,.mes_text'))))) updated();
-      });
-      state.observer.observe(chat, { childList: true, subtree: true, attributes: true,
-        attributeFilter: ['mesid', 'is_user', 'is_system', 'is_hidden'] });
-    }
+    const chatSub = after.observeChat?.(() => updated());
+    if (chatSub) state.subscriptions.push(chatSub);
     controls(); return true;
   }
   async function open(messageId = null) {

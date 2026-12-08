@@ -116,10 +116,11 @@
     if (disposed || token !== epoch || guard && !guard()) throw new DOMException('属性重算已取消', 'AbortError');
     if (generating) throw Error('正在生成，等待完整楼层');
   }
-  async function snapshot(host, guard, token) {
+  async function snapshot(host, guard, token, messageId = null) {
     check(guard, token);
-    const rows = structuredClone(await host.getChatMessages('0-{{lastMessageId}}')); check(guard, token);
-    const pages = structuredClone(await host.getChatMessages('0-{{lastMessageId}}', { include_swipes: true })); check(guard, token);
+    const range = modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || '0-{{lastMessageId}}';
+    const rows = structuredClone(await host.getChatMessages(range)); check(guard, token);
+    const pages = structuredClone(await host.getChatMessages(range, { include_swipes: true })); check(guard, token);
     if (!Array.isArray(rows) || !Array.isArray(pages) ||
       rows.some(row => !Number.isInteger(row.message_id) || row.message_id < 0) ||
       new Set(rows.map(row => row.message_id)).size !== rows.length) throw Error('原生楼层不可读取');
@@ -129,7 +130,7 @@
     check(guard, token);
     if (messageId !== null && (!Number.isInteger(messageId) || messageId < 0)) throw Error('楼层编号无效');
     const host = await contract.waitGlobalInitialized('cryptLord.hostApi', { timeoutMs: 10000 }); check(guard, token);
-    const first = await snapshot(host, guard, token), floors = first.rows.filter(row => row.role === 'assistant' && !row.is_hidden);
+    const first = await snapshot(host, guard, token, messageId), floors = first.rows.filter(row => row.role === 'assistant' && !row.is_hidden);
     const floor = messageId === null ? floors.at(-1) : floors.find(row => row.message_id === messageId);
     if (!floor || !record(floor.data?.stat_data)) throw Object.assign(Error('所选 assistant 楼层没有有效角色状态'), {
       floors: floors.map(row => ({ messageId: row.message_id, name: String(row.name || '') })),
