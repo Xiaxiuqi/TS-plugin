@@ -341,6 +341,20 @@
     assertTransactionValid(txn);
     const created = diffNewFloor(before, after, 'user', rawText);
     if (!created) throw new Error('USER_FLOOR_UNVERIFIED: 无法定位刚创建的真实 user 楼层');
+    // 禁止用户楼层保留本插件变量，防止聊天文件随楼层膨胀。
+    try {
+      const chat = afterNative.getHost()?.window?.SillyTavern?.getContext?.()?.chat || window.SillyTavern?.getContext?.()?.chat;
+      const msg = Array.isArray(chat) ? chat[created.message_id] : null;
+      if (msg && Array.isArray(msg.variables)) {
+        for (const vars of msg.variables) {
+          if (!vars || typeof vars !== 'object') continue;
+          delete vars.stat_data;
+          delete vars.npc_data;
+          delete vars.world_data;
+          delete vars.cryptLord;
+        }
+      }
+    } catch { /* best-effort cleanup */ }
     return created.message_id;
   }
 

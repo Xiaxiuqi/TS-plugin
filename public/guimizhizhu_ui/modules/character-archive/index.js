@@ -200,9 +200,20 @@
       row.label === '运气' ? String(row.maximum) : `${row.current} / ${row.maximum}`, row.percentage,
       row.percentage < 34 ? 'low' : row.percentage < 67 ? 'medium' : 'high');
     const extraProfileFields = [['身体年龄', view.bodyAge], ['灵魂年龄', view.soulAge]];
-    for (const key of ['长相', '体型', '当前装扮', '临时形态与伪装']) {
+    for (const key of ['长相', '体型', '当前装扮']) {
       if (stat[key] !== undefined && stat[key] !== null && String(text(stat[key])).trim()) {
         extraProfileFields.push([key, stat[key]]);
+      }
+    }
+    if (stat['临时形态与伪装'] !== undefined && stat['临时形态与伪装'] !== null) {
+      const raw = stat['临时形态与伪装'];
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        const active = Object.entries(raw)
+          .filter(([k, v]) => k !== '$meta' && v && typeof v === 'object' && !v.是否已解除 && String(v.描述 || '').trim())
+          .map(([k, v]) => `${k}：${v.描述}${v.结束时间 ? `（至 ${v.结束时间}）` : ''}`);
+        extraProfileFields.push(['临时形态与伪装', active.length ? active.join('；') : '无']);
+      } else {
+        extraProfileFields.push(['临时形态与伪装', raw]);
       }
     }
     fields(values, extraProfileFields);

@@ -1429,12 +1429,28 @@
     const facts = element('section', 'crypt-lord-game-shell__panel-section');
     facts.appendChild(element('h3', 'crypt-lord-game-shell__section-title', '当前概况'));
     const list = element('dl', 'crypt-lord-game-shell__fact-list');
-    [
+    const formatDisguise = raw => {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return displayValue(raw);
+      const active = Object.entries(raw)
+        .filter(([k, v]) => k !== '$meta' && v && typeof v === 'object' && !v.是否已解除 && String(v.描述 || '').trim())
+        .map(([k, v]) => `${k}：${v.描述}${v.结束时间 ? `（至 ${v.结束时间}）` : ''}`);
+      return active.length ? active.join('；') : '无';
+    };
+    const factRows = [
       ['途径', pathwayFor(stat)],
       ['地点', stat.当前地点 ?? stat.所在地],
       ['状态', stat.当前状态],
       ['任务', stat.当前任务 ?? stat.已接受任务],
-    ].forEach(([label, value]) => {
+    ];
+    for (const key of ['长相', '体型', '当前装扮']) {
+      if (stat[key] !== undefined && stat[key] !== null && String(stat[key]).trim()) {
+        factRows.push([key, stat[key]]);
+      }
+    }
+    if (stat['临时形态与伪装'] !== undefined && stat['临时形态与伪装'] !== null) {
+      factRows.push(['临时形态与伪装', formatDisguise(stat['临时形态与伪装'])]);
+    }
+    factRows.forEach(([label, value]) => {
       list.append(element('dt', '', label), element('dd', '', displayValue(value)));
     });
     facts.appendChild(list);
