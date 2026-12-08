@@ -35,7 +35,7 @@
   const RETENTION_KEY = 'cryptLord.variableRetention.v1';
   const RETENTION_DEFAULT = 5;
   const RETAINED_KEYS = ['stat_data', 'npc_data', 'world_data'];
-  const RETAINED_PLUGIN_KEYS = ['lastUpdateVariable'];
+  const RETAINED_PLUGIN_KEYS = ['lastUpdateVariable', 'teamBattle', 'personalBattle', 'battlePromptMode'];
   function savedRetention() {
     try {
       const raw = window.localStorage?.getItem(RETENTION_KEY);
@@ -62,12 +62,9 @@
     const chat = context?.chat;
     if (!Array.isArray(chat)) return 0;
     const holds = message => Array.isArray(message?.variables) && message.variables.some(vars =>
-      vars && typeof vars === 'object' && RETAINED_KEYS.some(key => Object.hasOwn(vars, key)));
-    let kept = 0, trimmed = 0;
-    for (let index = chat.length - 1; index > 0; index--) {
-      const message = chat[index];
-      if (message?.is_user || !holds(message)) continue;
-      if (kept < limit) { kept++; continue; }
+      vars && typeof vars === 'object' && (RETAINED_KEYS.some(key => Object.hasOwn(vars, key)) ||
+        RETAINED_PLUGIN_KEYS.some(key => vars.cryptLord && Object.hasOwn(vars.cryptLord, key))));
+    const stripMessageVars = message => {
       for (const vars of message.variables) {
         if (!vars || typeof vars !== 'object') continue;
         RETAINED_KEYS.forEach(key => { delete vars[key]; });
@@ -76,6 +73,19 @@
           if (!Object.keys(vars.cryptLord).length) delete vars.cryptLord;
         }
       }
+    };
+    let kept = 0, trimmed = 0;
+    for (let index = chat.length - 1; index > 0; index--) {
+      const message = chat[index];
+      if (!holds(message)) continue;
+      if (message?.is_user) {
+        // 用户楼层不需要保存本插件的变量快照，直接清理以防聊天文件膨胀。
+        stripMessageVars(message);
+        trimmed++;
+        continue;
+      }
+      if (kept < limit) { kept++; continue; }
+      stripMessageVars(message);
       trimmed++;
     }
     if (trimmed) {
