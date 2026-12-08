@@ -9,12 +9,7 @@
     disableAnimations: false, fullWidth: false, width: 900, height: 600, mobileScale: 75 });
   const LEGACY_KEYS = Object.freeze(['background', 'customBackgrounds', 'opacity', 'blur', 'autoRandom', 'interval']);
   const FONTS = {
-    'font-serif': { name: '系统衬线体', css: '"Noto Serif SC", "Source Han Serif SC", STSong, serif', isArt: false },
-    'font-sans': { name: '系统无衬线', css: '"Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif', isArt: false },
-    'font-ma-shan-zheng': { name: '马善政毛笔体', css: '"Ma Shan Zheng", cursive, serif', isArt: true,
-      url: 'https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap' },
-    'font-zcool-kuaile': { name: '站酷快乐体', css: '"ZCOOL KuaiLe", cursive, sans-serif', isArt: true,
-      url: 'https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap' },
+    'font-serif': { name: '系统默认', css: 'inherit', isArt: false },
   };
   let queue = Promise.resolve(), disposed = false, epoch = 0;
   const proofs = new WeakMap(), subscriptions = [];

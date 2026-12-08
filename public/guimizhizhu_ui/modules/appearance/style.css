@@ -1,8 +1,4 @@
-.crypt-lord-appearance-surface { font-family: var(--cl-appearance-font) !important; }
-.crypt-lord-reading-appearance {
-  font-family: var(--cl-appearance-font) !important; overflow-wrap: anywhere;
-}
-/* Native floor text keeps the host's own size, background and colors. */
+/* Font replacement disabled: native floor text keeps the host's own font, size, background and colors. */
 .crypt-lord-appearance-surface[data-cl-appearance-motion="off"],
 .crypt-lord-appearance-surface[data-cl-appearance-motion="off"]::before,
 .crypt-lord-appearance-surface[data-cl-appearance-motion="off"]::after,

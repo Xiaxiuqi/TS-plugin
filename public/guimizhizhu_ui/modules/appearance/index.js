@@ -51,13 +51,8 @@
     if (!original.hadClass) element.classList.remove(original.className);
   }
   function paint(element) {
-    const settings = state.settings, font = state.catalog.fonts[settings.font] || state.catalog.fonts['font-serif'];
-    const display = font.isArt ? font : Object.values(state.catalog.fonts).find(value => value.isArt) || font;
-    const scopedFont = css => css.replace(/"[^"]*"|'[^']*'|[^,]+/g, part => {
-      const family = part.trim().replace(/^["']|["']$/g, '');
-      return state.fontAliases.has(family) ? JSON.stringify(state.fontAliases.get(family)) : part;
-    });
-    const values = { font: scopedFont(font.css), 'display-font': scopedFont(display.css), size: `${settings.fontSize}px`,
+    const settings = state.settings;
+    const values = { size: `${settings.fontSize}px`,
       width: `${settings.width}px`, height: `${settings.height}px`,
       scale: String(win().innerWidth <= 768 ? settings.mobileScale / 100 : 1) };
     for (const [key, value] of Object.entries(values)) element.style.setProperty(`--cl-appearance-${key}`, value);
@@ -77,105 +72,24 @@
   async function scan() {
     if (!valid(state.epoch)) return;
     if (state.scanning) { state.rescan = true; return; }
-    const token = state.epoch; state.scanning = true;
+    state.scanning = true;
     try {
-      // Only namespace-owned surfaces and publicly verified assistant text are eligible.
       for (const element of doc().body.querySelectorAll('[class^="crypt-lord-"]')) {
         if (element.matches('.crypt-lord-reading-appearance') || element.closest('.mes_text,.custom-mes_text')) continue;
         if (element.parentElement?.closest('[class^="crypt-lord-"]')) continue;
         remember(element); paint(element);
       }
-      const rows = await service.readFloors(() => valid(token));
-      if (!valid(token)) return;
-      const current = new Set();
-      for (const row of rows) {
-        if (row.role !== 'assistant' || row.is_hidden) continue;
-        const message = host.getDisplayedMessageElement(row.message_id);
-        if (!message || message.getAttribute('is_user') === 'true') continue;
-        const text = message?.querySelector('.mes_text,.custom-mes_text');
-        if (text && !text.closest('[class^="crypt-lord-original-ui"]')) { remember(text, true); current.add(text); paint(text); }
-      }
-      for (const [element, original] of state.touched) if (original.reading && !current.has(element)) {
+      for (const [element, original] of state.touched) if (original.reading) {
         restore(element, original); state.touched.delete(element);
       }
-    } catch (error) {
-      if (valid(token)) {
-        for (const [element, original] of state.touched) if (original.reading) { restore(element, original); state.touched.delete(element); }
-        message(`阅读样式同步失败：${error.message}`);
-      }
-    }
-    finally { state.scanning = false; if (state.rescan) { state.rescan = false; scheduleScan(); } }
+    } finally { state.scanning = false; if (state.rescan) { state.rescan = false; scheduleScan(); } }
   }
   function scheduleScan() {
     if (state.disposed || state.scanTimer) return;
     state.scanTimer = win().setTimeout(() => { state.scanTimer = null; void scan(); }, 300);
   }
-  function clearFonts() {
-    state.fontToken++; state.fontAbort?.abort(); state.fontAbort = null;
-    state.fontWait?.cancel(); state.fontWait = null;
-    state.faces.splice(0).forEach(face => doc().fonts.delete(face));
-    state.fontAliases.clear();
-  }
-  async function loadFont() {
-    const font = state.catalog.fonts[state.settings.font] || state.catalog.fonts['font-serif'];
-    const signature = JSON.stringify(font);
-    if (signature === state.fontSignature) return;
-    state.fontSignature = signature; clearFonts(); const token = state.fontToken;
-    try {
-      let css = font.customCSS || '';
-      if (font.url) {
-        const controller = new AbortController(); state.fontAbort = controller;
-        const timeout = win().setTimeout(() => controller.abort(), 10000);
-        try {
-          const response = await win().fetch(font.url, { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
-          if (!response.ok) throw Error('字体资源无法读取');
-          css += `\n${await response.text()}`;
-        } finally { win().clearTimeout(timeout); }
-      }
-      if (!valid(state.epoch) || token !== state.fontToken || !css) return;
-      if (css.length > 2 * 1024 * 1024) throw Error('字体配置过大');
-      const sheet = new (win().CSSStyleSheet)(); sheet.replaceSync(css);
-      const aliases = new Map(), faces = [];
-      for (const rule of sheet.cssRules) {
-        if (rule.type !== win().CSSRule.FONT_FACE_RULE) continue;
-        const family = rule.style.getPropertyValue('font-family').trim().replace(/^["']|["']$/g, '');
-        const descriptors = {};
-        for (const [property, key] of [['font-weight', 'weight'], ['font-style', 'style'], ['font-stretch', 'stretch'],
-          ['unicode-range', 'unicodeRange'], ['font-display', 'display']]) {
-          const value = rule.style.getPropertyValue(property); if (value) descriptors[key] = value;
-        }
-        if (!aliases.has(family)) aliases.set(family, `CryptLordFont_${Date.now()}_${token}_${aliases.size}`);
-        const source = rule.style.getPropertyValue('src').replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)/gi,
-          (_match, double, single, bare) => {
-            const url = new URL(double ?? single ?? bare, font.url || doc().baseURI);
-            if (!['https:', 'http:', 'data:'].includes(url.protocol) || url.username || url.password) throw Error('字体文件地址无效');
-            return `url(${JSON.stringify(url.href)})`;
-          });
-        faces.push(new (win().FontFace)(aliases.get(family), source, descriptors));
-      }
-      if (!faces.length) throw Error('未找到可用的字体定义，仅使用本机字体');
-      faces.forEach(face => { doc().fonts.add(face); state.faces.push(face); });
-      state.fontAliases = aliases; repaint();
-      const sample = [...state.touched].find(([, original]) => original.reading)?.[0].textContent.slice(0, 120) || '调查：廷根的街道';
-      let timeout;
-      try {
-        // Let the browser request only the unicode subsets needed by visible reading text.
-        await Promise.race([doc().fonts.load(`${state.settings.fontSize}px ${[...aliases.values()].map(name => JSON.stringify(name)).join(',')}`, sample),
-          new Promise((_resolve, reject) => {
-            timeout = win().setTimeout(() => reject(Error('字体加载超时')), 10000);
-            state.fontWait = { token, cancel: () => reject(new DOMException('字体加载已取消', 'AbortError')) };
-          })]);
-      } finally {
-        win().clearTimeout(timeout);
-        if (state.fontWait?.token === token) state.fontWait = null;
-      }
-    } catch (error) {
-      if (!state.disposed && token === state.fontToken) {
-        state.faces.splice(0).forEach(face => doc().fonts.delete(face)); state.fontAliases.clear(); repaint();
-        state.fontSignature = ''; message(`字体未载入，使用本机备用字体：${error.message}`);
-      }
-    }
-  }
+  function clearFonts() {}
+  async function loadFont() {}
   function fillSelection() {
     if (!state.section) return;
     state.section.querySelectorAll('[data-theme-choice]').forEach(button =>
@@ -191,13 +105,6 @@
   }
   function fill() {
     if (!state.section) return;
-    const fonts = state.fields.font; fonts.replaceChildren();
-    for (const [id, font] of Object.entries(state.catalog.fonts)) {
-      const option = node('option', '', font.name); option.value = id; fonts.append(option);
-    }
-    if (!state.catalog.fonts[state.settings.font]) {
-      const option = node('option', '', '系统衬线体（备用）'); option.value = state.settings.font; fonts.append(option);
-    }
     for (const [key, input] of Object.entries(state.fields)) {
       if (input.type === 'checkbox') input.checked = state.settings[key]; else input.value = state.settings[key];
       const range = state.section.querySelector(`[data-range="${key}"]`); if (range) range.value = input.value;
@@ -285,7 +192,6 @@
       fieldset.append(row);
       return row;
     }
-    input('font', '字体', 'select');
     input('disableAnimations', '禁用视觉特效', 'checkbox');
     const actions = node('div', 'crypt-lord-appearance-actions'), status = node('span');
     status.dataset.appearanceStatus = ''; status.setAttribute('role', 'status');
