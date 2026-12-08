@@ -68,6 +68,8 @@ let floors = [
 const host = {
   scriptVariableOptions: () => ({ type: 'script', script_id: script }),
   async getWorldbookNames() { return names; },
+  // 原著检索只看当前角色卡绑定的主世界书与附加世界书。
+  async getCharWorldbookNames() { return { primary: names[0] ?? null, additional: names.slice(1) }; },
   async getChatMessages(_range, options) {
     if (!options?.include_swipes) return structuredClone(floors);
     const pages = floors.map(({ message, data, ...row }) => ({

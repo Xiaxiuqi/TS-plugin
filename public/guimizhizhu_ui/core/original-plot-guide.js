@@ -43,6 +43,12 @@
     if (!Array.isArray(names)) throw Error('原著世界书目录不可读取');
     return [...new Set(names.filter(name => typeof name === 'string' && name.includes('原著') && name !== '1源堡' && name !== '2历史孔隙'))];
   };
+  // 只在当前角色卡绑定的世界书（主世界书 + 附加世界书）里找，避免遍历全部世界书，也不会混入别的卡的原著。
+  async function cardBookNames(host) {
+    const bound = await host.getCharWorldbookNames('current');
+    if (!bound || typeof bound !== 'object') throw Error('当前角色卡世界书不可读取');
+    return [bound.primary, ...(Array.isArray(bound.additional) ? bound.additional : [])].filter(Boolean);
+  }
 
   function dateValue(year, month, day) {
     return year * 10000 + month * 100 + day;
@@ -117,7 +123,7 @@ _parseEntryDateRange(entryName) {
     check(host, guard, token);
     const date = parseCurrentDate(era);
     if (date === null) throw new Error('当前时间纪元缺少可识别的年、月、日');
-    const names = await host.getWorldbookNames();
+    const names = await cardBookNames(host);
     check(host, guard, token);
     const books = bookNames(names);
     const results = await Promise.all(books.map(async book => {
@@ -144,7 +150,7 @@ _parseEntryDateRange(entryName) {
       }
     }
     check(host, guard, token);
-    if (signature(bookNames(await host.getWorldbookNames())) !== signature(books)) throw Error('原著世界书目录已变化，请重新检索');
+    if (signature(bookNames(await cardBookNames(host))) !== signature(books)) throw Error('原著世界书目录已变化，请重新检索');
     check(host, guard, token);
     for (const result of results.filter(result => !result.failed)) {
       if (signature(await host.getWorldbook(result.book)) !== signature(result.entries)) throw Error('原著世界书内容已变化，请重新检索');
@@ -181,7 +187,8 @@ _parseEntryDateRange(entryName) {
     const events = after?.tavernEvents();
     if (!events || !after.bindEvent) return;
     const bind = (name, callback) => { if (name) { const sub = after.bindEvent(name, callback); if (sub) subscriptions.push(sub); } };
-    bind(events.CHAT_CHANGED, () => { epoch++; generating = false; clearInjection(); });
+    bind(events.CHAT_CHANGED, () => { epoch++; generating = false; clearInjection(); datedCache.clear(); });
+    bind(events.WORLDINFO_UPDATED, () => datedCache.clear());
     bind(events.GENERATION_STARTED, (type, options, dryRun) => {
       if (dryRun || options?.dryRun || ['quiet', 'quiet_prompt', 'dryRun'].includes(type) || options?.quiet_prompt) return;
       epoch++; generating = true;
@@ -201,6 +208,22 @@ _parseEntryDateRange(entryName) {
   // 原著剧情随正文请求发送：按最近 AI 楼层的当前时间纪元，取原著世界书中日期区间命中的条目，
   // 作为本次请求的一次性注入；不改世界书和楼层。
   let injection = null, unregisterBuilder = null;
+  // 每本原著书只解析一次日期条目；世界书被编辑（WORLDINFO_UPDATED）或切换聊天时失效。
+  const datedCache = new Map();
+  async function datedEntries(host, book) {
+    if (datedCache.has(book)) return datedCache.get(book);
+    let entries;
+    try { entries = await host.getWorldbook(book); } catch { return []; }
+    const list = [];
+    for (const item of Array.isArray(entries) ? entries : []) {
+      const name = item?.name || item?.comment || '', content = String(item?.content || '').trim();
+      if (!content || !name.includes('年') && !name.includes('月')) continue;
+      const range = parseEntryDateRange(name);
+      if (range) list.push({ name, content, start: range.start, end: range.end });
+    }
+    datedCache.set(book, list);
+    return list;
+  }
   function clearInjection() {
     const current = injection; injection = null;
     try { current?.uninject?.(); } catch (error) { console.warn(`[${KEY}] 原著剧情注入清理失败`, error); }
@@ -220,17 +243,11 @@ _parseEntryDateRange(entryName) {
     }
     const date = parseCurrentDate(era);
     if (date === null) return null;
-    const books = bookNames(await host.getWorldbookNames());
+    const books = bookNames(await cardBookNames(host));
     const hits = [];
     for (const book of books) {
-      let entries;
-      try { entries = await host.getWorldbook(book); } catch { continue; }
-      for (const item of Array.isArray(entries) ? entries : []) {
-        const name = item?.name || item?.comment || '';
-        if (!name.includes('年') && !name.includes('月')) continue;
-        const range = parseEntryDateRange(name);
-        if (range && date >= range.start && date <= range.end && String(item.content || '').trim())
-          hits.push(`【${name}】\n${String(item.content).trim()}`);
+      for (const item of await datedEntries(host, book)) {
+        if (date >= item.start && date <= item.end) hits.push(`【${item.name}】\n${item.content}`);
       }
     }
     if (!hits.length) return null;
