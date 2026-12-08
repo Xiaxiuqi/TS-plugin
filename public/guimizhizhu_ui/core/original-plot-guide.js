@@ -208,21 +208,30 @@ _parseEntryDateRange(entryName) {
   // 原著剧情随正文请求发送：按最近 AI 楼层的当前时间纪元，取原著世界书中日期区间命中的条目，
   // 作为本次请求的一次性注入；不改世界书和楼层。
   let injection = null, unregisterBuilder = null;
-  // 每本原著书只解析一次日期条目；世界书被编辑（WORLDINFO_UPDATED）或切换聊天时失效。
+  // 每本原著书只解析一次；世界书被编辑（WORLDINFO_UPDATED）或切换聊天时失效。
+  // 蓝灯（常驻）条目按原书顺序分为“日期条目之前”的包裹头和“之后”的包裹尾，组装时夹住命中的日期条目；
+  // 蓝灯条目在酒馆里关闭也照样使用，脚本注入取代世界书原生发送。
   const datedCache = new Map();
   async function datedEntries(host, book) {
     if (datedCache.has(book)) return datedCache.get(book);
     let entries;
-    try { entries = await host.getWorldbook(book); } catch { return []; }
-    const list = [];
+    try { entries = await host.getWorldbook(book); } catch { return { head: [], tail: [], list: [] }; }
+    const list = [], constants = [];
+    const order = item => Number(item?.position?.order ?? item?.order) || 0;
     for (const item of Array.isArray(entries) ? entries : []) {
       const name = item?.name || item?.comment || '', content = String(item?.content || '').trim();
-      if (!content || !name.includes('年') && !name.includes('月')) continue;
-      const range = parseEntryDateRange(name);
-      if (range) list.push({ name, content, start: range.start, end: range.end });
+      if (!content) continue;
+      const range = (name.includes('年') || name.includes('月')) ? parseEntryDateRange(name) : null;
+      if (range) list.push({ name, content, start: range.start, end: range.end, order: order(item) });
+      else if (item?.strategy?.type === 'constant' || item?.constant === true) constants.push({ content, order: order(item) });
     }
-    datedCache.set(book, list);
-    return list;
+    list.sort((a, b) => a.order - b.order);
+    constants.sort((a, b) => a.order - b.order);
+    const first = list.length ? list[0].order : Infinity;
+    const result = { list, head: constants.filter(item => item.order <= first).map(item => item.content),
+      tail: constants.filter(item => item.order > first).map(item => item.content) };
+    datedCache.set(book, result);
+    return result;
   }
   function clearInjection() {
     const current = injection; injection = null;
@@ -244,15 +253,16 @@ _parseEntryDateRange(entryName) {
     const date = parseCurrentDate(era);
     if (date === null) return null;
     const books = bookNames(await cardBookNames(host));
-    const hits = [];
+    const parts = [];
     for (const book of books) {
-      for (const item of await datedEntries(host, book)) {
-        if (date >= item.start && date <= item.end) hits.push(`【${item.name}】\n${item.content}`);
-      }
+      const parsed = await datedEntries(host, book);
+      const hits = parsed.list.filter(item => date >= item.start && date <= item.end).map(item => item.content);
+      if (hits.length) parts.push([...parsed.head, ...hits, ...parsed.tail].join('\n\n'));
     }
-    if (!hits.length) return null;
-    return { role: 'system', position: 'in_chat', depth: 4, should_scan: false,
-      content: `<original_plot>\n当前时间：${era}\n以下为原著时间线中与当前日期对应的剧情，供参考世界主线走向：\n${hits.join('\n\n')}\n</original_plot>` };
+    if (!parts.length) return null;
+    // 原书条目位于 @D0 system，这里保持同样位置。
+    return { role: 'system', position: 'in_chat', depth: 0, should_scan: false,
+      content: `<original_plot>\n${parts.join('\n\n')}\n</original_plot>` };
   }
   async function beforeGeneration(type, options, dryRun) {
     if (disposed || dryRun || options?.dryRun || type === 'quiet' || options?.quiet_prompt) return;
