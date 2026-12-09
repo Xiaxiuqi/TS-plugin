@@ -95,7 +95,7 @@
     if (report.worldLog) {
       const log = disclosure(root, '世界运行报告', context, 'log', !inline);
       if (report.worldLog.time) log.append(node('p', 'crypt-lord-report__time', report.worldLog.time));
-      log.append(node('pre', 'crypt-lord-report__log', report.worldLog.body));
+      log.append(node('div', 'crypt-lord-report__log', report.worldLog.body));
     }
     for (const warning of report.warning) root.append(node('p', 'crypt-lord-report__warning', warning));
     if (!report.hasContent) root.append(node('p', 'crypt-lord-report__empty', '本楼层没有世界线报告'));
