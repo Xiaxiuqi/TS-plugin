@@ -31,7 +31,7 @@
 .crypt-lord-world-map output { width: 48px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
 .crypt-lord-world-map__viewport { position: relative; flex: 1; min-height: 0; overflow: hidden; background: var(--cl-ink); cursor: grab; touch-action: none; }
 .crypt-lord-world-map__viewport:active { cursor: grabbing; }
-.crypt-lord-world-map__stage { position: absolute; left: 50%; top: 50%; transform-origin: center; will-change: transform; }
+.crypt-lord-world-map__stage { position: absolute; left: 50%; top: 50%; transform-origin: center; }
 .crypt-lord-world-map__image { display: block; width: 100%; height: 100%; object-fit: fill; user-select: none; }
 .crypt-lord-world-map__overlay { position: absolute; inset: 0; pointer-events: none; }
 .crypt-lord-world-map__regions { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
