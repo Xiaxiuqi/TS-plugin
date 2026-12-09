@@ -119,6 +119,21 @@
     return null;
   }
 
+  function ownedData(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return data;
+    return {
+      stat_data: data.stat_data,
+      npc_data: data.npc_data,
+      world_data: data.world_data,
+      cryptLord: data.cryptLord,
+    };
+  }
+
+  function floorFingerprint(list) {
+    return JSON.stringify([list.length,
+      ...list.slice(-2).map(row => [row?.message_id, row?.role, row?.message, row?.swipe_id ?? null, ownedData(row?.data)])]);
+  }
+
   function hasNativeState(message) {
     const data = message?.data;
     return Boolean(data && typeof data === 'object' && !Array.isArray(data) &&
@@ -154,16 +169,14 @@
       return false;
     }
     // Only the floor count and the last user/assistant pair feed this settlement; metadata on older
-    // floors (is_hidden, extra) changes freely while extensions run.
-    const fingerprint = list => JSON.stringify([list.length,
-      ...list.slice(-2).map(row => [row?.message_id, row?.role, row?.message, row?.swipe_id ?? null, row?.data])]);
-    const source = fingerprint(floors);
+    // floors (is_hidden, extra) and third-party extension keys in data change freely while extensions run.
+    const source = floorFingerprint(floors);
     let abortReason = '';
     const beforeWrite = async () => {
       if (!valid()) { abortReason = 'context'; throw new DOMException('原生生成来源已变化', 'AbortError'); }
       const latest = await snapshotFloors();
-      if (fingerprint(latest) !== source || !valid()) {
-        const [beforeLength, ...before] = JSON.parse(source), [nowLength, ...now] = JSON.parse(fingerprint(latest));
+      if (floorFingerprint(latest) !== source || !valid()) {
+        const [beforeLength, ...before] = JSON.parse(source), [nowLength, ...now] = JSON.parse(floorFingerprint(latest));
         const changed = beforeLength !== nowLength ? `length ${beforeLength}->${nowLength}` :
           before.flatMap((row, i) => row.map((v, k) => JSON.stringify(v) !== JSON.stringify(now[i]?.[k])
             ? `${i ? 'assistant' : 'user'}:${['id', 'role', 'message', 'swipe', 'data'][k]}` : '').filter(Boolean)).join(',');
@@ -224,6 +237,7 @@
       if (!completed && epoch === state.epoch) state.processedNativeAssistantIds.delete(id);
       if (!completed && valid()) modules['cryptLord.battlePromptMode']?.finishTurn();
       state.inspections.delete(controller);
+      if (!isSettling()) modules['cryptLord.nativeFloorBridge']?.flushPendingTableSync?.();
     }
   }
 
@@ -510,6 +524,7 @@
     state.active?.controller.abort();
     state.retry = null;
     state.active = null;
+    if (!isSettling()) modules['cryptLord.nativeFloorBridge']?.flushPendingTableSync?.();
   }
 
   async function abortTurn(txn, reason) {
@@ -700,6 +715,10 @@
     return !!state.active;
   }
 
+  function isSettling() {
+    return Boolean(state.active || state.inspections.size > 0);
+  }
+
   function onGenerationStarted(generationId) {
     if (state.disposed) return false;
     const txn = state.active;
@@ -759,9 +778,9 @@
       if (!isTransactionValid(txn)) return false;
       txn.responseCommitted = true;
       rememberProcessedNativeAssistant(assistantMessageId);
-      const committedSource = JSON.stringify(await snapshotFloors());
+      const committedSource = floorFingerprint(await snapshotFloors());
       const beforeWrite = async () => {
-        if (!isTransactionValid(txn) || JSON.stringify(await snapshotFloors()) !== committedSource || !isTransactionValid(txn))
+        if (!isTransactionValid(txn) || floorFingerprint(await snapshotFloors()) !== committedSource || !isTransactionValid(txn))
           throw new DOMException('正文来源已变化，停止结算', 'AbortError');
       };
       try {
@@ -841,6 +860,7 @@
       return Object.freeze({ key: KEY, phase: 'stage2-native-transaction', ready: true, migrated: true, active: hasActiveTurn() });
     },
     hasActiveTurn,
+    isSettling,
     submitNativeTurn,
     processNativeAssistantFloor,
     scanNativeAssistantFloors,

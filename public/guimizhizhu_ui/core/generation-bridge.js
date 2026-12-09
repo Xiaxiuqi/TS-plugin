@@ -177,9 +177,14 @@
   }
 
   // The plugin usually fills its tables after the native reply has settled; re-anchor the latest floor then.
-  let tableSyncRunning = false;
+  let tableSyncRunning = false, pendingTableSync = false;
   async function syncLatestFloorTime() {
-    if (tableSyncRunning || modules['cryptLord.nativeFloor']?.hasActiveTurn?.()) return;
+    const floorService = modules['cryptLord.nativeFloor'];
+    if (floorService?.isSettling?.() || floorService?.hasActiveTurn?.() || tableSyncRunning) {
+      pendingTableSync = true;
+      return;
+    }
+    pendingTableSync = false;
     tableSyncRunning = true;
     try {
       const { stateStore, settlement } = await dependencies();
@@ -202,7 +207,16 @@
       console.warn(`[${KEY}] 数据库时间补同步失败，保留楼层原时间`, error);
     } finally {
       tableSyncRunning = false;
+      if (pendingTableSync) {
+        pendingTableSync = false;
+        const service = modules['cryptLord.nativeFloor'];
+        if (!service?.isSettling?.() && !service?.hasActiveTurn?.()) void syncLatestFloorTime();
+      }
     }
+  }
+  function flushPendingTableSync() {
+    if (!pendingTableSync) return;
+    void syncLatestFloorTime();
   }
   const tableApi = window.AutoCardUpdaterAPI || window.parent?.AutoCardUpdaterAPI;
   const onTableUpdate = () => { void syncLatestFloorTime(); };
@@ -517,6 +531,7 @@
       });
     },
     prepareTurn,
+    flushPendingTableSync,
     variableRetention,
     variableRetentionEnabled: () => Boolean(savedRetention()),
     setVariableRetention,

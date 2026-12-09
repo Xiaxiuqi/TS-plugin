@@ -14,6 +14,26 @@
     return;
   }
   const preparedWrites = new WeakMap();
+  const OWNED_DATA_KEYS = Object.freeze(['stat_data', 'npc_data', 'world_data', 'cryptLord']);
+
+  function ownedData(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return data;
+    return {
+      stat_data: data.stat_data,
+      npc_data: data.npc_data,
+      world_data: data.world_data,
+      cryptLord: data.cryptLord,
+    };
+  }
+
+  function preserveExternalData(next, currentData) {
+    if (!currentData || typeof currentData !== 'object' || Array.isArray(currentData)) return next;
+    const merged = clone(next && typeof next === 'object' && !Array.isArray(next) ? next : {});
+    for (const key of Object.keys(currentData)) {
+      if (!OWNED_DATA_KEYS.includes(key)) merged[key] = clone(currentData[key]);
+    }
+    return merged;
+  }
 
   function clone(value) {
     if (value === undefined) return undefined;
@@ -297,7 +317,7 @@
     // Settlement reads the floor count and the last user/assistant pair; hide/unhide and other metadata
     // on older floors are not content changes.
     const pick = row => row && typeof row === 'object'
-      ? [row.message_id, row.role, row.message, row.swipe_id ?? null, row.swipes ?? null, row.data] : row;
+      ? [row.message_id, row.role, row.message, row.swipe_id ?? null, row.swipes ?? null, ownedData(row.data)] : row;
     const sourceKey = rows => JSON.stringify([(rows || []).length, ...(rows || []).slice(-2).map(pick)]);
     if (!options.preserveData && !options.npcOnly && !options.itemOnly && !options.skipDynamicStatus) {
       const guard = modules['cryptLord.dynamicStatus']?.createGuard?.(options.guard);
@@ -337,9 +357,10 @@
     if (options.preserveData) await options.onWriteAttempt?.(clone(next));
     if (options.guard && !options.guard()) throw new DOMException('楼层保存已取消', 'AbortError');
     guardDynamicSource(result, options.guard);
-    await hostApi.setChatMessages([{ message_id: messageId, message: String(message), data: next }], { refresh: 'affected' });
+    const dataToSave = preserveExternalData(next, current?.data);
+    await hostApi.setChatMessages([{ message_id: messageId, message: String(message), data: dataToSave }], { refresh: 'affected' });
     notifyCollectionGrowth(messageId);
-    return clone(next);
+    return clone(dataToSave);
   }
 
   async function writeAssistantData(messageId, data, refresh = 'affected', beforeWrite, guard, options = {}) {
@@ -349,7 +370,7 @@
     const target = clone((await hostApi.getChatMessages(String(messageId)))?.find(row => row.message_id === messageId));
     if (target?.role !== 'assistant') throw new Error(`[${KEY}] 只能编辑真实 assistant 楼层`);
     const pickWorldRow = row => row && typeof row === 'object'
-      ? [row.message_id, row.role, row.message, row.swipe_id ?? null, row.swipes ?? null, row.data] : row;
+      ? [row.message_id, row.role, row.message, row.swipe_id ?? null, row.swipes ?? null, ownedData(row.data)] : row;
     const worldSourceKey = rows => JSON.stringify([(rows || []).length, ...(rows || []).slice(-2).map(pickWorldRow)]);
     const worldRange = modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || '0-{{lastMessageId}}';
     const worldRevision = !options.itemOnly && (!options.skipWorldSettlement && modules['cryptLord.nativeSettlement']?.prepare ||
@@ -365,7 +386,7 @@
     ].map(key => [key, modules[key]]));
     const previous = options.preparedWrite && preparedWrites.get(options.preparedWrite);
     if (options.preparedWrite && (!previous || previous.messageId !== messageId ||
-      JSON.stringify(previous.target) !== JSON.stringify(target) || previous.input !== JSON.stringify(data) ||
+      JSON.stringify(pickWorldRow(previous.target)) !== JSON.stringify(pickWorldRow(target)) || previous.input !== JSON.stringify(data) ||
       Object.entries(previous.dependencies).some(([key, service]) => modules[key] !== service)))
       throw Error('原生派生保存凭据或来源已变化，请重新读取');
     const result = previous?.result || await settledData(options.itemOnly ? target.data : data, {
@@ -392,7 +413,7 @@
     if (worldRevision && worldSourceKey(await hostApi.getChatMessages(worldRange, { include_swipes: true })) !== worldRevision)
       throw Error('世界结算来源正文、变量、消息页或末楼已变化，未写入');
     const current = (await hostApi.getChatMessages(String(messageId)))?.find(row => row.message_id === messageId);
-    if (JSON.stringify(current) !== JSON.stringify(target)) throw Error('目标assistant楼层已变化，未覆盖外部修改');
+    if (worldSourceKey([current]) !== worldSourceKey([target])) throw Error('目标assistant楼层已变化，未覆盖外部修改');
     if (options.onWriteAttempt) {
       const receipt = options.preparedWrite || Object.freeze({});
       if (!previous) preparedWrites.set(receipt, { result, target: clone(target), messageId,
@@ -401,9 +422,10 @@
     }
     if (guard && !guard()) throw new DOMException('楼层保存已取消', 'AbortError');
     guardDynamicSource(result, guard);
-    await hostApi.setChatMessages([{ message_id: messageId, data: next }], { refresh });
+    const dataToSave = preserveExternalData(next, current?.data);
+    await hostApi.setChatMessages([{ message_id: messageId, data: dataToSave }], { refresh });
     notifyCollectionGrowth(messageId);
-    return clone(next);
+    return clone(dataToSave);
   }
 
   async function restoreVariableTag(messageId) {
