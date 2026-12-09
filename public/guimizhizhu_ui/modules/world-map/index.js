@@ -348,7 +348,7 @@
     }, { passive: false });
     listen(win(), 'resize', syncViewport);
     listen(win(), 'scroll', syncViewport, { passive: true });
-    const observer = new (win().ResizeObserver)(layout);
+    const observer = new (win().ResizeObserver)(() => layout());
     observer.observe(viewport);
     state.cleanup.push(() => observer.disconnect());
     for (const target of new Set([window, win()])) listen(target, 'cryptLord:variables-updated', () => { if (opened()) void refresh(); });
@@ -408,6 +408,10 @@
     dispose() {
       close();
       state.disposed = true;
+      if (state.rafPan !== null) win().cancelAnimationFrame(state.rafPan);
+      if (state.rafCollide !== null) win().cancelAnimationFrame(state.rafCollide);
+      state.rafPan = null;
+      state.rafCollide = null;
       state.cleanup.splice(0).forEach(stop => stop());
       state.mask?.remove();
       state.mask = null;
