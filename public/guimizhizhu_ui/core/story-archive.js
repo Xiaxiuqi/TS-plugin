@@ -38,7 +38,7 @@
   }
   function enqueue(run) { const task = queue.then(run); queue = task.catch(() => {}); return task; }
   function normalize(value) {
-    if (value === undefined) return { version: 1, journeyAutomatic: true, novelAutomatic: false, index: 1 };
+    if (value === undefined) return { version: 1, journeyAutomatic: false, novelAutomatic: false, index: 1 };
     if (!record(value) || value.version !== 1 || typeof value.journeyAutomatic !== 'boolean' ||
       typeof value.novelAutomatic !== 'boolean' || !Number.isSafeInteger(value.index) || value.index < 1)
       throw Error('剧情归档配置损坏，请检查脚本变量');
@@ -272,13 +272,13 @@
   }
   async function prepareTurn(guard, type = 'normal') {
     const token = epoch, host = await hostApi();
+    const config = await settings(host, guard, token);
+    // Disabled archival never needs a worldbook read or a floor snapshot.
+    if (!config.config.journeyAutomatic && !config.config.novelAutomatic) return null;
     const reader = modules['cryptLord.nativeFloorSource'], native = await reader.read(guard);
     const before = native.rows, pages = native.swipes;
     check(guard, token);
     if (!Array.isArray(before) || !Array.isArray(pages)) throw Error('归档生成来源不可读取');
-    const config = await settings(host, guard, token);
-    // Disabled archival never needs a worldbook read or a new model request.
-    if (!config.config.journeyAutomatic && !config.config.novelAutomatic) return null;
     const identity = await binding(host, guard, token);
     const entries = await host.getWorldbook(identity.character.primary);
     check(guard, token);
