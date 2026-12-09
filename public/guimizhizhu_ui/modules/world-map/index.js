@@ -11,7 +11,8 @@
   const freshViews = () => ({ main: { x: 0, y: 0, scale: 1 }, shenqi: { x: 0, y: 0, scale: 1 } });
   const state = { mask: null, dialog: null, viewport: null, stage: null, image: null, overlay: null,
     result: null, map: 'main', views: freshViews(), data: null, stat: null, source: '', sequence: 0,
-    disposed: false, cleanup: [], drag: null, focus: null, imageState: {}, secondAspect: .5135, generating: false };
+    disposed: false, cleanup: [], drag: null, focus: null, imageState: {}, secondAspect: .5135, generating: false,
+    lastFitted: 0, lastAspect: 0, lastCollisionScale: null, rafPan: null, rafCollide: null };
   const doc = () => host.getHost()?.document || window.document;
   const win = () => doc().defaultView || window;
   const opened = () => !state.disposed && state.mask?.dataset.open === 'true';
@@ -58,7 +59,8 @@
       state.imageState[map] = success ? 'loaded' : 'error';
       if (success && map === 'shenqi') state.secondAspect = image.naturalHeight / image.naturalWidth;
       imageMessage();
-      layout();
+      state.lastCollisionScale = null;
+    layout();
     };
     image.addEventListener('load', () => finish(true));
     image.addEventListener('error', () => finish(false));
@@ -68,19 +70,57 @@
     image.src = service.images[map];
     imageMessage();
   }
-  function layout() {
-    if (!state.viewport || !opened()) return;
-    const width = state.viewport.clientWidth, height = state.viewport.clientHeight;
-    const aspect = state.map === 'main' ? service.yScale : state.secondAspect;
-    const fitted = Math.min(width, height / aspect);
-    state.stage.style.width = `${fitted}px`;
-    state.stage.style.height = `${fitted * aspect}px`;
+  function runCollisionCheck() {
+    if (!state.overlay || !opened()) return;
+    const labels = [];
+    for (const selector of ['.crypt-lord-world-map__player-label', '.crypt-lord-world-map__landmark-label', '.crypt-lord-world-map__region-label']) {
+      for (const text of state.overlay.querySelectorAll(selector)) {
+        text.style.visibility = '';
+        labels.push(text);
+      }
+    }
+    const rects = labels.map(text => text.getBoundingClientRect());
+    const occupied = [];
+    const toHide = [];
+    for (let i = 0; i < labels.length; i++) {
+      const rect = rects[i];
+      if (!rect.width && !rect.height) continue;
+      if (occupied.some(other => rect.left < other.right + 2 && rect.right > other.left - 2 &&
+        rect.top < other.bottom + 2 && rect.bottom > other.top - 2)) toHide.push(labels[i]);
+      else occupied.push(rect);
+    }
+    for (const text of toHide) text.style.visibility = 'hidden';
+  }
+  function scheduleCollisionCheck() {
+    if (state.rafCollide !== null) return;
+    state.rafCollide = win().requestAnimationFrame(() => {
+      state.rafCollide = null;
+      runCollisionCheck();
+    });
+  }
+  function applyStageTransform(width, height, fitted, aspect) {
     const view = state.views[state.map];
     const maxX = Math.max(0, (fitted * view.scale + width) / 2 - 40);
     const maxY = Math.max(0, (fitted * aspect * view.scale + height) / 2 - 40);
     view.x = Math.max(-maxX, Math.min(maxX, view.x));
     view.y = Math.max(-maxY, Math.min(maxY, view.y));
     state.stage.style.transform = `translate(-50%, -50%) translate(${view.x}px, ${view.y}px) scale(${view.scale})`;
+  }
+  function layout(panOnly = false) {
+    if (!state.viewport || !opened()) return;
+    const width = state.viewport.clientWidth, height = state.viewport.clientHeight;
+    const aspect = state.map === 'main' ? service.yScale : state.secondAspect;
+    const fitted = Math.min(width, height / aspect);
+    if (state.lastFitted !== fitted || state.lastAspect !== aspect) {
+      state.lastFitted = fitted;
+      state.lastAspect = aspect;
+      state.stage.style.width = `${fitted}px`;
+      state.stage.style.height = `${fitted * aspect}px`;
+      state.lastCollisionScale = null;
+    }
+    applyStageTransform(width, height, fitted, aspect);
+    if (panOnly) return;
+    const view = state.views[state.map];
     const lod = service.lod(view.scale);
     state.stage.style.setProperty('--map-inverse-scale', String(lod.inverseScale));
     state.stage.dataset.regions = String(lod.regions);
@@ -89,17 +129,9 @@
     state.mask.querySelector('[data-map-scale]').textContent = `${Math.round(view.scale * 100)}%`;
     state.mask.querySelector('[aria-label="缩小地图"]').disabled = service.zoom(view.scale, -.2) === view.scale;
     state.mask.querySelector('[aria-label="放大地图"]').disabled = service.zoom(view.scale, .2) === view.scale;
-    // Keep the player's label first; omit lower-priority labels only where they collide.
-    const occupied = [];
-    for (const selector of ['.crypt-lord-world-map__player-label', '.crypt-lord-world-map__landmark-label', '.crypt-lord-world-map__region-label']) {
-      for (const text of state.overlay.querySelectorAll(selector)) {
-        text.style.visibility = '';
-        if (!text.getClientRects().length) continue;
-        const rect = text.getBoundingClientRect();
-        if (occupied.some(other => rect.left < other.right + 2 && rect.right > other.left - 2 &&
-          rect.top < other.bottom + 2 && rect.bottom > other.top - 2)) text.style.visibility = 'hidden';
-        else occupied.push(rect);
-      }
+    if (state.lastCollisionScale !== view.scale) {
+      state.lastCollisionScale = view.scale;
+      scheduleCollisionCheck();
     }
   }
   function zoom(delta, point) {
@@ -111,6 +143,7 @@
       view.x = x - (x - view.x) * view.scale / old;
       view.y = y - (y - view.y) * view.scale / old;
     }
+    state.lastCollisionScale = null;
     layout();
   }
   function svg(tag, attrs) {
@@ -152,6 +185,7 @@
       point.append(node('span', 'crypt-lord-world-map__player-label', player.label));
       state.overlay.append(point);
     }
+    state.lastCollisionScale = null;
     layout();
   }
   function select(map) {
@@ -164,6 +198,7 @@
     });
     if (changed || !state.image) loadImage();
     renderOverlay();
+    state.lastCollisionScale = null;
     layout();
   }
   async function refresh() {
@@ -209,6 +244,7 @@
       state.dialog.style.left = `${Math.max(8, Math.min(parseFloat(state.dialog.style.left), view.innerWidth - state.dialog.offsetWidth - 8))}px`;
       state.dialog.style.top = `${Math.max(8, Math.min(parseFloat(state.dialog.style.top), view.innerHeight - state.dialog.offsetHeight - 8))}px`;
     }
+    state.lastCollisionScale = null;
     layout();
   }
   function listen(target, name, fn, options) {
@@ -293,7 +329,15 @@
         const drag = state.drag;
         if (!drag || drag.type !== type || drag.pointer !== event.pointerId) return;
         const x = drag.left + event.clientX - drag.x, y = drag.top + event.clientY - drag.y;
-        if (type === 'map') { Object.assign(state.views[state.map], { x, y }); layout(); }
+        if (type === 'map') {
+          Object.assign(state.views[state.map], { x, y });
+          if (state.rafPan === null) {
+            state.rafPan = win().requestAnimationFrame(() => {
+              state.rafPan = null;
+              layout(true);
+            });
+          }
+        }
         else { dialog.style.left = `${x}px`; dialog.style.top = `${y}px`; dialog.style.transform = 'none'; syncViewport(); }
       });
       for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(surface, name, () => { state.drag = null; });
