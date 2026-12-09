@@ -222,11 +222,6 @@
       validate: api => validateMethods('cryptLord.characterExtraction', api, ['status', 'readConfig', 'saveConfig', 'beginConfig', 'prepare', 'begin', 'commit', 'prepareTurn', 'completeTurn', 'dispose']),
     },
     {
-      path: 'core/story-archive.js',
-      key: 'cryptLord.storyArchive',
-      validate: api => validateMethods('cryptLord.storyArchive', api, ['status', 'readConfig', 'beginConfig', 'saveConfig', 'prepare', 'begin', 'commit', 'prepareTurn', 'completeTurn', 'dispose']),
-    },
-    {
       path: 'core/collection-growth.js',
       key: 'cryptLord.collectionGrowth',
       validate: api => validateMethods('cryptLord.collectionGrowth', api, ['status', 'load', 'saveConfig', 'acknowledge', 'beginConfig', 'beginAcknowledgement', 'observe', 'subscribe', 'dispose']),
