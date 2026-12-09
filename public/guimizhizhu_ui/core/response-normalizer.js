@@ -106,8 +106,19 @@
     return span ? text.slice(span.innerStart, span.innerEnd).trim() : '';
   }
 
+  function expandStoryCards(text) {
+    return String(text ?? '').replace(/<(?:div\b(?=[^>]*\bdata-cl-card\b)|cl-card\b)([^>]*)>/gi, (_, attrs) => {
+      const pick = name => {
+        const m = attrs.match(new RegExp(`\\b(?:data-)?${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i'));
+        return (m?.[1] ?? m?.[2] ?? '').trim();
+      };
+      const parts = [pick('code'), pick('title'), pick('tag'), pick('sub'), pick('chips')].filter(Boolean);
+      return parts.length ? `\n【${parts.join(' · ')}】\n` : '\n';
+    });
+  }
+
   function stripRemainingTags(text) {
-    return text.replace(/<[^>]*>/g, '');
+    return expandStoryCards(text).replace(/<[^>]*>/g, '');
   }
 
   function extractActions(rawText) {

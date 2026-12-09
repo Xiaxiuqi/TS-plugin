@@ -1,0 +1,631 @@
+/*
+ * Story inline cards & Ancient Hermes spell styling.
+ * Follows :root[data-crypt-lord-theme="light"] and dark :root automatically.
+ */
+:root {
+  --cl-ss-news-bg: #23201b;
+  --cl-ss-news-ink: #e5dccd;
+  --cl-ss-news-sub: #a89d8b;
+  --cl-ss-news-rule: #8d7a5c;
+  --cl-ss-news-accent: #cfa86b;
+
+  --cl-ss-let-bg: #25211b;
+  --cl-ss-let-line: rgba(190, 162, 112, 0.12);
+  --cl-ss-let-border: rgba(190, 162, 112, 0.34);
+  --cl-ss-let-ink: #e6dccb;
+  --cl-ss-let-title: #d6b67c;
+  --cl-ss-let-fold: #171b1f;
+
+  --cl-ss-dan-bg: linear-gradient(155deg, #2a1c1c 0%, #1d1314 100%);
+  --cl-ss-dan-border: #b5655e;
+  --cl-ss-dan-ink: #eedcd9;
+  --cl-ss-dan-title: #e39b94;
+  --cl-ss-dan-stripe: rgba(181, 101, 94, 0.18);
+
+  --cl-ss-exp-bg: linear-gradient(160deg, #1d2624 0%, #151c1a 100%);
+  --cl-ss-exp-border: #6b9184;
+  --cl-ss-exp-ink: #dbe5e1;
+  --cl-ss-exp-title: #92bfb0;
+  --cl-ss-exp-sub: #8ba69d;
+
+  --cl-ss-spell-ink: #c6b0e8;
+  --cl-ss-spell-ruby: #b5a795;
+  --cl-ss-spell-ring: rgba(180, 152, 224, 0.28);
+  --cl-ss-spell-glow: 0 0 10px rgba(176, 146, 224, 0.36);
+
+  --cl-ss-pot-bg: linear-gradient(145deg, hsl(var(--pw-h, 266) var(--pw-s-dark, 26%) 18.5%) 0%, hsl(var(--pw-h, 266) var(--pw-s-dark, 24%) 13.5%) 100%);
+  --cl-ss-pot-border: hsla(var(--pw-h, 266), calc(var(--pw-s, 26%) + 6%), 68%, 0.34);
+  --cl-ss-pot-inner: hsla(var(--pw-h, 266), calc(var(--pw-s, 26%) + 6%), 70%, 0.15);
+  --cl-ss-pot-aura: hsla(var(--pw-h, 266), calc(var(--pw-s, 26%) + 10%), 60%, 0.18);
+  --cl-ss-pot-icon-bg: radial-gradient(circle at 35% 30%, hsl(var(--pw-h, 266) var(--pw-s, 26%) 27%), hsl(var(--pw-h, 266) var(--pw-s, 26%) 16%));
+  --cl-ss-pot-chip-bg: hsla(var(--pw-h, 266), calc(var(--pw-s, 26%) + 4%), 68%, 0.10);
+  --cl-ss-pot-chip-border: hsla(var(--pw-h, 266), calc(var(--pw-s, 26%) + 4%), 68%, 0.24);
+  --cl-ss-pot-main-bg: hsla(var(--pw-h, 266), calc(var(--pw-s, 26%) + 8%), 64%, 0.19);
+  --cl-ss-pot-text: hsl(var(--pw-h, 266) 14% 87%);
+  --cl-ss-pot-sub: hsl(var(--pw-h, 266) 12% 72%);
+  --cl-ss-pot-accent: hsl(var(--pw-h, 266) var(--pw-s-accent, 34%) 74%);
+  --cl-ss-pot-title: hsl(var(--pw-h, 266) var(--pw-s-title, 30%) 88%);
+  --cl-ss-pot-shadow: 0 6px 20px rgba(0, 0, 0, 0.38), inset 0 0 20px hsla(var(--pw-h, 266), 36%, 52%, 0.10);
+}
+
+:root[data-crypt-lord-theme="light"] {
+  --cl-ss-news-bg: #f1e9d8;
+  --cl-ss-news-ink: #29231b;
+  --cl-ss-news-sub: #6a5f4e;
+  --cl-ss-news-rule: #574a37;
+  --cl-ss-news-accent: #7a4b22;
+
+  --cl-ss-let-bg: #faf5e8;
+  --cl-ss-let-line: rgba(140, 118, 84, 0.16);
+  --cl-ss-let-border: rgba(145, 116, 70, 0.42);
+  --cl-ss-let-ink: #382f24;
+  --cl-ss-let-title: #694923;
+  --cl-ss-let-fold: #f6f2ea;
+
+  --cl-ss-dan-bg: linear-gradient(155deg, #f6ecea 0%, #ede0de 100%);
+  --cl-ss-dan-border: #8c403a;
+  --cl-ss-dan-ink: #3b201e;
+  --cl-ss-dan-title: #7f2d27;
+  --cl-ss-dan-stripe: rgba(140, 64, 58, 0.12);
+
+  --cl-ss-exp-bg: linear-gradient(160deg, #e7ece9 0%, #dae3de 100%);
+  --cl-ss-exp-border: #5a746a;
+  --cl-ss-exp-ink: #24332d;
+  --cl-ss-exp-title: #2f5447;
+  --cl-ss-exp-sub: #526b61;
+
+  --cl-ss-spell-ink: #564173;
+  --cl-ss-spell-ruby: #736454;
+  --cl-ss-spell-ring: rgba(102, 78, 138, 0.24);
+  --cl-ss-spell-glow: 0 0 8px rgba(108, 84, 145, 0.18);
+
+  --cl-ss-pot-bg: linear-gradient(145deg, hsl(var(--pw-h, 266) var(--pw-s, 26%) 95.5%) 0%, hsl(var(--pw-h, 266) var(--pw-s-alt, 20%) 91.5%) 100%);
+  --cl-ss-pot-border: hsla(var(--pw-h, 266), calc(var(--pw-s, 26%) + 8%), 38%, 0.36);
+  --cl-ss-pot-inner: hsla(var(--pw-h, 266), calc(var(--pw-s, 26%) + 6%), 42%, 0.16);
+  --cl-ss-pot-aura: hsla(var(--pw-h, 266), calc(var(--pw-s, 26%) + 10%), 52%, 0.14);
+  --cl-ss-pot-icon-bg: radial-gradient(circle at 35% 30%, hsl(var(--pw-h, 266) var(--pw-s, 26%) 98%), hsl(var(--pw-h, 266) var(--pw-s, 26%) 89%));
+  --cl-ss-pot-chip-bg: hsla(var(--pw-h, 266), calc(var(--pw-s, 26%) + 4%), 46%, 0.07);
+  --cl-ss-pot-chip-border: hsla(var(--pw-h, 266), calc(var(--pw-s, 26%) + 6%), 42%, 0.22);
+  --cl-ss-pot-main-bg: hsla(var(--pw-h, 266), calc(var(--pw-s, 26%) + 8%), 46%, 0.14);
+  --cl-ss-pot-text: hsl(var(--pw-h, 266) 16% 22%);
+  --cl-ss-pot-sub: hsl(var(--pw-h, 266) 14% 38%);
+  --cl-ss-pot-accent: hsl(var(--pw-h, 266) var(--pw-s-accent-light, 34%) 34%);
+  --cl-ss-pot-title: hsl(var(--pw-h, 266) var(--pw-s-title-light, 32%) 23%);
+  --cl-ss-pot-shadow: 0 4px 14px hsla(var(--pw-h, 266), 20%, 28%, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+[data-crypt-lord-story-source] { display: none !important; }
+
+.crypt-lord-story-mount {
+  box-sizing: border-box;
+  margin: 14px 0;
+  max-width: 100%;
+  letter-spacing: 0;
+}
+.crypt-lord-story-mount * { box-sizing: border-box; }
+.crypt-lord-story-mount mark,
+.crypt-lord-story-mount .cl-story-hl {
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  padding: 0 3px;
+  border-radius: 2px;
+}
+
+/* 1. 报刊专栏 / 街头见闻 */
+.cl-story-news {
+  padding: 12px 16px 14px;
+  background: var(--cl-ss-news-bg);
+  color: var(--cl-ss-news-ink);
+  border-top: 3px double var(--cl-ss-news-rule);
+  border-bottom: 3px double var(--cl-ss-news-rule);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+}
+.cl-story-news__kicker {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  color: var(--cl-ss-news-sub);
+  padding-bottom: 5px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--cl-ss-news-rule);
+}
+.cl-story-news__title {
+  font-family: "Georgia", "Noto Serif SC", "Songti SC", serif;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.4;
+  color: var(--cl-ss-news-ink);
+}
+.cl-story-news__sub {
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-style: italic;
+  color: var(--cl-ss-news-sub);
+}
+.cl-story-news__body {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.72;
+}
+.cl-story-news__dropcap {
+  float: left;
+  font-family: "Georgia", "Songti SC", serif;
+  font-size: 32px;
+  line-height: 0.9;
+  padding: 3px 7px 0 0;
+  font-weight: 700;
+  color: var(--cl-ss-news-accent);
+}
+.cl-story-news mark,
+.cl-story-news .cl-story-hl {
+  color: var(--cl-ss-news-accent);
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+}
+
+/* 2. 魔药 / 非凡特性（传统对称炼金星盘 vs 外神非对称旋转星轨） */
+@keyframes cl-story-star-drift {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.42; }
+  50% { transform: translate(-5px, 4px) scale(1.06); opacity: 0.72; }
+}
+@keyframes cl-story-astro-breathe {
+  0%, 100% { transform: rotate(0deg) scale(1); opacity: 0.13; }
+  50% { transform: rotate(15deg) scale(1.03); opacity: 0.2; }
+}
+@keyframes cl-story-outer-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.cl-story-potion {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 18px;
+  background: var(--cl-ss-pot-bg);
+  color: var(--cl-ss-pot-text);
+  border: 1px solid var(--cl-ss-pot-border);
+  clip-path: polygon(13px 0, calc(100% - 13px) 0, 100% 13px, 100% calc(100% - 13px), calc(100% - 13px) 100%, 13px 100%, 0 calc(100% - 13px), 0 13px);
+  box-shadow: var(--cl-ss-pot-shadow);
+}
+.cl-story-potion::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid var(--cl-ss-pot-inner);
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+  pointer-events: none;
+}
+.cl-story-potion::after {
+  content: "";
+  position: absolute;
+  right: -24px;
+  top: -24px;
+  width: 170px;
+  height: 170px;
+  background: radial-gradient(circle, var(--cl-ss-pot-aura) 0%, transparent 66%);
+  pointer-events: none;
+  animation: cl-story-star-drift 5.5s ease-in-out infinite;
+}
+.cl-story-potion__corners {
+  position: absolute;
+  inset: 7px;
+  pointer-events: none;
+  color: var(--cl-ss-pot-accent);
+  opacity: 0.48;
+}
+.cl-story-potion__corners span {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.cl-story-potion__corners span:nth-child(1) { top: 0; left: 0; }
+.cl-story-potion__corners span:nth-child(2) { top: 0; right: 0; }
+.cl-story-potion__corners span:nth-child(3) { bottom: 0; left: 0; }
+.cl-story-potion__corners span:nth-child(4) { bottom: 0; right: 0; }
+
+.cl-story-potion__astrolabe {
+  position: absolute;
+  right: -18px;
+  top: -18px;
+  width: 144px;
+  height: 144px;
+  color: var(--cl-ss-pot-accent);
+  opacity: 0.14;
+  pointer-events: none;
+  animation: cl-story-astro-breathe 18s ease-in-out infinite;
+}
+.cl-story-potion__cosmos {
+  display: none;
+  position: absolute;
+  right: -28px;
+  top: -28px;
+  width: 158px;
+  height: 158px;
+  color: var(--cl-ss-pot-accent);
+  opacity: 0.16;
+  pointer-events: none;
+}
+.cl-story-potion--outer {
+  clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 20px 100%, 0 calc(100% - 20px));
+  border-width: 1px 2px 1px 3px;
+}
+.cl-story-potion--outer::before {
+  border-style: dashed;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+}
+.cl-story-potion--outer .cl-story-potion__corners,
+.cl-story-potion--outer .cl-story-potion__astrolabe { display: none; }
+.cl-story-potion--outer .cl-story-potion__cosmos {
+  display: block;
+  animation: cl-story-outer-spin 42s linear infinite;
+}
+
+.cl-story-potion__top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 13px;
+}
+.cl-story-potion__icon {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid var(--cl-ss-pot-border);
+  background: var(--cl-ss-pot-icon-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--cl-ss-pot-accent);
+  box-shadow: 0 0 0 3px var(--cl-ss-pot-chip-bg);
+}
+.cl-story-potion:not(.cl-story-potion--outer) .cl-story-potion__icon::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1px dotted var(--cl-ss-pot-border);
+  pointer-events: none;
+}
+.cl-story-potion--outer .cl-story-potion__icon {
+  border-style: dashed;
+  border-radius: 38% 62% 55% 45% / 48% 42% 58% 52%;
+}
+.cl-story-potion__head-text { min-width: 0; flex: 1; }
+.cl-story-potion__title {
+  font-family: "Georgia", "Noto Serif SC", serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--cl-ss-pot-title);
+}
+.cl-story-potion__sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--cl-ss-pot-accent);
+  margin-top: 2px;
+}
+.cl-story-potion__badge {
+  margin-left: auto;
+  padding: 2px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--cl-ss-pot-accent);
+  border: 1px solid var(--cl-ss-pot-chip-border);
+  background: var(--cl-ss-pot-chip-bg);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.cl-story-potion--outer .cl-story-potion__badge {
+  border-style: dashed;
+  border-radius: 0;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  padding: 2px 11px;
+}
+.cl-story-potion__chips {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.cl-story-potion__chip {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--cl-ss-pot-chip-bg);
+  border: 1px solid var(--cl-ss-pot-chip-border);
+  color: var(--cl-ss-pot-text);
+}
+.cl-story-potion__chip--main {
+  background: var(--cl-ss-pot-main-bg);
+  border-color: var(--cl-ss-pot-accent);
+  color: var(--cl-ss-pot-title);
+  font-weight: 700;
+}
+.cl-story-potion--outer .cl-story-potion__chip {
+  border-radius: 0;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  padding: 3px 12px;
+}
+.cl-story-potion__body {
+  position: relative;
+  z-index: 1;
+  margin-top: 10px;
+  font-size: 13.5px;
+  line-height: 1.68;
+  color: var(--cl-ss-pot-sub);
+}
+.cl-story-potion mark,
+.cl-story-potion .cl-story-hl {
+  color: var(--cl-ss-pot-title);
+  background: var(--cl-ss-pot-main-bg);
+}
+
+/* 3. 火漆密函 / 书信 */
+.cl-story-letter {
+  position: relative;
+  padding: 18px 22px 20px;
+  background-color: var(--cl-ss-let-bg);
+  background-image:
+    linear-gradient(135deg, transparent 16px, var(--cl-ss-let-bg) 16px),
+    repeating-linear-gradient(to bottom, transparent 0, transparent 26px, var(--cl-ss-let-line) 26px, var(--cl-ss-let-line) 27px);
+  color: var(--cl-ss-let-ink);
+  border: 1px solid var(--cl-ss-let-border);
+  border-radius: 2px 14px 2px 2px;
+  box-shadow: 0 5px 18px rgba(48, 34, 14, 0.08);
+}
+.cl-story-letter::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 24px;
+  height: 24px;
+  background: linear-gradient(225deg, var(--cl-ss-let-fold) 48%, rgba(120, 92, 48, 0.22) 50%, rgba(255, 250, 235, 0.55) 100%);
+  border-bottom-left-radius: 4px;
+  pointer-events: none;
+}
+.cl-story-letter__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding-right: 18px;
+  font-family: "Georgia", "Noto Serif SC", serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--cl-ss-let-title);
+  line-height: 27px;
+}
+.cl-story-letter__sub {
+  font-size: 12px;
+  font-weight: 400;
+  font-style: italic;
+  opacity: 0.78;
+}
+.cl-story-letter__body {
+  margin-top: 4px;
+  padding-right: 54px;
+  font-family: "KaiTi", "STKaiti", "Georgia", serif;
+  font-size: 15px;
+  line-height: 27px;
+}
+.cl-story-letter mark,
+.cl-story-letter .cl-story-hl {
+  color: var(--cl-ss-let-title);
+  background: rgba(145, 116, 70, 0.14);
+}
+.cl-story-letter__wax {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  width: 44px;
+  height: 44px;
+  border-radius: 47% 53% 49% 51% / 51% 46% 54% 49%;
+  background: radial-gradient(circle at 32% 30%, #ad433a 0%, #7d231c 68%, #54140f 100%);
+  box-shadow: 0 3px 8px rgba(70, 12, 8, 0.35), inset 0 2px 3px rgba(255, 190, 180, 0.28), inset 0 -2px 4px rgba(40, 4, 2, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #f0cfc7;
+  font-family: "Georgia", serif;
+  font-size: 13px;
+  font-weight: 700;
+  transform: rotate(-8deg);
+  pointer-events: none;
+}
+
+/* 4. 危险 / 封印物警示 */
+@keyframes cl-story-danger-pulse {
+  0%, 100% { border-color: var(--cl-ss-dan-border); }
+  50% { border-color: rgba(185, 86, 78, 0.8); }
+}
+.cl-story-danger {
+  background: var(--cl-ss-dan-bg);
+  color: var(--cl-ss-dan-ink);
+  border: 1px solid var(--cl-ss-dan-border);
+  border-radius: 4px;
+  overflow: hidden;
+  animation: cl-story-danger-pulse 2.6s ease-in-out infinite;
+}
+.cl-story-danger__tape {
+  height: 7px;
+  background: repeating-linear-gradient(-45deg, var(--cl-ss-dan-border) 0, var(--cl-ss-dan-border) 7px, transparent 7px, transparent 14px);
+  opacity: 0.62;
+}
+.cl-story-danger__inner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.cl-story-danger__mark {
+  flex: none;
+  min-width: 44px;
+  padding: 7px 9px;
+  border: 1px solid var(--cl-ss-dan-border);
+  background: var(--cl-ss-dan-stripe);
+  font-family: ui-monospace, monospace;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--cl-ss-dan-title);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.25;
+}
+.cl-story-danger__content { min-width: 0; flex: 1; }
+.cl-story-danger__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+.cl-story-danger__title {
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--cl-ss-dan-title);
+}
+.cl-story-danger__tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--cl-ss-dan-title);
+  opacity: 0.85;
+}
+.cl-story-danger__sub {
+  margin-top: 2px;
+  font-size: 12px;
+  opacity: 0.82;
+}
+.cl-story-danger__body {
+  margin-top: 5px;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+.cl-story-danger mark,
+.cl-story-danger .cl-story-hl {
+  color: var(--cl-ss-dan-title);
+  background: var(--cl-ss-dan-stripe);
+}
+
+/* 5. 探索 / 遗迹石刻铭文 */
+.cl-story-explore {
+  padding: 14px 20px;
+  background: var(--cl-ss-exp-bg);
+  color: var(--cl-ss-exp-ink);
+  border-radius: 18px 18px 6px 6px;
+  border: 1px solid var(--cl-ss-exp-border);
+  box-shadow: inset 0 0 0 3px var(--cl-ss-exp-bg), inset 0 0 0 4px rgba(100, 130, 120, 0.3), 0 4px 12px rgba(0, 0, 0, 0.06);
+  text-align: center;
+}
+.cl-story-explore__ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  color: var(--cl-ss-exp-sub);
+}
+.cl-story-explore__ornament::before,
+.cl-story-explore__ornament::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, transparent, var(--cl-ss-exp-border), transparent);
+}
+.cl-story-explore__title {
+  margin-top: 6px;
+  font-family: "Georgia", "Noto Serif SC", serif;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--cl-ss-exp-title);
+}
+.cl-story-explore__sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--cl-ss-exp-sub);
+}
+.cl-story-explore__body {
+  margin-top: 8px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  text-align: left;
+}
+.cl-story-explore mark,
+.cl-story-explore .cl-story-hl {
+  color: var(--cl-ss-exp-title);
+  background: rgba(90, 116, 106, 0.16);
+}
+
+/* 6. 古赫密斯语咒语 */
+@keyframes cl-story-spell-shimmer {
+  0%, 100% { filter: brightness(0.95); }
+  50% { filter: brightness(1.08); }
+}
+.cl-story-spell-wrap {
+  position: relative;
+  margin: 14px 0;
+  padding: 14px 18px;
+  text-align: center;
+}
+.cl-story-spell-wrap::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 60px;
+  height: 60px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 1px solid var(--cl-ss-spell-ring);
+  pointer-events: none;
+}
+.cl-story-spell {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  font-family: "STXingkai", "KaiTi", "Georgia", serif;
+  font-size: 22px;
+  line-height: 1.95;
+  color: var(--cl-ss-spell-ink);
+  text-shadow: var(--cl-ss-spell-glow);
+  animation: cl-story-spell-shimmer 2.8s ease-in-out infinite;
+}
+.cl-story-spell rt {
+  font-family: "Microsoft YaHei", sans-serif;
+  font-size: 12px;
+  color: var(--cl-ss-spell-ruby);
+  padding-bottom: 2px;
+}
+
+/* 动画关闭或降级兼容 */
+@media (prefers-reduced-motion: reduce) {
+  .cl-story-potion::after,
+  .cl-story-potion__astrolabe,
+  .cl-story-potion__cosmos,
+  .cl-story-danger,
+  .cl-story-spell {
+    animation: none !important;
+  }
+}
+[data-cl-appearance-motion="off"] .cl-story-potion::after,
+[data-cl-appearance-motion="off"] .cl-story-potion__astrolabe,
+[data-cl-appearance-motion="off"] .cl-story-potion__cosmos,
+[data-cl-appearance-motion="off"] .cl-story-danger,
+[data-cl-appearance-motion="off"] .cl-story-spell {
+  animation: none !important;
+}

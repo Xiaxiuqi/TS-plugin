@@ -91,6 +91,7 @@
     'modules/source-castle/style.css',
     'modules/game-shell/style.css',
     'modules/judgment/style.css',
+    'modules/story-style/style.css',
     'shared/unified-theme.css',
   ];
   const scriptResources = [
@@ -1073,6 +1074,11 @@
       validate: api => validateMethods('cryptLord.judgmentUi', api, ['status', 'mount', 'scanAll', 'beautifyElement', 'dispose']),
     },
     {
+      path: 'modules/story-style/index.js',
+      key: 'cryptLord.storyStyleUi',
+      validate: api => validateMethods('cryptLord.storyStyleUi', api, ['status', 'mount', 'scanAll', 'dispose']),
+    },
+    {
       path: 'modules/game-shell/pathway-panel.js',
       key: 'cryptLord.gameShellPathwayPanel',
       validate: api => validateMethods('cryptLord.gameShellPathwayPanel', api, ['create', 'dispose']),
@@ -1095,6 +1101,7 @@
     { id: 'management', label: '产业、势力、领地与战争', menu: ['industry', 'faction', 'domain'],
       pattern: /^(?:core\/(?:war-sim|war-replay|war-sandbox|domain-campaign|domain-affairs)\.js|modules\/(?:organization-console|domain-console|domain-affairs|domain-campaign|war-replay|war-sandbox)\/)/ },
     { id: 'judgment', label: '判定美化', menu: [], pattern: /^(?:core\/judgment-state\.js|modules\/judgment\/)/ },
+    { id: 'story-style', label: '正文卡片美化', menu: [], pattern: /^modules\/story-style\// },
     { id: 'divination', label: '占卜系统', menu: ['divination'], pattern: /^(?:core\/divination-(?:presets|state)\.js|modules\/divination\/)/ },
     { id: 'detective', label: '事件真相', menu: ['detective'], pattern: /^(?:core\/detective-(?:rules|state)\.js|modules\/detective-case\/)/ },
     { id: 'quick-romance', label: '快速色色', menu: ['quick-romance'], pattern: /^(?:core\/quick-romance-(?:presets|state)\.js|modules\/quick-romance\/)/ },
