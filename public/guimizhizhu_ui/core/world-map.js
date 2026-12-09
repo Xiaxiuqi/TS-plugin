@@ -73,31 +73,30 @@
    * @param {Array} polygon - 目标多边形顶点
    */
   getClampedPointToPolygon: (point, polygon) => {
-  const x = point.x;
-  const y = point.y;
-  const xs = polygon.map(p => p.x);
-  const ys = polygon.map(p => p.y);
-  const minX = Math.min(...xs);
-  const maxX = Math.max(...xs);
-  const minY = Math.min(...ys);
-  const maxY = Math.max(...ys);
-
-  // 情况1：点在x范围外 → 修正到x边界，y保持原比例
-  if (x < minX || x > maxX) {
-    const targetX = x < minX ? minX : maxX;
-    const yRatio = (y - minY) / (maxY - minY) || 0.5;
-    const targetY = minY + yRatio * (maxY - minY);
-    return { x: targetX, y: targetY };
+  if (!Array.isArray(polygon) || polygon.length < 3) return { x: point.x, y: point.y };
+  if (geometry.isPointInPolygon(point, polygon)) return { x: point.x, y: point.y };
+  const px = Number(point.x) || 0, py = Number(point.y) || 0;
+  let bestDistSq = Infinity, bestX = px, bestY = py;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const ax = polygon[j].x, ay = polygon[j].y;
+    const bx = polygon[i].x, by = polygon[i].y;
+    const dx = bx - ax, dy = by - ay;
+    const lenSq = dx * dx + dy * dy;
+    const t = lenSq > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lenSq)) : 0;
+    const cx = ax + t * dx, cy = ay + t * dy;
+    const distSq = (px - cx) * (px - cx) + (py - cy) * (py - cy);
+    if (distSq < bestDistSq) { bestDistSq = distSq; bestX = cx; bestY = cy; }
   }
-  // 情况2：点在y范围外 → 修正到y边界，x保持原比例
-  if (y < minY || y > maxY) {
-    const targetY = y < minY ? minY : maxY;
-    const xRatio = (x - minX) / (maxX - minX) || 0.5;
-    const targetX = minX + xRatio * (maxX - minX);
-    return { x: targetX, y: targetY };
+  const cx = polygon.reduce((s, p) => s + p.x, 0) / polygon.length;
+  const cy = polygon.reduce((s, p) => s + p.y, 0) / polygon.length;
+  for (const ratio of [0.02, 0.08, 0.2, 0.5, 1]) {
+    const candidate = {
+      x: Math.round((bestX + (cx - bestX) * ratio) * 1000) / 1000,
+      y: Math.round((bestY + (cy - bestY) * ratio) * 1000) / 1000,
+    };
+    if (geometry.isPointInPolygon(candidate, polygon)) return candidate;
   }
-  // 情况3：在范围内 → 直接返回
-  return { x, y };
+  return { x: Math.round(cx * 1000) / 1000, y: Math.round(cy * 1000) / 1000 };
   }
 };
   function locationRules(GameDBManager, GeometryHelper) {
@@ -114,9 +113,30 @@
     isAnotherWorld(region, landmark) {
       return !this.getValidRegions().includes(region) && !this.getValidLandmarks().includes(landmark);
     },
+    // 按地标名称（支持精确或前缀/包含最长匹配）查找地标对象
+    findLandmark(landmarkName, regionName = '') {
+      const text = String(landmarkName || '').trim();
+      const list = GameDBManager.DB.mapData?.landmarks || [];
+      if (!text || !list.length) return null;
+      const exact = list.find(l => l.name === text && (!regionName || l.mainRegionName === regionName)) ||
+        list.find(l => l.name === text);
+      if (exact) return exact;
+      const matches = list
+        .filter(l => l.name && text.includes(l.name) && (!regionName || l.mainRegionName === regionName))
+        .sort((a, b) => b.name.length - a.name.length);
+      if (matches.length) return matches[0];
+      const anyRegion = list.filter(l => l.name && text.includes(l.name)).sort((a, b) => b.name.length - a.name.length);
+      return anyRegion[0] || null;
+    },
+    getLandmarkCoord(landmark) {
+      if (!landmark?.marker) return null;
+      const x = parseFloat(landmark.marker.left), top = parseFloat(landmark.marker.top);
+      if (!Number.isFinite(x) || !Number.isFinite(top)) return null;
+      return { x: Math.round(x * 1000) / 1000, y: Math.round(top * Y_SCALE * 1000) / 1000 };
+    },
     // 根据地标查区域
     getRegionByLandmark(landmarkName) {
-      const landmark = GameDBManager.DB.mapData?.landmarks?.find(l => l.name === landmarkName);
+      const landmark = this.findLandmark(landmarkName);
       if (landmark && landmark.mainRegionName) {
         return GameDBManager.DB.mapData?.mainRegions?.find(r => r.name === landmark.mainRegionName);
       }
@@ -164,7 +184,7 @@
         }
       }
 
-      const anotherWorld = this.isAnotherWorld(currentRegion, currentLandmark);
+      const anotherWorld = !this.findLandmark(currentLandmark) && this.isAnotherWorld(currentRegion, currentLandmark);
 
       // 异世界：不做任何边缘检测，保留玩家输入
       if (anotherWorld) {
@@ -176,11 +196,15 @@
       const targetRegion = GameDBManager.DB.mapData?.mainRegions?.find(r => r.name === currentRegion);
 
       if (targetRegion) {
-        // 如果在已知区域，但坐标出界了，强行拉回到边缘或中心
+        // 如果在已知区域，但坐标出界了，优先按当前地标匹配定位，其次拉回到真实多边形内部边缘
         if (!GeometryHelper.isPointInPolygon(currentCoord, targetRegion.points.outer)) {
-          const clampedPoint = GeometryHelper.getClampedPointToPolygon(currentCoord, targetRegion.points.outer);
+          const matchedLandmark = this.findLandmark(currentLandmark, currentRegion);
+          const landmarkCoord = this.getLandmarkCoord(matchedLandmark);
+          const clampedPoint = landmarkCoord && GeometryHelper.isPointInPolygon(landmarkCoord, targetRegion.points.outer)
+            ? landmarkCoord
+            : GeometryHelper.getClampedPointToPolygon(currentCoord, targetRegion.points.outer);
           statData["当前坐标"] = clampedPoint;
-          console.log(`[地图引擎] 坐标越界，已修正至 ${currentRegion} 边缘:`, clampedPoint);
+          console.log(`[地图引擎] 坐标越界，已修正至 ${matchedLandmark ? matchedLandmark.name : currentRegion}:`, clampedPoint);
           modified = true;
         }
       } else {
