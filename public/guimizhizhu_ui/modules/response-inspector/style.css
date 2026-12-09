@@ -44,11 +44,6 @@
   white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2;
 }
 .crypt-lord-response-inspector [data-inspect-empty] { color: var(--inspect-muted); margin: 0; }
-.crypt-lord-response-inspector [data-inspect-sync-row] { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--inspect-border); }
-.crypt-lord-response-inspector [data-inspect-sync-row][hidden] { display: none; }
-.crypt-lord-response-inspector [data-inspect-sync-row] label { display: flex; gap: 8px; align-items: center; }
-.crypt-lord-response-inspector [data-inspect-index] { width: 72px; }
-.crypt-lord-response-inspector [data-inspect-sync] { width: auto; padding: 0 10px; }
 .crypt-lord-response-inspector [data-inspect-card-row] {
   display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--inspect-border); flex-shrink: 0; flex-wrap: wrap;
 }
@@ -59,21 +54,6 @@
 .crypt-lord-response-inspector [data-inspect-card-row] label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .crypt-lord-response-inspector :is([data-inspect-card-save], [data-inspect-card-recover]) { width: auto; padding: 0 8px; }
 .crypt-lord-response-inspector [data-inspect-card-recover][hidden] { display: none; }
-.crypt-lord-response-inspector [data-inspect-archive-row] {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 8px 16px;
-  border-top: 1px solid var(--inspect-border); flex-shrink: 0; min-width: 0;
-}
-.crypt-lord-response-inspector [data-inspect-archive-row][hidden],
-.crypt-lord-response-inspector [data-inspect-sync-row] label[hidden],
-.crypt-lord-response-inspector [data-inspect-novel-save][hidden],
-.crypt-lord-response-inspector [data-inspect-archive-recover][hidden] { display: none; }
-.crypt-lord-response-inspector [data-inspect-archive-target] {
-  flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; color: var(--inspect-muted);
-}
-.crypt-lord-response-inspector [data-inspect-archive-row] label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.crypt-lord-response-inspector [data-inspect-archive-index] { width: 64px; }
-.crypt-lord-response-inspector [data-inspect-archive-tools] { display: flex; align-items: center; margin-left: auto; }
-.crypt-lord-response-inspector :is([data-inspect-novel-save], [data-inspect-archive-recover]) { width: auto; padding: 0 8px; }
 .crypt-lord-response-inspector details { padding: 6px 16px; border-top: 1px solid var(--inspect-border); max-height: 120px; overflow: auto; flex-shrink: 0; }
 .crypt-lord-response-inspector details pre { padding-top: 8px; }
 .crypt-lord-response-inspector footer { padding: 8px 16px; border-top: 1px solid var(--inspect-border); color: var(--inspect-muted); font-size: 12px; overflow-wrap: anywhere; flex-shrink: 0; }

@@ -33,9 +33,9 @@
     const patches = protocol().tagSpans(variableRaw, 'JSONPatch').filter(span => span.closed);
     const variables = patches.length ? patches.map(span => variableRaw.slice(span.innerStart, span.innerEnd).trim()).join('\n') : variableRaw;
     return { thinking: { narrative, variable, legacy: Boolean(thinking.length) }, novelText: last(clean, 'gametxt'),
-      variables, journey: last(clean, '本周目经历'), characterCard: last(clean, '角色提取') || last(clean, 'CharacterCard'),
+      variables, characterCard: last(clean, '角色提取') || last(clean, 'CharacterCard'),
       itemCard: last(clean, '物品提取'), clues: last(clean, '当前线索'), worldLog: last(clean, 'wlog'),
-      actions: last(clean, 'action'), danmaku: blocks(clean, 'dm').map(block => block.text).filter(Boolean) };
+      actions: last(clean, 'action') };
   }
   async function hash(text) {
     const digest = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text)));

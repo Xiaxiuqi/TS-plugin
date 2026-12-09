@@ -6,15 +6,13 @@
   if (!host || !service) throw Error('提取内容宿主尚未加载');
   if (modules[KEY]) { contract.initializeGlobal(KEY, modules[KEY]); return; }
   const CATEGORIES = [['thinking', '模型思维链', 'brain'], ['variables', '变量变化', 'code'],
-    ['journey', '本周目经历', 'book-open'], ['novelText', '正文', 'align-left'],
-    ['characterCard', '提取角色', 'user'], ['itemCard', '提取物品', 'box'],
+    ['novelText', '正文', 'align-left'], ['characterCard', '提取角色', 'user'], ['itemCard', '提取物品', 'box'],
     ['clues', '当前线索', 'magnifying-glass'], ['worldLog', '世界日志', 'globe'],
-    ['actions', '行动选项', 'list-check'], ['danmaku', '弹幕', 'comments'], ['raw', '完整原文', 'file-lines']];
+    ['actions', '行动选项', 'list-check'], ['raw', '完整原文', 'file-lines']];
   const state = { disposed: false, panel: null, token: 0, epoch: 0, busy: false, loaded: null, selected: null,
     category: 'thinking', model: 'narrative', focus: null, tools: new Map(), timer: null, scanToken: 0,
     cleanups: [], scanning: false, rescan: false, generating: false, observer: null,
-    cardConfig: null, cardTicket: null, cardBusy: false, cardToken: 0, cardPending: null,
-    archiveConfig: null, archiveTicket: null, archiveBusy: false, archiveToken: 0, archivePending: null };
+    cardConfig: null, cardTicket: null, cardBusy: false, cardToken: 0, cardPending: null };
   const doc = () => state.surface?.document || host.getHost()?.document || document, win = () => doc().defaultView || window;
   const openNow = () => Boolean(state.panel && !state.panel.hidden && !state.disposed);
   function surfaceValid() {
@@ -22,8 +20,7 @@
     return surface?.document === state.surface?.document && surface?.window === state.surface?.window &&
       modules['cryptLord.afterNativeHost'] === host && modules['cryptLord.responseInspector'] === service &&
       modules['cryptLord.hostApi'] === state.hostApi && (!state.cardService ||
-        modules['cryptLord.characterExtraction'] === state.cardService) &&
-      (!state.archiveService || modules['cryptLord.storyArchive'] === state.archiveService);
+        modules['cryptLord.characterExtraction'] === state.cardService);
   }
   const active = token => {
     if (!openNow() || token !== state.token) return false;
@@ -31,8 +28,7 @@
     return true;
   };
   function discardCard() {
-    if (state.cardPending && !win().confirm('放弃本次角色保存恢复？已提交的配置或角色不会撤销。')) return false;
-    return !state.archivePending || win().confirm('放弃本次剧情归档恢复？已提交的设置或剧情不会撤销。');
+    return !state.cardPending || win().confirm('放弃本次角色保存恢复？已提交的配置或角色不会撤销。');
   }
   const field = name => state.panel.querySelector(`[data-inspect-${name}]`);
   const clone = value => structuredClone(value);
@@ -53,41 +49,16 @@
     const data = state.loaded.extracted;
     if (state.category === 'thinking') return data.thinking[state.model] || '';
     if (state.category === 'raw') return state.loaded.floor.message || '';
-    if (state.category === 'danmaku') return data.danmaku.join('\n\n');
     return data[state.category] || '';
   }
   function controls() {
     if (!state.panel) return;
-    const busy = state.busy || state.cardBusy || state.archiveBusy, pending = Boolean(state.cardPending || state.archivePending);
+    const busy = state.busy || state.cardBusy, pending = Boolean(state.cardPending);
     state.panel.setAttribute('aria-busy', String(busy));
     field('reload').disabled = busy || state.generating;
     field('floor').disabled = busy || state.generating || pending;
     field('copy').disabled = busy || !currentText();
     field('edit').disabled = busy || !state.loaded || state.generating || pending;
-    field('sync').disabled = busy || !state.loaded?.extracted.journey || state.generating;
-    field('index').disabled = busy || !state.loaded;
-    field('sync-row').hidden = state.category !== 'journey';
-    const archive = modules['cryptLord.storyArchive'];
-    field('index').closest('label').hidden = Boolean(archive);
-    field('archive-row').hidden = !archive || !['journey', 'novelText'].includes(state.category);
-    field('archive-index').disabled = busy || pending || state.generating || !state.archiveConfig?.revision;
-    field('archive-settings').disabled = busy || pending || state.generating || !state.archiveConfig?.revision;
-    for (const [name, key] of [['journey-auto', 'journeyAutomatic'], ['novel-auto', 'novelAutomatic']]) {
-      field(name).disabled = busy || pending || state.generating || !state.archiveConfig?.revision;
-      if (!state.archiveBusy) field(name).checked =
-        (state.archivePending?.config || state.archiveConfig?.config)?.[key] === true;
-    }
-    field('novel-save').hidden = state.category !== 'novelText';
-    field('novel-save').disabled = busy || pending || state.generating || !state.archiveTicket;
-    if (archive) field('sync').disabled = busy || pending || state.generating || !state.archiveTicket;
-    const archivePhase = state.archivePending?.transaction.status().phase;
-    field('archive-recover').hidden = !state.archivePending;
-    field('archive-recover').disabled = busy || state.generating || archivePhase === 'conflict';
-    const archiveLabel = archivePhase === 'uncertain' ? '核对剧情归档' : '重试剧情归档';
-    field('archive-recover').setAttribute('aria-label', archiveLabel); field('archive-recover').title = archiveLabel;
-    field('archive-recover').querySelector('span').textContent = archivePhase === 'uncertain' ? '核对保存' : '重试保存';
-    field('archive-target').textContent = state.archiveTicket ? `「${state.archiveTicket.book}」·「${state.archiveTicket.rows[0].name}」` : '';
-    field('archive-target').title = field('archive-target').textContent;
     field('card-row').hidden = state.category !== 'characterCard';
     if (!state.cardBusy) field('card-auto').checked = state.cardPending?.kind === 'config' ?
       state.cardPending.automatic : state.cardConfig?.config.automatic === true;
@@ -126,27 +97,22 @@
   function setCategory(category, readCharacter = true) {
     if (!CATEGORIES.some(item => item[0] === category)) return;
     if (state.category === category && readCharacter) return;
-    if (state.cardBusy || state.archiveBusy || !discardCard()) return;
+    if (state.cardBusy || !discardCard()) return;
     clearCharacter();
-    clearArchive();
     state.category = category; render(); field('scroll').scrollTop = 0;
     if (readCharacter && category === 'characterCard' && state.loaded && !state.busy) void loadCharacter();
-    if (readCharacter && ['journey', 'novelText'].includes(category) && state.loaded && !state.busy) void loadArchive();
   }
   function clearCharacter() {
     state.cardToken++; state.cardBusy = false; state.cardConfig = null; state.cardTicket = null; state.cardPending = null;
   }
-  function clearArchive() {
-    state.archiveToken++; state.archiveBusy = false; state.archiveConfig = null; state.archiveTicket = null; state.archivePending = null;
-  }
   function invalidate(text) {
-    if (state.cardPending || state.archivePending) { message(`${text}；保存结果仍待处理，可核对或重新读取。`); return; }
-    state.token++; state.busy = false; state.loaded = null; clearCharacter(); clearArchive(); render(); message(text);
+    if (state.cardPending) { message(`${text}；保存结果仍待处理，可核对或重新读取。`); return; }
+    state.token++; state.busy = false; state.loaded = null; clearCharacter(); render(); message(text);
   }
   async function reload() {
-    if (!openNow() || state.busy || state.cardBusy || state.archiveBusy || state.generating) return false;
+    if (!openNow() || state.busy || state.cardBusy || state.generating) return false;
     if (!discardCard()) return false;
-    clearCharacter(); clearArchive();
+    clearCharacter();
     const token = ++state.token; state.busy = true; controls(); message('正在读取原生楼层...');
     try {
       const loaded = await service.load(state.selected, () => active(token));
@@ -164,7 +130,6 @@
       if (active(token)) {
         state.busy = false; controls();
         if (state.loaded && state.category === 'characterCard') void loadCharacter();
-        if (state.loaded && ['journey', 'novelText'].includes(state.category)) void loadArchive();
       }
     }
   }
@@ -237,105 +202,8 @@
     catch (error) { if (guard()) message(`角色保存未完成：${error.message}`); return false; }
     finally { if (guard()) { state.cardBusy = false; controls(); } }
   }
-  async function sync() {
-    if (modules['cryptLord.storyArchive']) return saveStory();
-    if (!state.loaded || state.busy || state.cardBusy || state.archiveBusy || state.generating) return false;
-    const token = state.token, guard = () => active(token), baseline = clone(state.loaded);
-    const index = Number(field('index').value);
-    state.busy = true; controls(); message('正在核对经历同步来源...');
-    try {
-      const editor = await contract.waitGlobalInitialized('cryptLord.nativeEditor', { timeoutMs: 10000 });
-      const loaded = await editor.open(baseline.messageId, guard);
-      if (!guard()) return false;
-      if (!same(loaded.floor, baseline.floor)) throw Error('楼层来源已变化，请重新读取');
-      const ticket = await editor.prepareSync(loaded, index, guard);
-      if (!guard() || !win().confirm(`将楼层 #${baseline.messageId} 的经历 #${ticket.serials.join('、')} 同步至「${ticket.name}」？`)) {
-        if (guard()) message('已取消经历同步。'); return false;
-      }
-      const result = await editor.syncJourney(ticket, guard);
-      if (!guard()) return false;
-      if (result.warning) { state.loaded = null; render(); message(result.warning); }
-      else message(result.unchanged ? '经历没有变化，未写入。' : `经历已同步至「${result.name}」。`);
-      return true;
-    } catch (error) { if (guard()) message(`同步失败：${error.message}`); return false; }
-    finally { if (guard()) { state.busy = false; controls(); } }
-  }
-  async function loadArchive() {
-    const archive = modules['cryptLord.storyArchive'];
-    if (!archive || !state.loaded || state.busy || state.archiveBusy || state.generating || state.archivePending) return false;
-    const token = state.token, op = ++state.archiveToken, kind = state.category, floor = clone(state.loaded.floor);
-    const guard = () => active(token) && op === state.archiveToken && kind === state.category;
-    state.archiveService = archive;
-    state.archiveBusy = true; controls(); message('正在核对剧情归档来源...');
-    try {
-      const config = await archive.readConfig(guard);
-      if (!guard()) return false;
-      state.archiveConfig = config; field('archive-index').value = config.config.index;
-      if (!state.loaded.extracted[kind]) { message('本楼层没有可归档的内容。'); return true; }
-      const ticket = await archive.prepare(floor, [kind], guard);
-      if (!guard()) return false;
-      state.archiveTicket = ticket; message('归档来源已核对。'); return true;
-    } catch (error) { if (guard()) { state.archiveTicket = null; message(`剧情归档不可用：${error.message}`); } return false; }
-    finally { if (active(token) && op === state.archiveToken) { state.archiveBusy = false; controls(); } }
-  }
-  async function saveArchiveSettings() {
-    if (!state.archiveConfig?.revision || state.busy || state.archiveBusy || state.generating || state.archivePending) return false;
-    const archive = modules['cryptLord.storyArchive'], before = state.archiveConfig, token = state.token, op = state.archiveToken;
-    const guard = () => active(token) && op === state.archiveToken;
-    const config = { ...before.config, index: Number(field('archive-index').value),
-      journeyAutomatic: field('journey-auto').checked, novelAutomatic: field('novel-auto').checked };
-    state.archiveBusy = true; controls();
-    try {
-      state.archivePending = { kind: 'config', config, transaction: archive.beginConfig(config, before.revision, guard) };
-      return await finishArchive(guard);
-    } catch (error) {
-      if (guard()) message(`归档设置失败：${error.message}`);
-      return false;
-    } finally { if (active(token) && op === state.archiveToken) { state.archiveBusy = false; controls(); } }
-  }
-  async function saveStory() {
-    if (!state.archiveTicket || state.busy || state.archiveBusy || state.generating || state.archivePending) return false;
-    const ticket = state.archiveTicket, token = state.token, op = state.archiveToken;
-    const guard = () => active(token) && op === state.archiveToken;
-    if (!win().confirm(`将楼层 #${ticket.floor.message_id} 的${state.category === 'journey' ? '经历' : '正文'}归档至「${ticket.book}」的「${ticket.rows[0].name}」？`)) {
-      message('已取消剧情归档。'); return false;
-    }
-    state.archiveBusy = true; controls();
-    try {
-      state.archivePending = { kind: 'archive', transaction: state.archiveService.begin(ticket, guard) };
-      return await finishArchive(guard);
-    } catch (error) {
-      if (guard()) {
-        if (/已变化|凭据|取消/.test(error.message)) state.archiveTicket = null;
-        message(`剧情归档失败：${error.message}`);
-      }
-      return false;
-    } finally { if (active(token) && op === state.archiveToken) { state.archiveBusy = false; controls(); } }
-  }
-  async function finishArchive(guard, inspect = false) {
-    const pending = state.archivePending, transaction = pending.transaction;
-    const result = await transaction[inspect ? 'inspect' : 'save']();
-    if (!guard()) return false;
-    if (transaction.status().phase !== 'saved') { message(result.warning); return false; }
-    state.archivePending = null; state.archiveTicket = null;
-    if (pending.kind === 'config') {
-      state.archiveConfig = result; state.archiveBusy = false;
-      const token = state.token;
-      const loaded = await loadArchive();
-      if (active(token)) message(result.warning || (loaded ? '归档设置已保存。' : '归档设置已保存，但来源未能重新读取，请重新读取。'));
-    } else message(result.warning || (result.unchanged ? '内容已存在，未重复写入。' : '剧情已归档。'));
-    return true;
-  }
-  async function recoverArchive() {
-    if (!state.archivePending || state.archiveBusy || state.busy || state.generating) return false;
-    const token = state.token, op = state.archiveToken, guard = () => active(token) && op === state.archiveToken;
-    state.archiveBusy = true; controls();
-    try { return await finishArchive(guard, state.archivePending.transaction.status().phase === 'uncertain'); }
-    catch (error) { if (guard()) message(`剧情归档未完成：${error.message}`); return false; }
-    finally { if (guard()) { state.archiveBusy = false; controls(); } }
-  }
   async function copy() {
-    if (state.busy || state.cardBusy || state.archiveBusy || !state.loaded || !currentText()) return false;
+    if (state.busy || state.cardBusy || !state.loaded || !currentText()) return false;
     const token = state.token, text = currentText();
     try {
       await win().navigator.clipboard.writeText(text);
@@ -343,7 +211,7 @@
     } catch { if (active(token)) message('无法访问剪贴板，可直接选择文本。'); return false; }
   }
   async function edit() {
-    if (state.busy || state.cardBusy || state.archiveBusy || !state.loaded) return;
+    if (state.busy || state.cardBusy || !state.loaded) return;
     const id = state.loaded.messageId, token = state.token;
     try {
       const editor = await contract.waitGlobalInitialized('cryptLord.nativeFloorEditorUi', { timeoutMs: 10000 });
@@ -361,7 +229,7 @@
     if (!mount() || state.disposed) return false;
     if (!surfaceValid()) { close(true); return false; }
     if (openNow() && (state.selected === messageId || messageId === null)) {
-      if (!state.cardPending && !state.archivePending && !state.archiveBusy && !state.cardBusy && !state.busy && category !== state.category) setCategory(category);
+      if (!state.cardPending && !state.cardBusy && !state.busy && category !== state.category) setCategory(category);
       state.panel.focus(); return true;
     }
     if (!discardCard()) return false;
@@ -373,7 +241,7 @@
   }
   function close(force = false) {
     if (force !== true && !discardCard()) return false;
-    state.token++; state.busy = false; clearCharacter(); clearArchive();
+    state.token++; state.busy = false; clearCharacter();
     if (state.panel) { state.panel.hidden = true; state.loaded = null; render(); }
     if (state.focus?.isConnected && !state.panel?.contains(state.focus)) state.focus.focus();
     return true;
@@ -424,26 +292,15 @@
     if (!doc().body) return false;
     const panel = node('section', 'crypt-lord-response-inspector'); panel.hidden = true; panel.tabIndex = -1;
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', '提取内容');
-    panel.innerHTML = '<header><strong>提取内容</strong><span data-inspect-source></span><div data-inspect-header></div></header><div class="crypt-lord-response-inspector-toolbar"><select aria-label="提取内容楼层" data-inspect-floor></select><div data-inspect-tools></div></div><nav role="tablist" aria-label="提取分区" data-inspect-tabs></nav><div role="tablist" aria-label="模型来源" data-inspect-models></div><main data-inspect-scroll><p data-inspect-empty></p><pre data-inspect-text></pre></main><div data-inspect-sync-row><label>经历索引<input type="number" min="1" step="1" value="1" aria-label="经历索引" data-inspect-index></label><div data-inspect-sync-tools></div></div><details data-inspect-user-row><summary>对应玩家行动</summary><pre data-inspect-user></pre></details><footer role="status" data-inspect-status></footer>';
+    panel.innerHTML = '<header><strong>提取内容</strong><span data-inspect-source></span><div data-inspect-header></div></header><div class="crypt-lord-response-inspector-toolbar"><select aria-label="提取内容楼层" data-inspect-floor></select><div data-inspect-tools></div></div><nav role="tablist" aria-label="提取分区" data-inspect-tabs></nav><div role="tablist" aria-label="模型来源" data-inspect-models></div><main data-inspect-scroll><p data-inspect-empty></p><pre data-inspect-text></pre></main><details data-inspect-user-row><summary>对应玩家行动</summary><pre data-inspect-user></pre></details><footer role="status" data-inspect-status></footer>';
     state.panel = panel; doc().body.append(panel);
     const cardRow = node('div'); cardRow.dataset.inspectCardRow = '';
     cardRow.innerHTML = '<span data-inspect-card-target></span><label><input type="checkbox" aria-label="角色自动入库" data-inspect-card-auto>自动入库</label>';
     const cardSave = tool('角色写入世界书', 'file-export', () => void saveCharacter(), '写入世界书');
     const cardRecover = tool('重试角色保存', 'rotate-right', () => void recoverCharacter(), '重试保存');
     cardRecover.dataset.inspectCardRecover = '';
-    cardSave.dataset.inspectCardSave = ''; cardRow.append(cardRecover, cardSave); field('sync-row').insertAdjacentElement('afterend', cardRow);
+    cardSave.dataset.inspectCardSave = ''; cardRow.append(cardRecover, cardSave); field('scroll').insertAdjacentElement('afterend', cardRow);
     field('card-auto').addEventListener('change', () => void setCharacterAuto());
-    const archiveRow = node('div'); archiveRow.dataset.inspectArchiveRow = '';
-    archiveRow.innerHTML = '<span data-inspect-archive-target></span><label>归档索引<input type="number" min="1" step="1" value="1" aria-label="归档索引" data-inspect-archive-index></label><label><input type="checkbox" aria-label="自动归档经历" data-inspect-journey-auto>自动归档经历</label><label><input type="checkbox" aria-label="小说模式自动归档" data-inspect-novel-auto>小说模式</label><div data-inspect-archive-tools></div>';
-    cardRow.insertAdjacentElement('afterend', archiveRow);
-    const archiveSettings = tool('保存剧情归档设置', 'floppy-disk', () => void saveArchiveSettings());
-    archiveSettings.dataset.inspectArchiveSettings = '';
-    const novelSave = tool('归档小说正文', 'file-export', () => void saveStory(), '归档正文');
-    const archiveRecover = tool('重试剧情归档', 'rotate-right', () => void recoverArchive(), '重试保存');
-    archiveRecover.dataset.inspectArchiveRecover = '';
-    novelSave.dataset.inspectNovelSave = ''; field('archive-tools').append(archiveSettings, archiveRecover, novelSave);
-    for (const name of ['journey-auto', 'novel-auto']) field(name).addEventListener('change', () => void saveArchiveSettings());
-    field('archive-index').addEventListener('input', () => { state.archiveTicket = null; controls(); });
     field('scroll').id = 'crypt-lord-inspect-content'; field('scroll').setAttribute('role', 'tabpanel');
     field('scroll').tabIndex = 0;
     const refresh = tool('重新读取提取内容', 'rotate-right', () => void reload()); refresh.dataset.inspectReload = '';
@@ -451,8 +308,6 @@
     const copyButton = tool('复制当前分区', 'copy', () => void copy()); copyButton.dataset.inspectCopy = '';
     const editButton = tool('编辑楼层正文', 'pen-to-square', () => void edit()); editButton.dataset.inspectEdit = '';
     field('tools').append(copyButton, editButton);
-    const syncButton = tool('同步本周目经历', 'book', () => void sync(), '同步经历'); syncButton.dataset.inspectSync = '';
-    field('sync-tools').append(syncButton);
     for (const [category, caption, icon] of CATEGORIES) {
       const button = tool(caption, icon, () => setCategory(category), caption);
       button.dataset.inspectCategory = category; button.id = `crypt-lord-inspect-tab-${category}`;
@@ -514,14 +369,13 @@
     }
     bind('CHAT_CHANGED', () => {
       state.epoch++; close(true); state.selected = null; state.generating = false;
-      field('floor').replaceChildren(); field('index').value = '1'; state.tools.forEach(button => button.remove());
+      field('floor').replaceChildren(); state.tools.forEach(button => button.remove());
       state.tools.clear(); schedule();
     });
     bind('GENERATION_STARTED', (type, options, dryRun) => {
       if (['quiet', 'quiet_prompt'].includes(type) || dryRun || options?.dryRun || options?.params?.dryRun ||
         options?.quiet_prompt || options?.params?.quiet_prompt) return;
       clearCharacter();
-      clearArchive();
       state.generating = true; changed(); state.tools.forEach(button => { button.disabled = true; }); controls();
     });
     for (const name of ['GENERATION_ENDED', 'GENERATION_STOPPED']) bind(name, () => { state.generating = false; controls(); schedule(); });
@@ -532,8 +386,8 @@
     if (chatSub) state.cleanups.push(() => chatSub.stop());
     render(); schedule(); return true;
   }
-  const api = Object.freeze({ status: () => ({ key: KEY, ready: !state.disposed, open: openNow(), busy: state.busy || state.cardBusy || state.archiveBusy, messageId: state.selected }),
-    mount, open, close, reload, sync, copy, saveCharacter, setCharacterAuto, refresh: scan,
+  const api = Object.freeze({ status: () => ({ key: KEY, ready: !state.disposed, open: openNow(), busy: state.busy || state.cardBusy, messageId: state.selected }),
+    mount, open, close, reload, copy, saveCharacter, setCharacterAuto, refresh: scan,
     dispose() {
       state.disposed = true; state.epoch++; close(true); state.observer?.disconnect();
       if (state.timer !== null) win().clearTimeout(state.timer);
