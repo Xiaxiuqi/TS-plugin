@@ -1288,7 +1288,12 @@
             style.dataset.cryptLordInstance = instanceId;
             style.dataset.cryptLordLoadState = 'loaded';
             style.textContent = `${cssText}\n/*# sourceURL=${url} */`;
-            (targetDocument.head || targetDocument.documentElement).appendChild(style);
+            const head = targetDocument.head || targetDocument.documentElement;
+            const unified = path !== 'shared/unified-theme.css'
+              ? head.querySelector(`style[data-crypt-lord-css$="shared/unified-theme.css"][data-crypt-lord-instance="${instanceId}"],link[data-crypt-lord-css$="shared/unified-theme.css"][data-crypt-lord-instance="${instanceId}"]`)
+              : null;
+            if (unified) unified.before(style);
+            else head.appendChild(style);
             batch.styles.push(style);
             return style;
           });
@@ -1626,8 +1631,12 @@
     try {
       // 顺序加载，确保失败后没有仍在后台完成并晚到注入的同批资源。
       const enabledCss = cssResources.filter(path => featureEnabledForPath(path) && !lazyCssSet.has(path));
-      for (let i = 0; i < enabledCss.length; i += 8) {
-        await Promise.all(enabledCss.slice(i, i + 8).map(loadCss));
+      const baseCss = enabledCss.filter(path => path !== 'shared/unified-theme.css');
+      for (let i = 0; i < baseCss.length; i += 8) {
+        await Promise.all(baseCss.slice(i, i + 8).map(loadCss));
+      }
+      if (enabledCss.includes('shared/unified-theme.css')) {
+        await loadCss('shared/unified-theme.css');
       }
       for (const resource of scriptResources.filter(item => featureEnabledForPath(item.path) && !lazyJsSet.has(item.path))) {
         if (resource.type === 'css') await loadCss(resource.path);
