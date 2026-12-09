@@ -11,6 +11,8 @@
   const HIDDEN_TAGS = Object.freeze([
     'thinking',
     'reasoning',
+    'reason',
+    'rainchain',
     'think',
     'analysis',
     '思考',
@@ -34,7 +36,7 @@
   // Masking retains UTF-16 offsets so the editor can replace only genuine source spans.
   function maskHidden(rawText, preserve = []) {
     const text = String(rawText ?? ''), allowed = new Set(preserve.map(tag => tag.toLowerCase()));
-    const hidden = new Set(['safe', 'thinking', 'reasoning', 'think', 'analysis', '思考', '推理', '分析',
+    const hidden = new Set(['safe', 'thinking', 'reasoning', 'reason', 'rainchain', 'think', 'analysis', '思考', '推理', '分析',
       'style', 'script', 'auto', 'updatevariable', 'jsonpatch'].filter(tag => !allowed.has(tag)));
     const pattern = /<!--[\s\S]*?(?:-->|$)|\\[\s\S]|"|<(\/?)([a-z][\w-]*|思考|推理|分析)(?=\s|>)[^>]*>/gi;
     const stack = [], ranges = [];
@@ -152,7 +154,7 @@
     const raw = String(rawText ?? '').replace(/\r\n?/g, '\n').trim();
     if (!raw) return Object.freeze({ raw, message: '', usedGameText: false });
 
-    const clean = maskHidden(raw), gameText = getLastTagContent(clean, 'gametxt');
+    const clean = maskHidden(raw), gameText = getLastTagContent(clean, 'gametxt') || getLastTagContent(clean, 'content');
     let visible = gameText || clean;
     HIDDEN_TAGS.forEach(tagName => { visible = removeTagBlocks(visible, tagName); });
     visible = stripRemainingTags(visible).replace(/\n{3,}/g, '\n\n').trim();
