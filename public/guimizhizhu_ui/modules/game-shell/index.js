@@ -1605,7 +1605,8 @@
     search.setAttribute('aria-label', '搜索功能');
     const searchBox = element('label', 'crypt-lord-game-shell__menu-search-box');
     searchBox.append(icon('magnifying-glass'), search);
-    top.append(searchBox);
+    const closeMenuBtn = iconButton('关闭功能菜单', 'xmark', 'crypt-lord-game-shell__menu-close', () => closeLauncher());
+    top.append(searchBox, closeMenuBtn);
 
     const quick = element('div', 'crypt-lord-game-shell__menu-quick');
     const quickAction = (label, name, action, handler) => {
@@ -1708,8 +1709,9 @@
       if (!touchLike) search.focus();
     };
     const menuMaxWidth = () => Math.min(380, Math.max(200, view.innerWidth - 24));
-    // Menu opens toward whichever side of the screen has room.
+    // Menu opens toward whichever side of the screen has room, then clamps within viewport.
     const placeMenu = () => {
+      menu.style.transform = '';
       const qrActive = isQrLauncherMode() && state.qrButton?.isConnected;
       if (qrActive) {
         const rect = state.qrButton.getBoundingClientRect();
@@ -1719,11 +1721,21 @@
         dock.style.top = `${Math.max(8, Math.min(rect.top, view.innerHeight - 8))}px`;
         dock.dataset.horizontal = 'right';
         dock.dataset.vertical = rect.top > view.innerHeight * 0.35 ? 'up' : 'down';
-        return;
+      } else {
+        const rect = trigger.getBoundingClientRect();
+        dock.dataset.horizontal = rect.left + rect.width / 2 > view.innerWidth / 2 ? 'left' : 'right';
+        dock.dataset.vertical = rect.top + rect.height / 2 > view.innerHeight / 2 ? 'up' : 'down';
       }
-      const rect = trigger.getBoundingClientRect();
-      dock.dataset.horizontal = rect.left + rect.width / 2 > view.innerWidth / 2 ? 'left' : 'right';
-      dock.dataset.vertical = rect.top + rect.height / 2 > view.innerHeight / 2 ? 'up' : 'down';
+      if (dock.dataset.open === 'true' && view.innerWidth > 600) {
+        const mRect = menu.getBoundingClientRect();
+        let shiftX = 0;
+        let shiftY = 0;
+        if (mRect.right > view.innerWidth - 8) shiftX = (view.innerWidth - 8) - mRect.right;
+        if (mRect.left + shiftX < 8) shiftX = 8 - mRect.left;
+        if (mRect.bottom > view.innerHeight - 8) shiftY = (view.innerHeight - 8) - mRect.bottom;
+        if (mRect.top + shiftY < 8) shiftY = 8 - mRect.top;
+        if (shiftX || shiftY) menu.style.transform = `translate(${Math.round(shiftX)}px, ${Math.round(shiftY)}px)`;
+      }
     };
     const clampDock = () => {
       if (isQrLauncherMode()) return;
@@ -1745,7 +1757,14 @@
     };
     applySavedPosition();
     let drag = null;
-    let ignoreClickUntil = 0;
+    let touchTap = null;
+    let suppressToggleUntil = 0;
+    const triggerToggleOnce = pointerType => {
+      const now = Date.now();
+      if (now < suppressToggleUntil) return;
+      suppressToggleUntil = now + 450;
+      toggle(pointerType);
+    };
     const clearDrag = () => {
       if (!drag) return;
       if (drag.captured) {
@@ -1753,7 +1772,29 @@
       }
       drag = null;
     };
+    trigger.addEventListener('touchstart', event => {
+      event.stopPropagation();
+      const touch = event.changedTouches?.[0];
+      if (touch) touchTap = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+    }, { passive: true });
+    trigger.addEventListener('touchend', event => {
+      event.stopPropagation();
+      const tap = touchTap;
+      touchTap = null;
+      if (!tap || drag?.moved || Date.now() - tap.time > 600) return;
+      const touch = event.changedTouches?.[0];
+      const dx = touch ? touch.clientX - tap.x : 0;
+      const dy = touch ? touch.clientY - tap.y : 0;
+      if (Math.hypot(dx, dy) <= 16) {
+        clearDrag();
+        triggerToggleOnce('touch');
+      }
+    }, { passive: true });
+    trigger.addEventListener('touchcancel', () => {
+      touchTap = null;
+    }, { passive: true });
     trigger.addEventListener('pointerdown', event => {
+      event.stopPropagation();
       if (event.isPrimary === false || (event.pointerType === 'mouse' && event.button !== 0)) return;
       drag = {
         pointerId: event.pointerId,
@@ -1769,10 +1810,11 @@
     trigger.addEventListener('pointermove', event => {
       if (!drag || event.pointerId !== drag.pointerId) return;
       const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-      const threshold = drag.pointerType === 'touch' ? 14 : 6;
+      const threshold = drag.pointerType === 'touch' ? 16 : 6;
       if (!drag.moved && Math.hypot(dx, dy) <= threshold) return;
       if (!drag.moved) {
         drag.moved = true;
+        touchTap = null;
         try {
           trigger.setPointerCapture?.(event.pointerId);
           drag.captured = true;
@@ -1787,12 +1829,13 @@
       if (!drag || event.pointerId !== drag.pointerId) return;
       const activeDrag = drag;
       clearDrag();
-      ignoreClickUntil = Date.now() + 500;
       if (activeDrag.moved) {
+        suppressToggleUntil = Date.now() + 450;
         launcherSave(LAUNCHER_POSITION_KEY, { x: parseFloat(dock.style.left), y: parseFloat(dock.style.top) });
         return;
       }
-      toggle(activeDrag.pointerType);
+      touchTap = null;
+      triggerToggleOnce(activeDrag.pointerType);
     });
     trigger.addEventListener('pointercancel', event => {
       if (!drag || event.pointerId !== drag.pointerId) return;
@@ -1800,8 +1843,8 @@
       clearDrag();
     });
     trigger.addEventListener('click', () => {
-      if (Date.now() < ignoreClickUntil || drag?.moved) return;
-      toggle('keyboard');
+      if (drag?.moved) return;
+      triggerToggleOnce('keyboard');
     });
     dock.append(menu, trigger);
 
