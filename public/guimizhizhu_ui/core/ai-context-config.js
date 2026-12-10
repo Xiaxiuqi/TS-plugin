@@ -2,8 +2,10 @@
   'use strict';
   const KEY = 'cryptLord.aiContextConfig';
   const STORAGE_KEY = 'cryptLord.aiContextConfig';
+  const MERGE_REL_KEY = 'cryptLord.promptMergeRelationships.v1';
   const LEGACY_NAME = '【配置】变量对AI的可见性';
   const DOMAINS = Object.freeze(['stat_data', 'npc_data', 'world_data']);
+  const SHARED_NPC_KEYS = new Set(['名称', '身份', '性格', '外貌', '当前序列', '能力体系', '持有物品', '所处地点', 'initialized', 'isImportant']);
   const root = (window.cryptLord = window.cryptLord || {});
   const contract = root.contract;
   const modules = (root.__stage1Modules = root.__stage1Modules || Object.create(null));
@@ -232,6 +234,7 @@
     status: () => ({ key: KEY, ready: !disposed, storage: 'script-variables', domains: DOMAINS }),
     defaults: () => normalize(), normalize, normalizePath, allPaths, patternMatches, isHidden, isLocked,
     invalidFields, filterData, affectsLocked, readConfig, readSnapshot, saveConfig, promptSnapshot,
+    getMergeRelationshipsForAi, setMergeRelationshipsForAi,
     dispose() { disposed = true; epoch++; clearPromptSnapshot(); subscriptions.splice(0).forEach(item => item.stop());
       contract.releaseGlobal(KEY, api); if (modules[KEY] === api) delete modules[KEY]; return true; },
   });
@@ -242,8 +245,56 @@
   // promptCreated 记录本次为写快照临时补出的 variables 结构，清理时一并删除，楼层恢复原样，
   // 否则剧情归档和战斗提示模式比对楼层签名时会误判“楼层已变化”。
   let promptConfig = null, promptTarget = null, promptCreated = null;
+  function hostStorage() {
+    try { return (after?.getHost?.()?.window || window).localStorage || null; }
+    catch { return null; }
+  }
+  function getMergeRelationshipsForAi() {
+    try { return JSON.parse(hostStorage()?.getItem(MERGE_REL_KEY) || 'false') === true; }
+    catch { return false; }
+  }
+  function setMergeRelationshipsForAi(enabled) {
+    try { hostStorage()?.setItem(MERGE_REL_KEY, JSON.stringify(Boolean(enabled))); } catch { /* Optional storage. */ }
+    return getMergeRelationshipsForAi();
+  }
+  function mergeRelationshipsForMainAi(visible) {
+    if (!record(visible?.stat_data) || !record(visible.stat_data.人物关系列表)) return visible;
+    const relationships = visible.stat_data.人物关系列表;
+    const npcs = record(visible.npc_data) ? visible.npc_data : (visible.npc_data = {});
+    const isEmpty = value => value === undefined || value === null || value === '' || value === '未知';
+    const normalizeVal = value => typeof value === 'string' ? value.trim() : value;
+    for (const [name, rel] of Object.entries(relationships)) {
+      if (name === '$meta' || !record(rel)) continue;
+      if (!record(npcs[name])) {
+        npcs[name] = clone(rel);
+        continue;
+      }
+      const npc = npcs[name];
+      let diffs = record(npc['主观认知差异']) ? npc['主观认知差异'] : null;
+      for (const [fieldKey, relVal] of Object.entries(rel)) {
+        if (fieldKey === '$meta' || relVal === undefined) continue;
+        const normalizedRel = normalizeVal(relVal);
+        if (!Object.hasOwn(npc, fieldKey)) {
+          if (SHARED_NPC_KEYS.has(fieldKey) && isEmpty(normalizedRel)) continue;
+          npc[fieldKey] = clone(relVal);
+          continue;
+        }
+        if (fieldKey === 'isImportant') {
+          npc.isImportant = Boolean(npc.isImportant || relVal);
+          continue;
+        }
+        if (isEmpty(normalizedRel) || same(normalizedRel, normalizeVal(npc[fieldKey]))) continue;
+        if (!diffs) diffs = {};
+        diffs[fieldKey] = clone(relVal);
+      }
+      if (diffs && Object.keys(diffs).length) npc['主观认知差异'] = diffs;
+    }
+    delete visible.stat_data.人物关系列表;
+    return visible;
+  }
   function promptSnapshot(data, config) {
     const visible = filterData(data, config);
+    if (getMergeRelationshipsForAi()) mergeRelationshipsForMainAi(visible);
     return Object.fromEntries(DOMAINS.map(domain => [`${domain}_for_ai`, clone(visible[domain] ?? {})]));
   }
   function latestVariables() {

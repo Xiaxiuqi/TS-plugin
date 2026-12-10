@@ -304,6 +304,39 @@
     qrActions.append(qrStatus);
     launcherSection.append(qrRow, qrActions);
     main.append(launcherSection);
+    const contextConfig = modules['cryptLord.aiContextConfig'];
+    const mergeSection = node('section', 'crypt-lord-system-settings__section');
+    mergeSection.append(node('h3', '', '主 AI 变量发送'));
+    const mergeRelKey = 'cryptLord.promptMergeRelationships.v1';
+    const readMergeRel = () => {
+      if (contextConfig?.getMergeRelationshipsForAi) return Boolean(contextConfig.getMergeRelationshipsForAi());
+      try { return JSON.parse(view().localStorage?.getItem(mergeRelKey) || 'false') === true; }
+      catch { return false; }
+    };
+    const mergeRow = node('label', 'crypt-lord-system-settings__row is-toggle');
+    const mergeControl = node('input');
+    mergeControl.type = 'checkbox';
+    mergeControl.checked = readMergeRel();
+    mergeControl.dataset.mergeRelationshipsForAi = '';
+    mergeControl.setAttribute('aria-label', '人物关系列表融入 npc_data 并去重发送给主 AI');
+    const mergeStatus = node('span');
+    mergeStatus.setAttribute('role', 'status');
+    mergeStatus.textContent = mergeControl.checked
+      ? '已开启：发给主 AI 时移除 stat_data.人物关系列表，将其独有关系与差异认知合并进 npc_data_for_ai（不改本地与副 AI）'
+      : '已关闭：按原生结构分别向主 AI 发送 stat_data 与 npc_data';
+    mergeControl.addEventListener('change', () => {
+      const enabled = Boolean(mergeControl.checked);
+      try { view().localStorage?.setItem(mergeRelKey, JSON.stringify(enabled)); } catch { /* Optional storage. */ }
+      contextConfig?.setMergeRelationshipsForAi?.(enabled);
+      mergeStatus.textContent = enabled
+        ? '已开启：主 AI 将收到合并去重后的 npc_data_for_ai，本地数据与副 AI 结算不受影响'
+        : '已关闭：已恢复原生分块结构发送给主 AI';
+    });
+    mergeRow.append(node('span', '', '人物关系融入 npc_data 去重发送（仅主 AI）'), mergeControl);
+    const mergeActions = node('div', 'crypt-lord-system-settings__quality-actions');
+    mergeActions.append(mergeStatus);
+    mergeSection.append(mergeRow, mergeActions);
+    main.append(mergeSection);
     const toggles = root.featureToggles;
     if (toggles?.groups) {
       const featureSection = node('section', 'crypt-lord-system-settings__section');
