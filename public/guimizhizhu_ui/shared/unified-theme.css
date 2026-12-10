@@ -100,7 +100,7 @@
 }
 
 /* ---------- Controls (low specificity so module states can override) ---------- */
-:where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :where(button):not(.crypt-lord-game-shell__trigger):not(.crypt-lord-game-shell__menu-button):not(.crypt-lord-game-shell__quick-button) {
+:where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :where(button):not(.crypt-lord-game-shell__trigger):not(.crypt-lord-game-shell__menu-button):not(.crypt-lord-game-shell__quick-button):not(.crypt-lord-game-shell__qr-button) {
   border: 1px solid var(--cl-line-strong);
   border-radius: 6px;
   background: var(--cl-ink-3);
@@ -171,12 +171,27 @@
 
 /* ---------- Launcher ---------- */
 .crypt-lord-game-shell__dock { position: absolute; right: auto; bottom: auto; width: 48px; height: 48px; pointer-events: auto; z-index: 4; }
+.crypt-lord-game-shell__dock[data-mode="qr"] { width: 0; height: 0; pointer-events: none; }
+.crypt-lord-game-shell__dock[data-mode="qr"][data-open="true"] .crypt-lord-game-shell__menu { pointer-events: auto; }
+.crypt-lord-game-shell__dock[data-mode="qr"][data-vertical="up"] .crypt-lord-game-shell__menu { bottom: 8px; top: auto; }
+.crypt-lord-game-shell__dock[data-mode="qr"][data-vertical="down"] .crypt-lord-game-shell__menu { top: 40px; bottom: auto; }
 .crypt-lord-game-shell__trigger {
   display: grid; width: 48px; height: 48px; place-items: center; border: 1px solid var(--cl-brass); border-radius: 50%;
   color: var(--cl-brass); background: radial-gradient(circle at 35% 30%, var(--cl-ink-3), var(--cl-ink) 70%);
   box-shadow: var(--cl-shadow); cursor: grab; font-size: 19px; touch-action: none; user-select: none;
   transition: transform .15s, box-shadow .15s;
 }
+.crypt-lord-game-shell__trigger i { pointer-events: none; }
+.crypt-lord-game-shell__qr-button {
+  display: inline-flex; align-items: center; gap: 5px; width: auto !important; min-height: 28px;
+  padding: 4px 10px; border: 1px solid var(--cl-brass); border-radius: 6px;
+  color: var(--cl-brass); background: var(--cl-ink-2); font: 12px/1.2 var(--cl-font);
+  cursor: pointer; touch-action: manipulation; user-select: none;
+}
+.crypt-lord-game-shell__qr-button[aria-expanded="true"] {
+  color: var(--cl-ink); background: var(--cl-brass);
+}
+.crypt-lord-game-shell__qr-button i { pointer-events: none; font-size: 12px; }
 .crypt-lord-game-shell__trigger:hover { transform: scale(1.05); box-shadow: var(--cl-shadow), 0 0 0 4px var(--cl-brass-soft); }
 .crypt-lord-game-shell__trigger:focus-visible { outline: 2px solid var(--cl-sage); outline-offset: 3px; }
 .crypt-lord-game-shell__dock[data-open="true"] .crypt-lord-game-shell__trigger { color: var(--cl-ink); background: var(--cl-brass); }

@@ -41,6 +41,7 @@
   const DETECTIVE_CASE_KEY = 'cryptLord.detectiveCaseUi';
   const QUICK_ROMANCE_KEY = 'cryptLord.quickRomanceUi';
   const LAUNCHER_POSITION_KEY = 'cryptLord.launcher.position.v1';
+  const LAUNCHER_QR_MODE_KEY = 'cryptLord.launcher.qrMode.v1';
   // Launcher groups; every FEATURES id must appear exactly once.
   const FEATURE_GROUPS = Object.freeze([
     Object.freeze({ label: '角色', icon: 'user', ids: ['archive', 'abilities', 'inventory', 'relationships', 'npc-progression', 'attribute-recalculation', 'cashflow'] }),
@@ -1576,8 +1577,13 @@
     state.root?.querySelector('[data-launcher-action="left"]')?.setAttribute('aria-pressed', String(!hidden));
   }
 
+  function isQrLauncherMode() {
+    return launcherStore(LAUNCHER_QR_MODE_KEY, false) === true;
+  }
+
   function closeLauncher() {
     const dock = state.root?.querySelector('.crypt-lord-game-shell__dock');
+    state.qrButton?.setAttribute('aria-expanded', 'false');
     if (!dock || dock.dataset.open !== 'true') return;
     dock.dataset.open = 'false';
     dock.querySelector('.crypt-lord-game-shell__trigger')?.setAttribute('aria-expanded', 'false');
@@ -1688,67 +1694,241 @@
 
     const trigger = iconButton('诡秘之主功能菜单', 'gem', 'crypt-lord-game-shell__trigger', () => {});
     trigger.setAttribute('aria-expanded', 'false');
-    const toggle = () => {
+    const toggle = (pointerType = '') => {
       const open = dock.dataset.open !== 'true';
       dock.dataset.open = String(open);
       trigger.setAttribute('aria-expanded', String(open));
+      state.qrButton?.setAttribute('aria-expanded', String(open));
       if (!open) return;
       renderRecent();
       search.value = '';
       filter();
       placeMenu();
-      search.focus();
+      const touchLike = pointerType === 'touch' || view.matchMedia?.('(pointer: coarse)')?.matches;
+      if (!touchLike) search.focus();
     };
+    const menuMaxWidth = () => Math.min(380, Math.max(200, view.innerWidth - 24));
     // Menu opens toward whichever side of the screen has room.
     const placeMenu = () => {
+      const qrActive = isQrLauncherMode() && state.qrButton?.isConnected;
+      if (qrActive) {
+        const rect = state.qrButton.getBoundingClientRect();
+        const width = menuMaxWidth();
+        const left = Math.max(8, Math.min(rect.left, view.innerWidth - width - 8));
+        dock.style.left = `${left}px`;
+        dock.style.top = `${Math.max(8, Math.min(rect.top, view.innerHeight - 8))}px`;
+        dock.dataset.horizontal = 'right';
+        dock.dataset.vertical = rect.top > view.innerHeight * 0.35 ? 'up' : 'down';
+        return;
+      }
       const rect = trigger.getBoundingClientRect();
       dock.dataset.horizontal = rect.left + rect.width / 2 > view.innerWidth / 2 ? 'left' : 'right';
       dock.dataset.vertical = rect.top + rect.height / 2 > view.innerHeight / 2 ? 'up' : 'down';
     };
-    const saved = launcherStore(LAUNCHER_POSITION_KEY, null);
     const clampDock = () => {
-      const x = Math.max(8, Math.min(parseFloat(dock.style.left), view.innerWidth - 56));
-      const y = Math.max(8, Math.min(parseFloat(dock.style.top), view.innerHeight - 56));
+      if (isQrLauncherMode()) return;
+      const savedPos = launcherStore(LAUNCHER_POSITION_KEY, null);
+      const rawLeft = parseFloat(dock.style.left);
+      const rawTop = parseFloat(dock.style.top);
+      const baseLeft = Number.isFinite(rawLeft) ? rawLeft : (Number.isFinite(savedPos?.x) ? savedPos.x : view.innerWidth - 66);
+      const baseTop = Number.isFinite(rawTop) ? rawTop : (Number.isFinite(savedPos?.y) ? savedPos.y : view.innerHeight - 150);
+      const x = Math.max(8, Math.min(baseLeft, Math.max(8, view.innerWidth - 56)));
+      const y = Math.max(8, Math.min(baseTop, Math.max(8, view.innerHeight - 56)));
       dock.style.left = `${x}px`;
       dock.style.top = `${y}px`;
     };
-    dock.style.left = `${Number.isFinite(saved?.x) ? saved.x : view.innerWidth - 66}px`;
-    dock.style.top = `${Number.isFinite(saved?.y) ? saved.y : view.innerHeight - 150}px`;
-    clampDock();
+    const applySavedPosition = () => {
+      const saved = launcherStore(LAUNCHER_POSITION_KEY, null);
+      dock.style.left = `${Number.isFinite(saved?.x) ? saved.x : view.innerWidth - 66}px`;
+      dock.style.top = `${Number.isFinite(saved?.y) ? saved.y : view.innerHeight - 150}px`;
+      clampDock();
+    };
+    applySavedPosition();
     let drag = null;
+    let ignoreClickUntil = 0;
+    const clearDrag = () => {
+      if (!drag) return;
+      if (drag.captured) {
+        try { trigger.releasePointerCapture?.(drag.pointerId); } catch { /* ignore */ }
+      }
+      drag = null;
+    };
     trigger.addEventListener('pointerdown', event => {
-      if (event.button !== 0) return;
-      drag = { x: event.clientX, y: event.clientY, left: parseFloat(dock.style.left), top: parseFloat(dock.style.top), moved: false };
-      trigger.setPointerCapture?.(event.pointerId);
+      if (event.isPrimary === false || (event.pointerType === 'mouse' && event.button !== 0)) return;
+      drag = {
+        pointerId: event.pointerId,
+        pointerType: event.pointerType || 'mouse',
+        x: event.clientX,
+        y: event.clientY,
+        left: parseFloat(dock.style.left),
+        top: parseFloat(dock.style.top),
+        moved: false,
+        captured: false,
+      };
     });
     trigger.addEventListener('pointermove', event => {
-      if (!drag) return;
+      if (!drag || event.pointerId !== drag.pointerId) return;
       const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-      if (!drag.moved && Math.abs(dx) + Math.abs(dy) <= 5) return;
-      drag.moved = true;
+      const threshold = drag.pointerType === 'touch' ? 14 : 6;
+      if (!drag.moved && Math.hypot(dx, dy) <= threshold) return;
+      if (!drag.moved) {
+        drag.moved = true;
+        try {
+          trigger.setPointerCapture?.(event.pointerId);
+          drag.captured = true;
+        } catch { /* ignore */ }
+      }
       dock.style.left = `${drag.left + dx}px`;
       dock.style.top = `${drag.top + dy}px`;
       clampDock();
       if (dock.dataset.open === 'true') placeMenu();
     });
-    const endDrag = () => {
-      if (drag?.moved) launcherSave(LAUNCHER_POSITION_KEY, { x: parseFloat(dock.style.left), y: parseFloat(dock.style.top) });
-      setTimeout(() => { drag = null; }, 0);
-    };
-    trigger.addEventListener('pointerup', endDrag);
-    trigger.addEventListener('pointercancel', endDrag);
-    trigger.addEventListener('click', () => { if (!drag?.moved) toggle(); });
+    trigger.addEventListener('pointerup', event => {
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      const activeDrag = drag;
+      clearDrag();
+      ignoreClickUntil = Date.now() + 500;
+      if (activeDrag.moved) {
+        launcherSave(LAUNCHER_POSITION_KEY, { x: parseFloat(dock.style.left), y: parseFloat(dock.style.top) });
+        return;
+      }
+      toggle(activeDrag.pointerType);
+    });
+    trigger.addEventListener('pointercancel', event => {
+      if (!drag || event.pointerId !== drag.pointerId) return;
+      if (drag.moved) launcherSave(LAUNCHER_POSITION_KEY, { x: parseFloat(dock.style.left), y: parseFloat(dock.style.top) });
+      clearDrag();
+    });
+    trigger.addEventListener('click', () => {
+      if (Date.now() < ignoreClickUntil || drag?.moved) return;
+      toggle('keyboard');
+    });
     dock.append(menu, trigger);
 
-    const onKey = event => {
-      if (event.key === 'Escape' && dock.dataset.open === 'true') { event.preventDefault(); closeLauncher(); trigger.focus(); }
+    const unmountQrButton = () => {
+      state.qrObserver?.disconnect();
+      state.qrObserver = null;
+      if (state.qrRaf) {
+        view.cancelAnimationFrame?.(state.qrRaf);
+        state.qrRaf = 0;
+      }
+      state.qrButton?.remove();
+      state.qrButton = null;
+      state.qrWrapper?.remove();
+      state.qrWrapper = null;
     };
-    const onPointer = event => { if (dock.dataset.open === 'true' && !dock.contains(event.target)) closeLauncher(); };
+
+    const ensureQrButton = () => {
+      const hostDoc = afterNative.getHost()?.document || view.document;
+      if (!isQrLauncherMode()) {
+        unmountQrButton();
+        dock.dataset.mode = 'ball';
+        trigger.hidden = false;
+        applySavedPosition();
+        if (dock.dataset.open === 'true') placeMenu();
+        return;
+      }
+      dock.dataset.mode = 'qr';
+      trigger.hidden = true;
+
+      if (!state.qrButton || state.qrButton.ownerDocument !== hostDoc) {
+        state.qrButton?.remove();
+        const btn = hostDoc.createElement('button');
+        btn.type = 'button';
+        btn.className = 'qr--button menu_button interactable crypt-lord-game-shell__qr-button';
+        btn.title = '诡秘之主功能菜单';
+        btn.setAttribute('aria-label', '诡秘之主功能菜单');
+        btn.setAttribute('aria-expanded', String(dock.dataset.open === 'true'));
+        btn.append(icon('gem'), element('span', '', '诡秘菜单'));
+        btn.addEventListener('click', event => {
+          event.stopPropagation();
+          toggle(view.matchMedia?.('(pointer: coarse)')?.matches ? 'touch' : 'mouse');
+        });
+        state.qrButton = btn;
+      }
+
+      const qrBar = hostDoc.getElementById('qr--bar');
+      const qrBarVisible = Boolean(qrBar && !qrBar.hidden && view.getComputedStyle(qrBar).display !== 'none');
+      const sendForm = hostDoc.getElementById('send_form');
+      const nonQr = hostDoc.getElementById('nonQRFormItems');
+      const sendTextarea = hostDoc.getElementById('send_textarea');
+
+      if (qrBarVisible) {
+        if (!state.qrWrapper || !state.qrWrapper.classList.contains('crypt-lord-game-shell__qr-group') || state.qrWrapper.ownerDocument !== hostDoc) {
+          state.qrWrapper?.remove();
+          const group = hostDoc.createElement('div');
+          group.className = 'qr--buttons crypt-lord-game-shell__qr-group';
+          state.qrWrapper = group;
+        }
+        if (state.qrButton.parentElement !== state.qrWrapper) state.qrWrapper.appendChild(state.qrButton);
+        if (state.qrWrapper.parentElement !== qrBar) qrBar.appendChild(state.qrWrapper);
+      } else {
+        const hostContainer = nonQr?.parentElement || sendForm || sendTextarea?.closest('form') || hostDoc.getElementById('form_sheld');
+        if (hostContainer) {
+          if (!state.qrWrapper || !state.qrWrapper.classList.contains('crypt-lord-game-shell__qr-bar') || state.qrWrapper.ownerDocument !== hostDoc) {
+            state.qrWrapper?.remove();
+            const bar = hostDoc.createElement('div');
+            bar.className = 'crypt-lord-game-shell__qr-bar';
+            state.qrWrapper = bar;
+          }
+          if (state.qrButton.parentElement !== state.qrWrapper) state.qrWrapper.appendChild(state.qrButton);
+          const anchor = nonQr?.parentElement === hostContainer ? nonQr
+            : (sendForm?.parentElement === hostContainer ? sendForm
+              : (sendTextarea?.parentElement === hostContainer ? sendTextarea : null));
+          if (state.qrWrapper.parentElement !== hostContainer || (anchor && state.qrWrapper.nextSibling !== anchor)) {
+            hostContainer.insertBefore(state.qrWrapper, anchor);
+          }
+        }
+      }
+
+      if (qrBar && view.MutationObserver && state.qrObserverTarget !== qrBar) {
+        state.qrObserver?.disconnect();
+        const scheduleSync = () => {
+          if (state.disposed || state.qrRaf) return;
+          state.qrRaf = (view.requestAnimationFrame || (fn => setTimeout(fn, 16)))(() => {
+            state.qrRaf = 0;
+            if (!state.disposed) ensureQrButton();
+          });
+        };
+        const observer = new view.MutationObserver(() => {
+          if (!state.qrWrapper?.isConnected || !state.qrButton?.isConnected) {
+            scheduleSync();
+            return;
+          }
+          const visibleNow = Boolean(!qrBar.hidden && view.getComputedStyle(qrBar).display !== 'none');
+          const inQrBar = state.qrWrapper.parentElement === qrBar;
+          if (visibleNow !== inQrBar) scheduleSync();
+        });
+        observer.observe(qrBar, { childList: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+        state.qrObserver = observer;
+        state.qrObserverTarget = qrBar;
+      }
+
+      if (dock.dataset.open === 'true') placeMenu();
+    };
+    state.syncQrLauncher = ensureQrButton;
+    ensureQrButton();
+
+    const onKey = event => {
+      if (event.key === 'Escape' && dock.dataset.open === 'true') {
+        event.preventDefault();
+        closeLauncher();
+        (isQrLauncherMode() && state.qrButton?.isConnected ? state.qrButton : trigger).focus();
+      }
+    };
+    const onPointer = event => {
+      if (dock.dataset.open !== 'true') return;
+      if (dock.contains(event.target) || state.qrButton?.contains(event.target)) return;
+      closeLauncher();
+    };
     const onResize = () => { clampDock(); placeMenu(); };
     view.addEventListener('keydown', onKey);
     view.document.addEventListener('pointerdown', onPointer, true);
     view.addEventListener('resize', onResize);
     state.cleanups.push(() => {
+      unmountQrButton();
+      state.qrObserverTarget = null;
+      state.syncQrLauncher = null;
       view.removeEventListener('keydown', onKey);
       view.document.removeEventListener('pointerdown', onPointer, true);
       view.removeEventListener('resize', onResize);
@@ -2048,6 +2228,7 @@
         state.reenactDraft = null;
         state.reenactResult = '';
         state.reenactSlot = 1;
+        state.syncQrLauncher?.();
         void refresh();
       });
     }
@@ -2063,6 +2244,13 @@
     mount,
     refresh,
     openSettings: showSettings,
+    getQrLauncherMode: isQrLauncherMode,
+    setQrLauncherMode(enabled) {
+      launcherSave(LAUNCHER_QR_MODE_KEY, Boolean(enabled));
+      closeLauncher();
+      state.syncQrLauncher?.();
+      return isQrLauncherMode();
+    },
     dispose() {
       if (state.disposed) return true;
       cancelBattleAuto();

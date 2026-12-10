@@ -275,6 +275,35 @@
     });
     growthButton.className = 'is-command';
     growthButton.append(node('span', '', '变量增殖提醒')); growthSection.append(growthButton); main.append(growthSection);
+    const launcherSection = node('section', 'crypt-lord-system-settings__section');
+    launcherSection.append(node('h3', '', '菜单入口'));
+    const qrModeKey = 'cryptLord.launcher.qrMode.v1';
+    const readQrMode = () => {
+      const shell = modules['cryptLord.gameShell'];
+      if (shell?.getQrLauncherMode) return Boolean(shell.getQrLauncherMode());
+      try { return JSON.parse(view().localStorage?.getItem(qrModeKey) || 'false') === true; }
+      catch { return false; }
+    };
+    const qrRow = node('label', 'crypt-lord-system-settings__row is-toggle');
+    const qrControl = node('input');
+    qrControl.type = 'checkbox';
+    qrControl.checked = readQrMode();
+    qrControl.dataset.launcherQrMode = '';
+    qrControl.setAttribute('aria-label', '关闭悬浮球，改为输入框上方 QR 栏按钮');
+    const qrStatus = node('span');
+    qrStatus.setAttribute('role', 'status');
+    qrStatus.textContent = qrControl.checked ? '当前：输入框上方 QR 栏按钮' : '当前：桌面/手机悬浮球';
+    qrControl.addEventListener('change', () => {
+      const enabled = Boolean(qrControl.checked);
+      try { view().localStorage?.setItem(qrModeKey, JSON.stringify(enabled)); } catch { /* Optional storage. */ }
+      modules['cryptLord.gameShell']?.setQrLauncherMode?.(enabled);
+      qrStatus.textContent = enabled ? '已切换：悬浮球已关闭，点击输入框上方「诡秘菜单」按钮开启菜单' : '已切换：已恢复悬浮球入口';
+    });
+    qrRow.append(node('span', '', '关闭悬浮球，改用输入框上方 QR 栏按钮'), qrControl);
+    const qrActions = node('div', 'crypt-lord-system-settings__quality-actions');
+    qrActions.append(qrStatus);
+    launcherSection.append(qrRow, qrActions);
+    main.append(launcherSection);
     const toggles = root.featureToggles;
     if (toggles?.groups) {
       const featureSection = node('section', 'crypt-lord-system-settings__section');
