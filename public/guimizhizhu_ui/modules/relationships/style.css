@@ -43,8 +43,10 @@
 .crypt-lord-relationships__title span { margin-left: 12px; color: var(--cl-sage); font-size: 12px; }
 .crypt-lord-relationships__detail > summary > small { display: block; margin-left: 18px; color: var(--cl-text); }
 .crypt-lord-relationships__actions { display: flex; gap: 4px; flex: none; }
-.crypt-lord-relationships__actions button { width: 34px; height: 34px; padding: 0; border-color: transparent; background: transparent; color: var(--cl-text-soft); }
-.crypt-lord-relationships__actions button[aria-pressed="true"], .crypt-lord-relationships .is-important .crypt-lord-relationships__title strong { color: var(--cl-brass); }
+.crypt-lord-relationships__actions button { width: 34px; height: 34px; padding: 0; border-color: transparent; background: transparent; color: var(--cl-text-faint, var(--cl-text-soft)); }
+.crypt-lord-relationships__actions button.crypt-lord-relationships__star[aria-pressed="false"] { color: var(--cl-text-faint, #888277); opacity: .78; }
+.crypt-lord-relationships__actions button.crypt-lord-relationships__star[aria-pressed="true"] { color: #d8b85c; background: rgba(216, 184, 92, 0.14); border-color: rgba(216, 184, 92, 0.45); }
+.crypt-lord-relationships .is-important .crypt-lord-relationships__title strong { color: var(--cl-brass); }
 .crypt-lord-relationships__actions .is-danger { color: var(--cl-danger); }
 .crypt-lord-relationships__actions button:hover { background: var(--cl-ink-3); }
 .crypt-lord-relationships__actions .is-danger:hover { background: var(--cl-ink-3); }

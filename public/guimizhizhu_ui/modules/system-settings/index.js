@@ -305,38 +305,64 @@
     launcherSection.append(qrRow, qrActions);
     main.append(launcherSection);
     const contextConfig = modules['cryptLord.aiContextConfig'];
-    const mergeSection = node('section', 'crypt-lord-system-settings__section');
-    mergeSection.append(node('h3', '', '主 AI 变量发送'));
-    const mergeRelKey = 'cryptLord.promptMergeRelationships.v1';
-    const readMergeRel = () => {
-      if (contextConfig?.getMergeRelationshipsForAi) return Boolean(contextConfig.getMergeRelationshipsForAi());
-      try { return JSON.parse(view().localStorage?.getItem(mergeRelKey) || 'false') === true; }
-      catch { return false; }
+    const trimSection = node('section', 'crypt-lord-system-settings__section');
+    trimSection.append(node('h3', '', '主 AI 变量发送精简'));
+    const trimKey = 'cryptLord.promptTrimConfig.v1';
+    const trimDefaults = { stripOrdinaryNpcStats: false, limitEventHistory: false, eventHistoryLimit: 3, importantEventHistoryLimit: 8, compactAbilityNames: false };
+    const readTrim = () => {
+      if (contextConfig?.getPromptTrimConfig) return contextConfig.getPromptTrimConfig();
+      try { return { ...trimDefaults, ...(JSON.parse(view().localStorage?.getItem(trimKey) || 'null') || {}) }; }
+      catch { return { ...trimDefaults }; }
     };
-    const mergeRow = node('label', 'crypt-lord-system-settings__row is-toggle');
-    const mergeControl = node('input');
-    mergeControl.type = 'checkbox';
-    mergeControl.checked = readMergeRel();
-    mergeControl.dataset.mergeRelationshipsForAi = '';
-    mergeControl.setAttribute('aria-label', '人物关系列表融入 npc_data 并去重发送给主 AI');
-    const mergeStatus = node('span');
-    mergeStatus.setAttribute('role', 'status');
-    mergeStatus.textContent = mergeControl.checked
-      ? '已开启：发给主 AI 时移除 stat_data.人物关系列表，将其独有关系与差异认知合并进 npc_data_for_ai（不改本地与副 AI）'
-      : '已关闭：按原生结构分别向主 AI 发送 stat_data 与 npc_data';
-    mergeControl.addEventListener('change', () => {
-      const enabled = Boolean(mergeControl.checked);
-      try { view().localStorage?.setItem(mergeRelKey, JSON.stringify(enabled)); } catch { /* Optional storage. */ }
-      contextConfig?.setMergeRelationshipsForAi?.(enabled);
-      mergeStatus.textContent = enabled
-        ? '已开启：主 AI 将收到合并去重后的 npc_data_for_ai，本地数据与副 AI 结算不受影响'
-        : '已关闭：已恢复原生分块结构发送给主 AI';
-    });
-    mergeRow.append(node('span', '', '人物关系融入 npc_data 去重发送（仅主 AI）'), mergeControl);
-    const mergeActions = node('div', 'crypt-lord-system-settings__quality-actions');
-    mergeActions.append(mergeStatus);
-    mergeSection.append(mergeRow, mergeActions);
-    main.append(mergeSection);
+    const trimState = readTrim();
+    const trimStatus = node('span');
+    trimStatus.setAttribute('role', 'status');
+    const saveTrim = (patch, msg) => {
+      Object.assign(trimState, patch);
+      const next = contextConfig?.setPromptTrimConfig?.(trimState) || trimState;
+      Object.assign(trimState, next);
+      try { view().localStorage?.setItem(trimKey, JSON.stringify(trimState)); } catch { /* Optional storage. */ }
+      trimStatus.textContent = msg;
+    };
+    const makeTrimToggle = (key, label) => {
+      const row = node('label', 'crypt-lord-system-settings__row is-toggle');
+      const control = node('input');
+      control.type = 'checkbox';
+      control.checked = Boolean(trimState[key]);
+      control.dataset[`promptTrim_${key}`] = '';
+      control.setAttribute('aria-label', label);
+      control.addEventListener('change', () => {
+        saveTrim({ [key]: Boolean(control.checked) }, `已保存：「${label}」已${control.checked ? '开启' : '关闭'}（仅作用于主 AI，不改本地与副 AI）`);
+      });
+      row.append(node('span', '', label), control);
+      return row;
+    };
+    const makeTrimNumber = (key, label) => {
+      const row = node('label', 'crypt-lord-system-settings__row');
+      const input = node('input');
+      Object.assign(input, { type: 'number', min: '0', max: '999', step: '1', value: String(trimState[key] ?? 0) });
+      input.setAttribute('aria-label', label);
+      input.addEventListener('change', () => {
+        const raw = Number(input.value);
+        const clamped = Number.isFinite(raw) ? Math.max(0, Math.min(999, Math.floor(raw))) : (trimDefaults[key] ?? 0);
+        input.value = String(clamped);
+        saveTrim({ [key]: clamped }, `已保存：${label} = ${clamped}`);
+      });
+      row.append(node('span', '', label), input);
+      return row;
+    };
+    trimStatus.textContent = '仅作用于主 AI 的 npc_data_for_ai，不动本地存档与副 AI 结算';
+    trimSection.append(
+      makeTrimToggle('stripOrdinaryNpcStats', '普通人隐藏数值与超凡字段'),
+      makeTrimToggle('limitEventHistory', '事件历史仅发最近 N 条'),
+      makeTrimNumber('eventHistoryLimit', '普通角色保留最近事件条数'),
+      makeTrimNumber('importantEventHistoryLimit', '重要角色（★）保底保留事件条数'),
+      makeTrimToggle('compactAbilityNames', '能力清单仅发能力名称'),
+    );
+    const trimActions = node('div', 'crypt-lord-system-settings__quality-actions');
+    trimActions.append(trimStatus);
+    trimSection.append(trimActions);
+    main.append(trimSection);
     const toggles = root.featureToggles;
     if (toggles?.groups) {
       const featureSection = node('section', 'crypt-lord-system-settings__section');

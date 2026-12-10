@@ -162,7 +162,7 @@
     const service = modules['cryptLord.nativeFloorSource'];
     const dependencies = service.writeDependencies([KEY, 'cryptLord.battleTeamBuilder', 'cryptLord.battlePlayUnits',
       'cryptLord.industryState', 'cryptLord.domainState', 'cryptLord.factionState', 'cryptLord.cashflow']);
-    const source = await service.read(() => { check(guard, token); return true; }), latest = source.rows.at(-1);
+    const source = await service.read(() => { check(guard, token); return true; }, { tailOnly: messageId === null, messageId }), latest = source.rows.at(-1);
     const id = messageId ?? latest?.message_id;
     const floor = source.rows.find(row => row.message_id === id && row.role === 'assistant');
     if (!floor || !Number.isInteger(id) || !record(floor.data?.stat_data)) throw Error('所选 assistant 楼层没有角色状态');
@@ -199,7 +199,7 @@
         return true;
       },
       compute(data) {
-        if (action.type === 'important') return { data: toggleImportant(data, action.entry) };
+        if (action.type === 'important') return { data: toggleImportant(data, action.entry), writeOptions: { metadataOnly: true } };
         if (action.type === 'remove') return { data: removeMany(data, action.entries) };
         throw Error('未知人物关系操作');
       },

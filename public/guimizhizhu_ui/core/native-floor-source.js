@@ -6,15 +6,31 @@
   if (modules[KEY]) { contract.initializeGlobal(KEY, modules[KEY]); return; }
   let disposed = false, epoch = 0;
   const issued = new WeakMap(), subscriptions = [];
-  function canonical(value) {
-    if (Object.prototype.toString.call(value) === '[object Date]') return { date: value.toISOString() };
-    if (Object.prototype.toString.call(value) === '[object RegExp]') return { source: value.source, flags: value.flags };
-    if (Array.isArray(value)) return value.map(canonical);
-    if (value && typeof value === 'object')
-      return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
-    return value;
+  function canonicalStringify(value) {
+    if (value === null) return 'null';
+    if (typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string') return JSON.stringify(value);
+    if (typeof value !== 'object') return undefined;
+    const tag = Object.prototype.toString.call(value);
+    if (tag === '[object Date]') return `{"date":${JSON.stringify(value.toISOString())}}`;
+    if (tag === '[object RegExp]') return `{"source":${JSON.stringify(value.source)},"flags":${JSON.stringify(value.flags)}}`;
+    if (Array.isArray(value)) {
+      const parts = new Array(value.length);
+      for (let i = 0; i < value.length; i += 1) {
+        const item = canonicalStringify(value[i]);
+        parts[i] = item === undefined ? 'null' : item;
+      }
+      return `[${parts.join(',')}]`;
+    }
+    const keys = Object.keys(value).sort();
+    const parts = [];
+    for (let i = 0; i < keys.length; i += 1) {
+      const key = keys[i];
+      const item = canonicalStringify(value[key]);
+      if (item !== undefined) parts.push(`${JSON.stringify(key)}:${item}`);
+    }
+    return `{${parts.join(',')}}`;
   }
-  const signature = value => JSON.stringify(canonical(value));
+  const signature = value => canonicalStringify(value) ?? 'undefined';
   // Hosts may mirror the selected swipe's data on the plain row as well; expectations must patch both copies.
   function withData(source, messageId, data) {
     const next = structuredClone(source);
@@ -44,13 +60,23 @@
     check(stored.scope, guard);
     return stored;
   }
-  async function readInternal(guard, cloneData = true) {
+  function resolveReadRange(scope, rangeOptions = null) {
+    if (rangeOptions?.tailOnly) {
+      const chat = scope?.window?.SillyTavern?.getContext?.()?.chat;
+      if (Array.isArray(chat) && chat.length > 0) {
+        const startId = Math.max(0, chat.length - 2);
+        return `${startId}-{{lastMessageId}}`;
+      }
+    }
+    return modules['cryptLord.afterNativeHost']?.retainedChatRange?.(rangeOptions?.messageId ?? null) || '0-{{lastMessageId}}';
+  }
+  async function readInternal(guard, cloneData = true, rangeOptions = null) {
     check(null, guard);
     const host = await contract.waitGlobalInitialized('cryptLord.hostApi', { timeoutMs: 10000 });
     const scope = identity();
     check(scope, guard);
     if (host !== scope.host) throw Error('原生楼层来源服务已变化');
-    const range = modules['cryptLord.afterNativeHost']?.retainedChatRange?.() || '0-{{lastMessageId}}';
+    const range = resolveReadRange(scope, rangeOptions);
     const rawRows = await host.getChatMessages(range);
     const rows = cloneData ? structuredClone(rawRows) : (Array.isArray(rawRows) ? [...rawRows] : rawRows);
     check(scope, guard);
@@ -78,15 +104,15 @@
     }
     return { rows, swipes, scope };
   }
-  async function read(guard) {
-    const { rows, swipes, scope } = await readInternal(guard, true);
+  async function read(guard, rangeOptions = null) {
+    const { rows, swipes, scope } = await readInternal(guard, true, rangeOptions);
     const source = { rows, swipes };
-    issued.set(source, { scope, signature: signature(source) });
+    issued.set(source, { scope, signature: signature(source), rangeOptions: rangeOptions ? { ...rangeOptions } : null });
     return source;
   }
   async function assert(source, guard) {
-    receipt(source, guard);
-    const current = await readInternal(guard, false);
+    const stored = receipt(source, guard);
+    const current = await readInternal(guard, false, stored.rangeOptions);
     receipt(source, guard);
     if (signature(source) !== signature({ rows: current.rows, swipes: current.swipes })) throw Error('原生楼层正文、变量或消息页已变化，请重新读取');
     return source;

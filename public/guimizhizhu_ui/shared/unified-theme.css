@@ -100,7 +100,7 @@
 }
 
 /* ---------- Controls (low specificity so module states can override) ---------- */
-:where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :where(button):not(.crypt-lord-game-shell__trigger):not(.crypt-lord-game-shell__menu-button):not(.crypt-lord-game-shell__quick-button):not(.crypt-lord-game-shell__qr-button):not(.crypt-lord-game-shell__menu-close) {
+:where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :where(button):not(.crypt-lord-game-shell__trigger):not(.crypt-lord-game-shell__menu-button):not(.crypt-lord-game-shell__quick-button):not(.crypt-lord-game-shell__qr-button):not(.crypt-lord-game-shell__menu-close):not(.crypt-lord-relationships__star) {
   border: 1px solid var(--cl-line-strong);
   border-radius: 6px;
   background: var(--cl-ink-3);
@@ -322,6 +322,31 @@
 [data-cl-appearance-motion="off"] .crypt-lord-trait-tier.anim-pulse { animation: none; }
 @media (prefers-reduced-motion: reduce) { .crypt-lord-trait-tier.anim-pulse { animation: none; } }
 .crypt-lord-game-shell__trait-name { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; }
+.crypt-lord-relationships__actions button.crypt-lord-relationships__star {
+  background: transparent;
+  border-color: transparent;
+  color: var(--cl-text-faint);
+  opacity: .75;
+}
+.crypt-lord-relationships__actions button.crypt-lord-relationships__star:hover {
+  opacity: 1;
+  border-color: var(--cl-line);
+  background: var(--cl-ink-3);
+}
+.crypt-lord-relationships__actions button.crypt-lord-relationships__star[aria-pressed="true"] {
+  opacity: 1;
+  color: #dfc065;
+  background: rgba(223, 192, 101, 0.14);
+  border-color: rgba(223, 192, 101, 0.44);
+}
+:root[data-crypt-lord-theme="light"] .crypt-lord-relationships__actions button.crypt-lord-relationships__star[aria-pressed="false"] {
+  color: #9e9688;
+}
+:root[data-crypt-lord-theme="light"] .crypt-lord-relationships__actions button.crypt-lord-relationships__star[aria-pressed="true"] {
+  color: #c29c3a;
+  background: rgba(209, 174, 78, 0.17);
+  border-color: rgba(194, 156, 58, 0.45);
+}
 
 /* ---------- Sequence tiers: ported from the original getTierClass (tier-seq-*, pillar, outer god). ---------- */
 .crypt-lord-trait-tier.tier-default { color: inherit; }

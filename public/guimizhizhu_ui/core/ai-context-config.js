@@ -2,10 +2,22 @@
   'use strict';
   const KEY = 'cryptLord.aiContextConfig';
   const STORAGE_KEY = 'cryptLord.aiContextConfig';
-  const MERGE_REL_KEY = 'cryptLord.promptMergeRelationships.v1';
+  const PROMPT_TRIM_KEY = 'cryptLord.promptTrimConfig.v1';
   const LEGACY_NAME = '【配置】变量对AI的可见性';
   const DOMAINS = Object.freeze(['stat_data', 'npc_data', 'world_data']);
-  const SHARED_NPC_KEYS = new Set(['名称', '身份', '性格', '外貌', '当前序列', '能力体系', '持有物品', '所处地点', 'initialized', 'isImportant']);
+  const ORDINARY_NPC_STRIP_KEYS = Object.freeze([
+    '活力', '灵性', '理智', '人性', '敏捷', '运气',
+    '当前活力', '当前灵性', '当前理智', '当前人性', '当前敏捷',
+    '基础活力', '基础灵性', '基础理智', '基础人性', '基础敏捷', '基础运气',
+    '神性', '模板', '能力体系', '能力清单', 'initialized', '_lastSequence', '$战斗经验', '$战斗经验等级',
+  ]);
+  const PROMPT_TRIM_DEFAULTS = Object.freeze({
+    stripOrdinaryNpcStats: false,
+    limitEventHistory: false,
+    eventHistoryLimit: 3,
+    importantEventHistoryLimit: 8,
+    compactAbilityNames: false,
+  });
   const root = (window.cryptLord = window.cryptLord || {});
   const contract = root.contract;
   const modules = (root.__stage1Modules = root.__stage1Modules || Object.create(null));
@@ -234,7 +246,7 @@
     status: () => ({ key: KEY, ready: !disposed, storage: 'script-variables', domains: DOMAINS }),
     defaults: () => normalize(), normalize, normalizePath, allPaths, patternMatches, isHidden, isLocked,
     invalidFields, filterData, affectsLocked, readConfig, readSnapshot, saveConfig, promptSnapshot,
-    getMergeRelationshipsForAi, setMergeRelationshipsForAi,
+    getPromptTrimConfig, setPromptTrimConfig,
     dispose() { disposed = true; epoch++; clearPromptSnapshot(); subscriptions.splice(0).forEach(item => item.stop());
       contract.releaseGlobal(KEY, api); if (modules[KEY] === api) delete modules[KEY]; return true; },
   });
@@ -249,52 +261,85 @@
     try { return (after?.getHost?.()?.window || window).localStorage || null; }
     catch { return null; }
   }
-  function getMergeRelationshipsForAi() {
-    try { return JSON.parse(hostStorage()?.getItem(MERGE_REL_KEY) || 'false') === true; }
-    catch { return false; }
+  function normalizePromptTrimConfig(raw) {
+    const src = record(raw) ? raw : {};
+    const clampInt = (val, fallback) => {
+      const n = Number(val);
+      return Number.isFinite(n) ? Math.max(0, Math.min(999, Math.floor(n))) : fallback;
+    };
+    return {
+      stripOrdinaryNpcStats: Boolean(src.stripOrdinaryNpcStats),
+      limitEventHistory: Boolean(src.limitEventHistory),
+      eventHistoryLimit: clampInt(src.eventHistoryLimit, PROMPT_TRIM_DEFAULTS.eventHistoryLimit),
+      importantEventHistoryLimit: clampInt(src.importantEventHistoryLimit, PROMPT_TRIM_DEFAULTS.importantEventHistoryLimit),
+      compactAbilityNames: Boolean(src.compactAbilityNames),
+    };
   }
-  function setMergeRelationshipsForAi(enabled) {
-    try { hostStorage()?.setItem(MERGE_REL_KEY, JSON.stringify(Boolean(enabled))); } catch { /* Optional storage. */ }
-    return getMergeRelationshipsForAi();
+  function getPromptTrimConfig() {
+    try { return normalizePromptTrimConfig(JSON.parse(hostStorage()?.getItem(PROMPT_TRIM_KEY) || 'null')); }
+    catch { return { ...PROMPT_TRIM_DEFAULTS }; }
   }
-  function mergeRelationshipsForMainAi(visible) {
-    if (!record(visible?.stat_data) || !record(visible.stat_data.人物关系列表)) return visible;
-    const relationships = visible.stat_data.人物关系列表;
-    const npcs = record(visible.npc_data) ? visible.npc_data : (visible.npc_data = {});
-    const isEmpty = value => value === undefined || value === null || value === '' || value === '未知';
-    const normalizeVal = value => typeof value === 'string' ? value.trim() : value;
-    for (const [name, rel] of Object.entries(relationships)) {
-      if (name === '$meta' || !record(rel)) continue;
-      if (!record(npcs[name])) {
-        npcs[name] = clone(rel);
-        continue;
-      }
-      const npc = npcs[name];
-      let diffs = record(npc['主观认知差异']) ? npc['主观认知差异'] : null;
-      for (const [fieldKey, relVal] of Object.entries(rel)) {
-        if (fieldKey === '$meta' || relVal === undefined) continue;
-        const normalizedRel = normalizeVal(relVal);
-        if (!Object.hasOwn(npc, fieldKey)) {
-          if (SHARED_NPC_KEYS.has(fieldKey) && isEmpty(normalizedRel)) continue;
-          npc[fieldKey] = clone(relVal);
-          continue;
-        }
-        if (fieldKey === 'isImportant') {
-          npc.isImportant = Boolean(npc.isImportant || relVal);
-          continue;
-        }
-        if (isEmpty(normalizedRel) || same(normalizedRel, normalizeVal(npc[fieldKey]))) continue;
-        if (!diffs) diffs = {};
-        diffs[fieldKey] = clone(relVal);
-      }
-      if (diffs && Object.keys(diffs).length) npc['主观认知差异'] = diffs;
+  function setPromptTrimConfig(next) {
+    const normalized = normalizePromptTrimConfig({ ...getPromptTrimConfig(), ...(record(next) ? next : {}) });
+    try { hostStorage()?.setItem(PROMPT_TRIM_KEY, JSON.stringify(normalized)); } catch { /* Optional storage. */ }
+    return normalized;
+  }
+  function isOrdinaryHumanNpc(npc) {
+    if (!record(npc) || npc.$完全自主造物 === true) return false;
+    const seq = String(npc.当前序列 ?? '').trim();
+    if (!['普通人', '无', ''].includes(seq)) return false;
+    const div = String(npc.神性 ?? '').trim();
+    return div === '' || div === '0' || div === '无' || div === 'N/A';
+  }
+  function trimEventHistoryValue(history, limit) {
+    if (Array.isArray(history)) {
+      if (history.length <= limit) return history;
+      return limit <= 0 ? [] : history.slice(-limit);
     }
-    delete visible.stat_data.人物关系列表;
+    if (record(history)) {
+      const entries = Object.entries(history);
+      if (entries.length <= limit) return history;
+      return limit <= 0 ? {} : Object.fromEntries(entries.slice(-limit));
+    }
+    return history;
+  }
+  function compactAbilityListValue(abilities) {
+    if (Array.isArray(abilities)) {
+      return abilities.map(item => record(item) && typeof item.名称 === 'string' && item.名称.trim() ? item.名称.trim() : item);
+    }
+    if (record(abilities)) {
+      const out = {};
+      for (const [key, item] of Object.entries(abilities)) {
+        if (key === '$meta') { out[key] = item; continue; }
+        out[key] = record(item) && typeof item.名称 === 'string' && item.名称.trim() ? item.名称.trim() : item;
+      }
+      return out;
+    }
+    return abilities;
+  }
+  function applyPromptTrimForMainAi(visible, trimConfig) {
+    if (!record(visible?.npc_data)) return visible;
+    if (!trimConfig.stripOrdinaryNpcStats && !trimConfig.limitEventHistory && !trimConfig.compactAbilityNames) return visible;
+    const relationships = record(visible.stat_data?.人物关系列表) ? visible.stat_data.人物关系列表 : null;
+    for (const [name, npc] of Object.entries(visible.npc_data)) {
+      if (name === '$meta' || !record(npc)) continue;
+      if (trimConfig.stripOrdinaryNpcStats && isOrdinaryHumanNpc(npc)) {
+        for (const key of ORDINARY_NPC_STRIP_KEYS) delete npc[key];
+      }
+      if (trimConfig.limitEventHistory && npc.事件历史 !== undefined) {
+        const isImportant = npc.isImportant === true || relationships?.[name]?.isImportant === true;
+        const limit = isImportant ? trimConfig.importantEventHistoryLimit : trimConfig.eventHistoryLimit;
+        npc.事件历史 = trimEventHistoryValue(npc.事件历史, limit);
+      }
+      if (trimConfig.compactAbilityNames && npc.能力清单 !== undefined) {
+        npc.能力清单 = compactAbilityListValue(npc.能力清单);
+      }
+    }
     return visible;
   }
   function promptSnapshot(data, config) {
     const visible = filterData(data, config);
-    if (getMergeRelationshipsForAi()) mergeRelationshipsForMainAi(visible);
+    applyPromptTrimForMainAi(visible, getPromptTrimConfig());
     return Object.fromEntries(DOMAINS.map(domain => [`${domain}_for_ai`, clone(visible[domain] ?? {})]));
   }
   function latestVariables() {

@@ -52,6 +52,7 @@
     return data;
   }
   async function settledData(value, options = {}) {
+    if (options.metadataOnly) return { data: clone(value) };
     const items = modules['cryptLord.itemDerivation'];
     if (options.itemOnly) {
       if (!items || !options.itemPrepared) throw Error('物品修正来源不可确认');
@@ -365,7 +366,7 @@
 
   async function writeAssistantData(messageId, data, refresh = 'affected', beforeWrite, guard, options = {}) {
     if (!Number.isInteger(messageId)) throw new Error(`[${KEY}] assistant 楼层 ID 无效`);
-    if (!options.itemOnly) guard = modules['cryptLord.dynamicStatus']?.createGuard?.(guard) || guard;
+    if (!options.itemOnly && !options.metadataOnly) guard = modules['cryptLord.dynamicStatus']?.createGuard?.(guard) || guard;
     const hostApi = await contract.waitGlobalInitialized(HOST_API_KEY, { timeoutMs: 10000 });
     const target = clone((await hostApi.getChatMessages(String(messageId)))?.find(row => row.message_id === messageId));
     if (target?.role !== 'assistant') throw new Error(`[${KEY}] 只能编辑真实 assistant 楼层`);
@@ -373,7 +374,7 @@
       ? [row.message_id, row.role, row.message, row.swipe_id ?? null, row.swipes ?? null, ownedData(row.data)] : row;
     const worldSourceKey = rows => JSON.stringify([(rows || []).length, ...(rows || []).slice(-2).map(pickWorldRow)]);
     const worldRange = modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || '0-{{lastMessageId}}';
-    const worldRevision = !options.itemOnly && (!options.skipWorldSettlement && modules['cryptLord.nativeSettlement']?.prepare ||
+    const worldRevision = !options.itemOnly && !options.metadataOnly && (!options.skipWorldSettlement && modules['cryptLord.nativeSettlement']?.prepare ||
       modules['cryptLord.abilityState']?.prepare || modules['cryptLord.dynamicStatus'] ||
       options.variablePrepared || options.rulePool || options.warfareRules || options.affairRules || options.forgeRules || options.industryRules || options.detectiveSource)
       ? worldSourceKey(await hostApi.getChatMessages(worldRange, { include_swipes: true })) : null;
@@ -397,7 +398,8 @@
       dynamicPrepared: options.dynamicPrepared,
       progressionPrevious: target.data?.stat_data, npcPrevious: target.data?.npc_data,
       skipNpcProgression: options.skipNpcProgression === true, skipItemDerivation: options.skipItemDerivation === true,
-      skipAbilityDerivation: options.skipAbilityDerivation === true, abilityMode: options.abilityMode,
+      skipAbilityDerivation: options.skipAbilityDerivation === true, metadataOnly: options.metadataOnly === true,
+      abilityMode: options.abilityMode,
       itemOnly: options.itemOnly === true, itemPrepared: options.itemPrepared, guard });
     const next = clone(result.data);
     await beforeWrite?.();

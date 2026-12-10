@@ -20,7 +20,7 @@
   const sessionGuard = () => { const session = state.session; return () => current() && session === state.session && !state.generating; };
   function button(label, icon, action, compact = false) {
     const node = el('button'); node.type = 'button'; node.title = label; node.setAttribute('aria-label', label);
-    const symbol = el('i', `fa-solid ${icon}`); symbol.setAttribute('aria-hidden', 'true'); node.append(symbol);
+    const symbol = el('i', icon.includes(' ') ? icon : `fa-solid ${icon}`); symbol.setAttribute('aria-hidden', 'true'); node.append(symbol);
     if (!compact) node.append(el('span', '', label));
     node.addEventListener('click', action); return node;
   }
@@ -194,8 +194,9 @@
       }
       details.append(body); heading.append(details);
       const actions = el('div', 'crypt-lord-relationships__actions');
-      const mark = button(`${entry.important ? '取消' : '标记'} ${entry.name} 的重要标记`, 'fa-star', () =>
-        void mutate({ type: 'important', entry }), true);
+      const mark = button(`${entry.important ? '取消' : '标记'} ${entry.name} 的重要标记`,
+        entry.important ? 'fa-solid fa-star' : 'fa-regular fa-star', () => void mutate({ type: 'important', entry }), true);
+      mark.classList.add('crypt-lord-relationships__star');
       mark.setAttribute('aria-pressed', String(entry.important)); mark.disabled = !editable;
       const remove = button(`删除 ${entry.name}`, 'fa-trash-can', () =>
         void mutate({ type: 'remove', entries: [entry] }), true);
