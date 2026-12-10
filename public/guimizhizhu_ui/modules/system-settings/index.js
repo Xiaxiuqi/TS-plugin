@@ -308,7 +308,7 @@
     const trimSection = node('section', 'crypt-lord-system-settings__section');
     trimSection.append(node('h3', '', '主 AI 变量发送精简'));
     const trimKey = 'cryptLord.promptTrimConfig.v1';
-    const trimDefaults = { stripOrdinaryNpcStats: false, limitEventHistory: false, eventHistoryLimit: 3, importantEventHistoryLimit: 8, compactAbilityNames: false };
+    const trimDefaults = { stripOrdinaryNpcStats: false, limitEventHistory: false, eventHistoryLimit: 3, importantEventHistoryLimit: -1, compactAbilityNames: false };
     const readTrim = () => {
       if (contextConfig?.getPromptTrimConfig) return contextConfig.getPromptTrimConfig();
       try { return { ...trimDefaults, ...(JSON.parse(view().localStorage?.getItem(trimKey) || 'null') || {}) }; }
@@ -340,23 +340,24 @@
     const makeTrimNumber = (key, label) => {
       const row = node('label', 'crypt-lord-system-settings__row');
       const input = node('input');
-      Object.assign(input, { type: 'number', min: '0', max: '999', step: '1', value: String(trimState[key] ?? 0) });
+      Object.assign(input, { type: 'number', min: '-1', max: '999', step: '1', value: String(trimState[key] ?? -1) });
       input.setAttribute('aria-label', label);
       input.addEventListener('change', () => {
         const raw = Number(input.value);
-        const clamped = Number.isFinite(raw) ? Math.max(0, Math.min(999, Math.floor(raw))) : (trimDefaults[key] ?? 0);
+        const clamped = Number.isFinite(raw) ? Math.max(-1, Math.min(999, Math.floor(raw))) : (trimDefaults[key] ?? -1);
         input.value = String(clamped);
-        saveTrim({ [key]: clamped }, `已保存：${label} = ${clamped}`);
+        const desc = clamped === -1 ? '-1（全发）' : clamped === 0 ? '0（不发）' : String(clamped);
+        saveTrim({ [key]: clamped }, `已保存：${label} = ${desc}`);
       });
       row.append(node('span', '', label), input);
       return row;
     };
-    trimStatus.textContent = '仅作用于主 AI 的 npc_data_for_ai，不动本地存档与副 AI 结算';
+    trimStatus.textContent = '仅作用于主 AI 的 npc_data_for_ai，不动本地存档与副 AI（条数填 -1 为全发，0 为不发）';
     trimSection.append(
       makeTrimToggle('stripOrdinaryNpcStats', '普通人隐藏数值与超凡字段'),
       makeTrimToggle('limitEventHistory', '事件历史仅发最近 N 条'),
-      makeTrimNumber('eventHistoryLimit', '普通角色保留最近事件条数'),
-      makeTrimNumber('importantEventHistoryLimit', '重要角色（★）保底保留事件条数'),
+      makeTrimNumber('eventHistoryLimit', '普通角色保留事件条数（-1全发）'),
+      makeTrimNumber('importantEventHistoryLimit', '重要角色（★）保留条数（-1全发）'),
       makeTrimToggle('compactAbilityNames', '能力清单仅发能力名称'),
     );
     const trimActions = node('div', 'crypt-lord-system-settings__quality-actions');

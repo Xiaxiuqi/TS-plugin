@@ -15,7 +15,7 @@
     stripOrdinaryNpcStats: false,
     limitEventHistory: false,
     eventHistoryLimit: 3,
-    importantEventHistoryLimit: 8,
+    importantEventHistoryLimit: -1,
     compactAbilityNames: false,
   });
   const root = (window.cryptLord = window.cryptLord || {});
@@ -265,7 +265,7 @@
     const src = record(raw) ? raw : {};
     const clampInt = (val, fallback) => {
       const n = Number(val);
-      return Number.isFinite(n) ? Math.max(0, Math.min(999, Math.floor(n))) : fallback;
+      return Number.isFinite(n) ? Math.max(-1, Math.min(999, Math.floor(n))) : fallback;
     };
     return {
       stripOrdinaryNpcStats: Boolean(src.stripOrdinaryNpcStats),
@@ -292,14 +292,15 @@
     return div === '' || div === '0' || div === '无' || div === 'N/A';
   }
   function trimEventHistoryValue(history, limit) {
+    if (limit < 0) return history;
     if (Array.isArray(history)) {
       if (history.length <= limit) return history;
-      return limit <= 0 ? [] : history.slice(-limit);
+      return limit === 0 ? [] : history.slice(-limit);
     }
     if (record(history)) {
       const entries = Object.entries(history);
       if (entries.length <= limit) return history;
-      return limit <= 0 ? {} : Object.fromEntries(entries.slice(-limit));
+      return limit === 0 ? {} : Object.fromEntries(entries.slice(-limit));
     }
     return history;
   }
