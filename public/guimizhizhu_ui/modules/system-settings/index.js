@@ -308,7 +308,7 @@
     const trimSection = node('section', 'crypt-lord-system-settings__section');
     trimSection.append(node('h3', '', '主 AI 变量发送精简'));
     const trimKey = 'cryptLord.promptTrimConfig.v1';
-    const trimDefaults = { stripOrdinaryNpcStats: false, limitEventHistory: false, eventHistoryLimit: 3, importantEventHistoryLimit: -1, compactAbilityNames: false };
+    const trimDefaults = { stripOrdinaryNpcStats: false, limitEventHistory: false, eventHistoryLimit: 3, importantEventHistoryLimit: -1, compactAbilityNames: false, dynamicActivateNpc: false, keepImportantNpcFull: true };
     const readTrim = () => {
       if (contextConfig?.getPromptTrimConfig) return contextConfig.getPromptTrimConfig();
       try { return { ...trimDefaults, ...(JSON.parse(view().localStorage?.getItem(trimKey) || 'null') || {}) }; }
@@ -359,6 +359,8 @@
       makeTrimNumber('eventHistoryLimit', '普通角色保留事件条数（-1全发）'),
       makeTrimNumber('importantEventHistoryLimit', '重要角色（★）保留条数（-1全发）'),
       makeTrimToggle('compactAbilityNames', '能力清单仅发能力名称'),
+      makeTrimToggle('dynamicActivateNpc', '按 AM 纪要/在场/上下文动态激活详版（其余压成身份卡）'),
+      makeTrimToggle('keepImportantNpcFull', '动态精简时重要角色（★）始终发详版'),
     );
     const trimActions = node('div', 'crypt-lord-system-settings__quality-actions');
     trimActions.append(trimStatus);

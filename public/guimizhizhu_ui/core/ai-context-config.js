@@ -17,7 +17,14 @@
     eventHistoryLimit: 3,
     importantEventHistoryLimit: -1,
     compactAbilityNames: false,
+    dynamicActivateNpc: false,
+    keepImportantNpcFull: true,
   });
+  const GENERIC_NPC_TERMS = new Set([
+    '先生', '小姐', '女士', '夫人', '太太', '老板', '店员', '职员', '队长', '主教', '执事',
+    '普通人', '未知', '无', '医生', '律师', '警察', '警官', '神父', '修女', '管家', '女仆',
+    '厨师', '车夫', '路人', '商人', '摊主', '房东',
+  ]);
   const root = (window.cryptLord = window.cryptLord || {});
   const contract = root.contract;
   const modules = (root.__stage1Modules = root.__stage1Modules || Object.create(null));
@@ -25,6 +32,7 @@
   if (modules[KEY]) { contract.initializeGlobal(KEY, modules[KEY]); return; }
   let queue = Promise.resolve(), disposed = false, epoch = 0;
   const receipts = new WeakMap(), subscriptions = [], after = modules['cryptLord.afterNativeHost'];
+  let cachedPresentNames = [], presentNamesInFlight = null, matcherCache = { key: '', matcher: null }, tableCallbackBound = false;
   const record = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
   const clone = value => value === undefined ? undefined : structuredClone(value);
   const canonical = value => {
@@ -247,7 +255,8 @@
     defaults: () => normalize(), normalize, normalizePath, allPaths, patternMatches, isHidden, isLocked,
     invalidFields, filterData, affectsLocked, readConfig, readSnapshot, saveConfig, promptSnapshot,
     getPromptTrimConfig, setPromptTrimConfig,
-    dispose() { disposed = true; epoch++; clearPromptSnapshot(); subscriptions.splice(0).forEach(item => item.stop());
+    dispose() { disposed = true; epoch++; cachedPresentNames = []; matcherCache = { key: '', matcher: null };
+      clearPromptSnapshot(); subscriptions.splice(0).forEach(item => item.stop());
       contract.releaseGlobal(KEY, api); if (modules[KEY] === api) delete modules[KEY]; return true; },
   });
   modules[KEY] = api;
@@ -273,6 +282,8 @@
       eventHistoryLimit: clampInt(src.eventHistoryLimit, PROMPT_TRIM_DEFAULTS.eventHistoryLimit),
       importantEventHistoryLimit: clampInt(src.importantEventHistoryLimit, PROMPT_TRIM_DEFAULTS.importantEventHistoryLimit),
       compactAbilityNames: Boolean(src.compactAbilityNames),
+      dynamicActivateNpc: Boolean(src.dynamicActivateNpc),
+      keepImportantNpcFull: src.keepImportantNpcFull === undefined ? PROMPT_TRIM_DEFAULTS.keepImportantNpcFull : Boolean(src.keepImportantNpcFull),
     };
   }
   function getPromptTrimConfig() {
@@ -318,12 +329,194 @@
     }
     return abilities;
   }
-  function applyPromptTrimForMainAi(visible, trimConfig) {
-    if (!record(visible?.npc_data)) return visible;
-    if (!trimConfig.stripOrdinaryNpcStats && !trimConfig.limitEventHistory && !trimConfig.compactAbilityNames) return visible;
+  function stripPromptNoiseTags(text) {
+    return String(text || '')
+      .replace(/<recall>[\s\S]*?<\/recall>/gi, ' ')
+      .replace(/<UpdateVariable\b[\s\S]*?<\/UpdateVariable>/gi, ' ');
+  }
+  function parsePresentNamesText(text) {
+    return String(text || '').split(/[;；,，、\n]+/).map(s => s.trim()).filter(Boolean);
+  }
+  async function refreshPresentNamesFromDb(timeoutMs = 80) {
+    if (disposed) return cachedPresentNames;
+    if (presentNamesInFlight) return presentNamesInFlight;
+    const hostWin = after?.getHost?.()?.window || window;
+    const tableApi = hostWin.AutoCardUpdaterAPI || hostWin.parent?.AutoCardUpdaterAPI || window.AutoCardUpdaterAPI || window.parent?.AutoCardUpdaterAPI;
+    if (!tableApi?.exportTableAsJson) return cachedPresentNames;
+    const task = (async () => {
+      try {
+        const raw = await Promise.race([
+          Promise.resolve(tableApi.exportTableAsJson()),
+          new Promise(resolve => setTimeout(() => resolve(null), timeoutMs)),
+        ]);
+        if (!raw || disposed) return cachedPresentNames;
+        const tables = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        const sheet = Object.values(tables || {}).find(table => table?.name === '全局数据表');
+        const [header, ...rows] = Array.isArray(sheet?.content) ? sheet.content : [];
+        const col = Array.isArray(header) ? header.indexOf('在场角色姓名') : -1;
+        if (col >= 0) {
+          const val = rows.map(row => row?.[col]).filter(v => String(v ?? '').trim()).at(-1);
+          cachedPresentNames = parsePresentNamesText(val);
+        }
+      } catch { /* Optional table source. */ }
+      finally { presentNamesInFlight = null; }
+      return cachedPresentNames;
+    })();
+    presentNamesInFlight = task;
+    return task;
+  }
+  function ensureTableCallback() {
+    if (tableCallbackBound) return;
+    const hostWin = after?.getHost?.()?.window || window;
+    const tableApi = hostWin.AutoCardUpdaterAPI || hostWin.parent?.AutoCardUpdaterAPI || window.AutoCardUpdaterAPI || window.parent?.AutoCardUpdaterAPI;
+    if (typeof tableApi?.registerTableUpdateCallback === 'function') {
+      tableCallbackBound = true;
+      try {
+        tableApi.registerTableUpdateCallback(() => {
+          if (!disposed && getPromptTrimConfig().dynamicActivateNpc) void refreshPresentNamesFromDb(120);
+        });
+      } catch { /* Optional callback. */ }
+    }
+  }
+  function getNpcMatcher(npcMap) {
+    const entries = Object.entries(npcMap).filter(([k, v]) => k !== '$meta' && record(v));
+    const cacheKey = entries.map(([k, v]) => `${k}\u0000${String(v?.名称 ?? '')}`).join('\u0001');
+    if (matcherCache.key === cacheKey && matcherCache.matcher) return matcherCache.matcher;
+    const termMap = new Map();
+    const addTerm = (term, npcKey) => {
+      const clean = String(term || '').trim();
+      if (clean.length < 2 || GENERIC_NPC_TERMS.has(clean)) return;
+      let set = termMap.get(clean);
+      if (!set) { set = new Set(); termMap.set(clean, set); }
+      set.add(npcKey);
+    };
+    for (const [key, npc] of entries) {
+      addTerm(key, key);
+      if (typeof npc.名称 === 'string' && npc.名称.trim() !== key) addTerm(npc.名称, key);
+      for (const rawName of [key, npc.名称]) {
+        if (typeof rawName !== 'string' || !/[·・]/.test(rawName)) continue;
+        for (const part of rawName.split(/[·・]/)) addTerm(part, key);
+      }
+    }
+    const terms = [...termMap.keys()].sort((a, b) => b.length - a.length);
+    const regex = terms.length
+      ? new RegExp(terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g')
+      : null;
+    const matcher = { regex, termMap, totalCount: entries.length };
+    matcherCache = { key: cacheKey, matcher };
+    return matcher;
+  }
+  function collectActiveNpcKeys(visible, trimConfig, runtimeContext = null) {
+    const npcMap = visible.npc_data;
+    const active = new Set();
+    const matcher = getNpcMatcher(npcMap);
+    if (!matcher.totalCount) return active;
     const relationships = record(visible.stat_data?.人物关系列表) ? visible.stat_data.人物关系列表 : null;
+    const chat = Array.isArray(runtimeContext?.chat)
+      ? runtimeContext.chat
+      : (after?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat || []);
+    const presentNames = Array.isArray(runtimeContext?.presentNames) ? runtimeContext.presentNames : cachedPresentNames;
+    const scanResult = runtimeContext?.scanResult || null;
+
+    // 1. Landmark match (exact leaf landmark only, not broad city/country) + starred important NPCs
+    const rawLandmark = String(visible.stat_data?.当前地标 || '').trim();
+    const leafLandmark = (rawLandmark.split('/').filter(Boolean).at(-1) || rawLandmark).trim();
+    const validLandmark = leafLandmark.length >= 2 && !['未知', '无'].includes(leafLandmark) ? leafLandmark : '';
+    for (const [name, npc] of Object.entries(npcMap)) {
+      if (name === '$meta' || !record(npc)) continue;
+      if (trimConfig.keepImportantNpcFull && (npc.isImportant === true || relationships?.[name]?.isImportant === true)) {
+        active.add(name);
+        continue;
+      }
+      if (validLandmark) {
+        const npcLoc = String(npc.所处地点 || '').trim();
+        if (npcLoc && npcLoc.includes(validLandmark)) active.add(name);
+      }
+    }
+
+    // 2. Database 全局数据表.在场角色姓名 + unified haystack (user input + AM green-light entries + recent 2 chat messages)
+    const chunks = [];
+    if (presentNames.length) chunks.push(presentNames.join('\n'));
+    const amIds = new Set();
+    let userTexts = 0, assistantTexts = 0;
+    for (let i = chat.length - 1; i >= 0 && (userTexts < 2 || assistantTexts < 2); i--) {
+      const m = chat[i];
+      if (!m || m.is_system) continue;
+      const raw = String(m.mes || '');
+      if (m.is_user) {
+        if (userTexts === 0) {
+          const recallMatch = raw.match(/<recall>([\s\S]*?)<\/recall>/i);
+          if (recallMatch) for (const id of (recallMatch[1].match(/\bAM\d+\b/g) || [])) amIds.add(id);
+        }
+        if (userTexts < 2) { chunks.push(stripPromptNoiseTags(raw).slice(-6000)); userTexts++; }
+      } else if (assistantTexts < 2) {
+        chunks.push(stripPromptNoiseTags(raw).slice(-8000));
+        assistantTexts++;
+      }
+    }
+    if (amIds.size > 0 && Array.isArray(scanResult?.sortedEntries)) {
+      for (const entry of scanResult.sortedEntries) {
+        if (!entry) continue;
+        const keys = Array.isArray(entry.key) ? entry.key : [];
+        const comment = typeof entry.comment === 'string' ? entry.comment.trim() : '';
+        if (amIds.has(comment) || keys.some(k => amIds.has(String(k || '').trim()))) {
+          if (typeof entry.content === 'string' && entry.content) chunks.push(entry.content);
+        }
+      }
+    }
+
+    // 4. Single-pass compiled regex match across combined haystack
+    if (matcher.regex && chunks.length && active.size < matcher.totalCount) {
+      const haystack = chunks.join('\n');
+      matcher.regex.lastIndex = 0;
+      let match;
+      while ((match = matcher.regex.exec(haystack)) !== null) {
+        const hitSet = matcher.termMap.get(match[0]);
+        if (hitSet) {
+          for (const k of hitSet) active.add(k);
+          if (active.size >= matcher.totalCount) break;
+        }
+      }
+    }
+    return active;
+  }
+  function buildDormantNpcCard(name, npc, rel) {
+    const card = {};
+    card.名称 = npc.名称 || name;
+    if (npc.身份 !== undefined && npc.身份 !== '') card.身份 = npc.身份;
+    if (npc.当前序列 !== undefined && npc.当前序列 !== '') card.当前序列 = npc.当前序列;
+    if (npc.所处地点 !== undefined && npc.所处地点 !== '') card.所处地点 = npc.所处地点;
+    if (record(rel)) {
+      if (rel.关系 !== undefined && rel.关系 !== '' && rel.关系 !== '未知') card.关系 = rel.关系;
+      if (rel.好感度 !== undefined && rel.好感度 !== '') card.好感度 = rel.好感度;
+      const callName = rel['对<User>的称呼'] || rel['对你的称呼'];
+      if (callName && callName !== '<User>' && callName !== '未知') card['对<User>的称呼'] = callName;
+    }
+    if (npc.关键记忆 !== undefined && npc.关键记忆 !== '') {
+      if (record(npc.关键记忆)) {
+        const memEntries = Object.entries(npc.关键记忆);
+        card.关键记忆 = memEntries.length > 3 ? Object.fromEntries(memEntries.slice(-3)) : npc.关键记忆;
+      } else if (Array.isArray(npc.关键记忆)) {
+        card.关键记忆 = npc.关键记忆.slice(-3);
+      } else {
+        card.关键记忆 = String(npc.关键记忆).slice(0, 180);
+      }
+    }
+    if (npc.isImportant === true || rel?.isImportant === true) card.isImportant = true;
+    return card;
+  }
+  function applyPromptTrimForMainAi(visible, trimConfig, runtimeContext = null) {
+    if (!record(visible?.npc_data)) return visible;
+    if (!trimConfig.stripOrdinaryNpcStats && !trimConfig.limitEventHistory &&
+      !trimConfig.compactAbilityNames && !trimConfig.dynamicActivateNpc) return visible;
+    const relationships = record(visible.stat_data?.人物关系列表) ? visible.stat_data.人物关系列表 : null;
+    const activeSet = trimConfig.dynamicActivateNpc ? collectActiveNpcKeys(visible, trimConfig, runtimeContext) : null;
     for (const [name, npc] of Object.entries(visible.npc_data)) {
       if (name === '$meta' || !record(npc)) continue;
+      if (activeSet && !activeSet.has(name)) {
+        visible.npc_data[name] = buildDormantNpcCard(name, npc, relationships?.[name]);
+        continue;
+      }
       if (trimConfig.stripOrdinaryNpcStats && isOrdinaryHumanNpc(npc)) {
         for (const key of ORDINARY_NPC_STRIP_KEYS) delete npc[key];
       }
@@ -338,10 +531,10 @@
     }
     return visible;
   }
-  function promptSnapshot(data, config) {
+  function promptSnapshot(data, config, runtimeContext = null) {
     const visible = filterData(data, config);
-    applyPromptTrimForMainAi(visible, getPromptTrimConfig());
-    return Object.fromEntries(DOMAINS.map(domain => [`${domain}_for_ai`, clone(visible[domain] ?? {})]));
+    applyPromptTrimForMainAi(visible, getPromptTrimConfig(), runtimeContext);
+    return Object.fromEntries(DOMAINS.map(domain => [`${domain}_for_ai`, visible[domain] ?? {}]));
   }
   function latestVariables() {
     const chat = after?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat;
@@ -382,10 +575,15 @@
     promptTarget = null;
   }
   async function preparePromptConfig() {
-    try { promptConfig = await readConfig(); }
-    catch (error) { promptConfig = null; console.warn(`[${KEY}] 变量可见性配置读取失败，本次按默认配置发送变量`, error); }
+    ensureTableCallback();
+    const jobs = [readConfig().then(cfg => { promptConfig = cfg; }).catch(error => {
+      promptConfig = null;
+      console.warn(`[${KEY}] 变量可见性配置读取失败，本次按默认配置发送变量`, error);
+    })];
+    if (getPromptTrimConfig().dynamicActivateNpc) jobs.push(refreshPresentNamesFromDb(80));
+    await Promise.all(jobs);
   }
-  async function applyPromptSnapshot() {
+  async function applyPromptSnapshot(scanResult = null) {
     if (disposed) return;
     clearPromptSnapshot();
     if (!promptConfig) await preparePromptConfig();
@@ -393,11 +591,16 @@
     if (!target) return;
     promptTarget = target;
     if (disposed) return clearPromptSnapshot();
-    Object.assign(target, promptSnapshot(sourceData(target), promptConfig || normalize()));
+    const chat = after?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat || [];
+    Object.assign(target, promptSnapshot(sourceData(target), promptConfig || normalize(), {
+      scanResult,
+      chat,
+      presentNames: cachedPresentNames,
+    }));
   }
   const events = after?.tavernEvents?.();
   const bindings = [
-    [events?.CHAT_CHANGED, () => { epoch++; promptConfig = null; clearPromptSnapshot(); }],
+    [events?.CHAT_CHANGED, () => { epoch++; promptConfig = null; cachedPresentNames = []; matcherCache = { key: '', matcher: null }; clearPromptSnapshot(); }],
     [events?.GENERATION_AFTER_COMMANDS, preparePromptConfig],
     [events?.WORLDINFO_SCAN_DONE, applyPromptSnapshot],
     // Macros are substituted after PROMPT_READY; SETTINGS_READY is the last point before dispatch.
