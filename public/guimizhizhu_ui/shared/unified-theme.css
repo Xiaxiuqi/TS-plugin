@@ -170,37 +170,26 @@
 .crypt-lord-game-shell__attribute-fill[data-level="low"] { background: var(--cl-danger); }
 
 /* ---------- Launcher ---------- */
-.crypt-lord-game-shell__dock { position: absolute; right: auto; bottom: auto; width: 48px; height: 48px; pointer-events: auto; z-index: 4; }
-.crypt-lord-game-shell__dock[data-open="true"] { z-index: 10; }
-.crypt-lord-game-shell__dock[data-mode="qr"] { width: 0; height: 0; pointer-events: none; }
-.crypt-lord-game-shell__dock[data-mode="qr"] .crypt-lord-game-shell__trigger,
-.crypt-lord-game-shell__trigger[hidden] { display: none !important; }
-.crypt-lord-game-shell__dock[data-mode="qr"][data-open="true"] .crypt-lord-game-shell__menu { pointer-events: auto; }
-.crypt-lord-game-shell__dock[data-mode="qr"][data-vertical="up"] .crypt-lord-game-shell__menu { bottom: 8px; top: auto; }
-.crypt-lord-game-shell__dock[data-mode="qr"][data-vertical="down"] .crypt-lord-game-shell__menu { top: 40px; bottom: auto; }
 .crypt-lord-game-shell__trigger {
+  position: fixed; right: 18px; bottom: 90px; z-index: 2147482940;
   display: grid; width: 48px; height: 48px; place-items: center; border: 1px solid var(--cl-brass); border-radius: 50%;
   color: var(--cl-brass); background: radial-gradient(circle at 35% 30%, var(--cl-ink-3), var(--cl-ink) 70%);
-  box-shadow: var(--cl-shadow); cursor: grab; font-size: 19px; touch-action: none; user-select: none;
+  box-shadow: var(--cl-shadow); cursor: grab; font-size: 19px; pointer-events: auto; touch-action: none; user-select: none;
   transition: transform .15s, box-shadow .15s;
 }
+.crypt-lord-game-shell__trigger[hidden] { display: none !important; }
 .crypt-lord-game-shell__trigger i { pointer-events: none; }
 .crypt-lord-game-shell__qr-button { touch-action: manipulation; user-select: none; }
-.crypt-lord-game-shell__qr-button[aria-expanded="true"] { outline: 1px solid var(--cl-brass); }
-.crypt-lord-game-shell__qr-button i { pointer-events: none; }
 .crypt-lord-game-shell__trigger:hover { transform: scale(1.05); box-shadow: var(--cl-shadow), 0 0 0 4px var(--cl-brass-soft); }
 .crypt-lord-game-shell__trigger:focus-visible { outline: 2px solid var(--cl-sage); outline-offset: 3px; }
-.crypt-lord-game-shell__dock[data-open="true"] .crypt-lord-game-shell__trigger { color: var(--cl-ink); background: var(--cl-brass); }
 .crypt-lord-game-shell__menu {
-  position: absolute; display: none; width: min(380px, calc(100vw - 24px)); max-height: min(640px, calc(100vh - 90px));
+  position: fixed; right: 20px; bottom: 86px; z-index: 2147482950;
+  display: flex; width: min(380px, calc(100vw - 24px)); max-height: min(640px, calc(100vh - 90px));
   flex-direction: column; overflow: hidden; border: 1px solid var(--cl-line); border-radius: var(--cl-radius);
   padding: 0; background: var(--cl-ink); box-shadow: var(--cl-shadow); grid-template-columns: none; gap: 0;
+  pointer-events: auto;
 }
-.crypt-lord-game-shell__dock[data-open="true"] .crypt-lord-game-shell__menu { display: flex; }
-.crypt-lord-game-shell__dock[data-horizontal="left"] .crypt-lord-game-shell__menu { right: 0; left: auto; }
-.crypt-lord-game-shell__dock[data-horizontal="right"] .crypt-lord-game-shell__menu { left: 0; right: auto; }
-.crypt-lord-game-shell__dock[data-vertical="up"] .crypt-lord-game-shell__menu { bottom: 58px; top: auto; }
-.crypt-lord-game-shell__dock[data-vertical="down"] .crypt-lord-game-shell__menu { top: 58px; bottom: auto; }
+.crypt-lord-game-shell__menu[hidden] { display: none !important; }
 .crypt-lord-game-shell__menu-top { display: flex; align-items: center; gap: 8px; padding: 10px 10px 8px; background: var(--cl-ink-2); border-bottom: 1px solid var(--cl-line); }
 .crypt-lord-game-shell__menu-search-box {
   flex: 1; min-width: 0;
@@ -244,19 +233,15 @@
 .crypt-lord-game-shell__menu-group[data-group="recent"] { padding-bottom: 6px; border-bottom: 1px solid var(--cl-line); }
 .crypt-lord-game-shell__menu-empty { margin: 18px 0; color: var(--cl-text-faint); text-align: center; }
 @media (max-width: 640px) {
-  .crypt-lord-game-shell__dock[data-open="true"] { z-index: 2147482950; }
+  .crypt-lord-game-shell__trigger { right: 14px; bottom: 78px; width: 46px; height: 46px; }
   .crypt-lord-game-shell__menu {
-    position: fixed;
-    left: 8px !important;
-    right: 8px !important;
-    bottom: max(12px, env(safe-area-inset-bottom)) !important;
-    top: auto !important;
-    width: auto !important;
-    height: min(560px, 74vh);
-    height: min(560px, 74dvh);
-    max-height: 75vh;
-    max-height: 75dvh;
-    z-index: 2147482950;
+    left: 8px;
+    right: 8px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    top: auto;
+    width: auto;
+    height: min(560px, calc(100vh - 84px));
+    max-height: calc(100vh - 24px);
   }
 }
 
