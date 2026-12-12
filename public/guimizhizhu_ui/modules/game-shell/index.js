@@ -1800,7 +1800,12 @@
     const syncQrButton = () => {
       qrObserver?.disconnect();
       if (isQrLauncherMode() && qrObserver && hostDoc.body) {
-        qrObserver.observe(hostDoc.body, { childList: true, subtree: true });
+        qrObserver.observe(hostDoc.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['style', 'class', 'hidden'],
+        });
       }
       placeQrButton();
     };

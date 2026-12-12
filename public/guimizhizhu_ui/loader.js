@@ -3,7 +3,8 @@
 
   const VERSION = 'stage1-1.1.0';
   const PUBLIC_BASE_URL = 'https://ts-plugin.pages.dev/guimizhizhu_ui/';
-  const RESOURCE_TIMEOUT_MS = 15000;
+  const RESOURCE_TIMEOUT_MS = 30000;
+  const PREFETCH_CONCURRENCY = 16;
   const LOG_PREFIX = `[CryptLordLoader:${VERSION}]`;
   const root = (window.cryptLord = window.cryptLord || {});
 
@@ -1134,6 +1135,7 @@
     },
   });
   const scriptPromises = new Map();
+  const scriptTextPromises = new Map();
   const batch = {
     cssMapEntries: new Set(),
     scriptMapEntries: new Set(),
@@ -1340,6 +1342,53 @@
     return promise;
   }
 
+  function prefetchScript(resource) {
+    if (batch.disposed) return Promise.resolve({ status: 'fallback' });
+    if (typeof fetch !== 'function' || resource?.type === 'css') return Promise.resolve({ status: 'fallback' });
+    const url = resourceUrl(resource.path);
+    if (scriptTextPromises.has(url)) return scriptTextPromises.get(url);
+
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    if (controller) batch.controllers.add(controller);
+    let timer = null;
+    const cancel = () => {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      controller?.abort();
+    };
+    batch.pendingCleanups.add(cancel);
+    if (controller) {
+      timer = setTimeout(() => controller.abort(), RESOURCE_TIMEOUT_MS);
+    }
+
+    const promise = Promise.resolve()
+      .then(() => fetch(url, controller ? { signal: controller.signal } : undefined))
+      .then(response => {
+        if (batch.disposed || !response?.ok) return { status: 'fallback' };
+        return response.text().then(text => (batch.disposed ? { status: 'fallback' } : { status: 'ok', text }));
+      })
+      .catch(() => ({ status: 'fallback' }))
+      .finally(() => {
+        if (timer !== null) clearTimeout(timer);
+        timer = null;
+        batch.pendingCleanups.delete(cancel);
+        if (controller) batch.controllers.delete(controller);
+      });
+    scriptTextPromises.set(url, promise);
+    return promise;
+  }
+
+  function startPrefetchPool(items, worker, concurrency = PREFETCH_CONCURRENCY) {
+    let cursor = 0;
+    const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+      while (!batch.disposed && cursor < items.length) {
+        const current = items[cursor++];
+        if (current) await worker(current);
+      }
+    });
+    return Promise.all(workers);
+  }
+
   function loadScript(resource) {
     if (batch.disposed) return Promise.reject(disposalError());
     const url = resourceUrl(resource.path);
@@ -1363,89 +1412,133 @@
 
     const beforeApi = getResourceApi(resource);
     batch.scriptMapEntries.add(url);
-    const promise = new Promise((resolve, reject) => {
-      const script = found?.isConnected ? found : document.createElement('script');
-      const createdByBatch = !found?.isConnected;
-      let recordedApi = null;
-      let settled = false;
-      let timer = null;
-      if (createdByBatch) {
+    const promise = (async () => {
+      const prefetched = await prefetchScript(resource);
+      if (batch.disposed) throw disposalError();
+
+      if (prefetched?.status === 'ok') {
+        const script = document.createElement('script');
         batch.scripts.push(script);
+        let inlineError = null;
+        let executing = true;
+        const onWindowError = event => {
+          if (executing || event?.filename === url) {
+            inlineError = event.error || new Error(event.message || '脚本执行时抛出异常');
+          }
+        };
+        window.addEventListener('error', onWindowError);
+        try {
+          script.dataset.cryptLordScript = url;
+          script.dataset.cryptLordInstance = instanceId;
+          if (scriptId) script.dataset.cryptLordScriptId = scriptId;
+          script.dataset.cryptLordLoadState = 'loading';
+          script.textContent = `${prefetched.text}\n//# sourceURL=${url}`;
+          (document.head || document.documentElement).appendChild(script);
+          executing = false;
+          if (inlineError) throw inlineError;
+          validateResource(resource);
+          const api = getResourceApi(resource);
+          if (beforeApi === undefined && api !== undefined) {
+            if (resource.key === 'contract') batch.contractAdded = api;
+            else batch.registeredApis.push({ key: resource.key, api });
+          }
+          script.dataset.cryptLordLoadState = 'loaded';
+          debugEvent('resource', 'script-load-success', `${resource.path}: 资源已注册`);
+          return script;
+        } catch (error) {
+          executing = false;
+          script.dataset.cryptLordLoadState = 'failed';
+          debugEvent('failure', 'script-load-failure', `${resource.path}: ${error?.message || error}`, 'error');
+          throw resourceError(inlineError ? '动态模块script执行' : '模块注册验证', url, error);
+        } finally {
+          window.removeEventListener('error', onWindowError);
+        }
       }
 
-      const recordNewApi = () => {
-        const api = getResourceApi(resource);
-        if (beforeApi !== undefined || api === undefined || recordedApi === api) return api;
-        recordedApi = api;
-        if (resource.key === 'contract') {
-          batch.contractAdded = api;
-        } else {
-          batch.registeredApis.push({ key: resource.key, api });
+      return new Promise((resolve, reject) => {
+        const script = found?.isConnected ? found : document.createElement('script');
+        const createdByBatch = !found?.isConnected;
+        let recordedApi = null;
+        let settled = false;
+        let timer = null;
+        if (createdByBatch) {
+          batch.scripts.push(script);
         }
-        return api;
-      };
-      const cleanupHandlers = () => {
-        if (timer !== null) clearTimeout(timer);
-        script.onload = null;
-        script.onerror = null;
-        window.removeEventListener('error', onWindowError);
-        batch.pendingCleanups.delete(cancel);
-      };
-      const cancel = () => {
-        if (settled) return;
-        settled = true;
-        cleanupHandlers();
-        reject(disposalError());
-      };
-      const fail = (stage, error) => {
-        if (settled) return;
-        recordNewApi();
-        settled = true;
-        cleanupHandlers();
-        if (createdByBatch) script.dataset.cryptLordLoadState = 'failed';
-        debugEvent('failure', 'script-load-failure', `${resource.path}: ${error?.message || error}`, 'error');
-        reject(resourceError(stage, url, error));
-      };
-      const onWindowError = event => {
-        if (event?.filename !== url) return;
-        fail('动态模块script执行', event.error || new Error(event.message || '脚本执行时抛出异常'));
-      };
-      const succeed = () => {
-        if (settled) return;
-        if (batch.disposed) {
-          cancel();
-          return;
-        }
-        try {
-          validateResource(resource);
-        } catch (error) {
-          fail('模块注册验证', error);
-          return;
-        }
-        recordNewApi();
-        settled = true;
-        cleanupHandlers();
-        script.dataset.cryptLordLoadState = 'loaded';
-        debugEvent('resource', 'script-load-success', `${resource.path}: 资源已注册`);
-        resolve(script);
-      };
 
-      batch.pendingCleanups.add(cancel);
-      timer = setTimeout(
-        () => fail('动态模块script超时', new Error(`加载超时(${RESOURCE_TIMEOUT_MS}ms)`)),
-        RESOURCE_TIMEOUT_MS,
-      );
-      script.onload = succeed;
-      script.onerror = () => fail('动态模块script加载', new Error('网络或脚本执行失败'));
-      window.addEventListener('error', onWindowError);
-      script.src = url;
-      script.async = false;
-      script.dataset.cryptLordScript = url;
-      script.dataset.cryptLordInstance = instanceId;
-      if (scriptId) script.dataset.cryptLordScriptId = scriptId;
-      script.dataset.cryptLordLoadState = 'loading';
-      if (!script.isConnected) (document.head || document.documentElement).appendChild(script);
-    }).catch(error => {
+        const recordNewApi = () => {
+          const api = getResourceApi(resource);
+          if (beforeApi !== undefined || api === undefined || recordedApi === api) return api;
+          recordedApi = api;
+          if (resource.key === 'contract') {
+            batch.contractAdded = api;
+          } else {
+            batch.registeredApis.push({ key: resource.key, api });
+          }
+          return api;
+        };
+        const cleanupHandlers = () => {
+          if (timer !== null) clearTimeout(timer);
+          script.onload = null;
+          script.onerror = null;
+          window.removeEventListener('error', onWindowError);
+          batch.pendingCleanups.delete(cancel);
+        };
+        const cancel = () => {
+          if (settled) return;
+          settled = true;
+          cleanupHandlers();
+          reject(disposalError());
+        };
+        const fail = (stage, error) => {
+          if (settled) return;
+          recordNewApi();
+          settled = true;
+          cleanupHandlers();
+          if (createdByBatch) script.dataset.cryptLordLoadState = 'failed';
+          debugEvent('failure', 'script-load-failure', `${resource.path}: ${error?.message || error}`, 'error');
+          reject(resourceError(stage, url, error));
+        };
+        const onWindowError = event => {
+          if (event?.filename !== url) return;
+          fail('动态模块script执行', event.error || new Error(event.message || '脚本执行时抛出异常'));
+        };
+        const succeed = () => {
+          if (settled) return;
+          if (batch.disposed) {
+            cancel();
+            return;
+          }
+          try {
+            validateResource(resource);
+          } catch (error) {
+            fail('模块注册验证', error);
+            return;
+          }
+          recordNewApi();
+          settled = true;
+          cleanupHandlers();
+          script.dataset.cryptLordLoadState = 'loaded';
+          debugEvent('resource', 'script-load-success', `${resource.path}: 资源已注册`);
+          resolve(script);
+        };
+
+        batch.pendingCleanups.add(cancel);
+        timer = setTimeout(
+          () => fail('动态模块script超时', new Error(`加载超时(${RESOURCE_TIMEOUT_MS}ms)`)),
+          RESOURCE_TIMEOUT_MS,
+        );
+        script.onload = succeed;
+        script.onerror = () => fail('动态模块script加载', new Error('网络或脚本执行失败'));
+        window.addEventListener('error', onWindowError);
+        script.src = url;
+        script.async = false;
+        script.dataset.cryptLordScript = url;
+        script.dataset.cryptLordInstance = instanceId;
+        if (scriptId) script.dataset.cryptLordScriptId = scriptId;
+        script.dataset.cryptLordLoadState = 'loading';
+        if (!script.isConnected) (document.head || document.documentElement).appendChild(script);
+      });
+    })().catch(error => {
       scriptPromises.delete(url);
       throw error;
     });
@@ -1506,6 +1599,7 @@
     batch.scriptMapEntries.forEach(url => scriptPromises.delete(url));
     batch.cssMapEntries.forEach(url => cssPromises.delete(url));
     scriptPromises.clear();
+    scriptTextPromises.clear();
     cssPromises.clear();
     batch.registeredApis.length = 0;
     batch.scripts.length = 0;
@@ -1600,12 +1694,16 @@
     if (existing) return existing;
     const promise = (async () => {
       const enabledCss = group.css.filter(featureEnabledForPath);
+      const groupScripts = group.js
+        .filter(featureEnabledForPath)
+        .map(path => scriptByPath.get(path))
+        .filter(Boolean);
+      const prefetchDone = startPrefetchPool(groupScripts, prefetchScript);
       if (enabledCss.length) await Promise.all(enabledCss.map(loadCss));
-      for (const path of group.js) {
-        if (!featureEnabledForPath(path)) continue;
-        const resource = scriptByPath.get(path);
-        if (resource) await loadScript(resource);
+      for (const resource of groupScripts) {
+        await loadScript(resource);
       }
+      await prefetchDone;
       return true;
     })().catch(error => {
       lazyGroupPromises.delete(group);
@@ -1631,19 +1729,20 @@
   state.ready = (async () => {
     debugEvent('lifecycle', 'loading', '阶段1资源加载开始');
     try {
-      // 顺序加载，确保失败后没有仍在后台完成并晚到注入的同批资源。
+      // 并发预拉取全部样式与脚本文本，随后按严格依赖顺序执行注册，大幅缩短瀑布流等待。
       const enabledCss = cssResources.filter(path => featureEnabledForPath(path) && !lazyCssSet.has(path));
       const baseCss = enabledCss.filter(path => path !== 'shared/unified-theme.css');
-      for (let i = 0; i < baseCss.length; i += 8) {
-        await Promise.all(baseCss.slice(i, i + 8).map(loadCss));
-      }
+      const eagerScripts = scriptResources.filter(item => featureEnabledForPath(item.path) && !lazyJsSet.has(item.path));
+      const prefetchAll = startPrefetchPool(eagerScripts, item => (item.type === 'css' ? loadCss(item.path) : prefetchScript(item)));
+      await startPrefetchPool(baseCss, loadCss);
       if (enabledCss.includes('shared/unified-theme.css')) {
         await loadCss('shared/unified-theme.css');
       }
-      for (const resource of scriptResources.filter(item => featureEnabledForPath(item.path) && !lazyJsSet.has(item.path))) {
+      for (const resource of eagerScripts) {
         if (resource.type === 'css') await loadCss(resource.path);
         else await loadScript(resource);
       }
+      await prefetchAll;
       if (batch.disposed) return state;
       state.status = 'ready';
       debugEvent(
