@@ -1650,7 +1650,8 @@
     };
     const recentBlock = element('div');
     const renderRecent = () => {
-      const recent = launcherStore(recentKey, []).map(id => byId.get(id)).filter(Boolean);
+      const rawRecent = launcherStore(recentKey, []);
+      const recent = (Array.isArray(rawRecent) ? rawRecent : []).map(id => byId.get(id)).filter(Boolean);
       recentBlock.replaceChildren(...(recent.length ? [section('最近使用', 'clock-rotate-left', recent, 'recent')] : []));
     };
     const grouped = new Set();
@@ -1721,8 +1722,24 @@
       }
     };
 
+    const activeQrHost = () => Array.from(hostDoc.querySelectorAll('#qr--bar, #qr--popout > .qr--body'))
+      .find(node => node.getClientRects?.().length > 0) || hostDoc.querySelector('#qr--bar, #qr--popout > .qr--body');
+
+    const findExistingThQrButton = qrHost => {
+      if (!qrHost) return null;
+      return Array.from(qrHost.querySelectorAll('.qr--button')).find(node =>
+        node !== qrButton && String(node.textContent || '').trim() === '诡秘菜单'
+      ) || null;
+    };
+
+    const activeQrButton = () => {
+      if (qrButton.isConnected && qrButton.getClientRects().length > 0) return qrButton;
+      const thBtn = findExistingThQrButton(activeQrHost());
+      return thBtn && thBtn.getClientRects().length > 0 ? thBtn : null;
+    };
+
     const syncLauncher = () => {
-      const useQr = isQrLauncherMode() && qrButton.isConnected && qrButton.getClientRects().length > 0;
+      const useQr = isQrLauncherMode() && Boolean(activeQrButton());
       trigger.hidden = !menu.hidden || useQr;
       trigger.setAttribute('aria-expanded', String(!menu.hidden));
       qrButton.setAttribute('aria-expanded', String(!menu.hidden));
@@ -1738,8 +1755,8 @@
         menu.style.bottom = '';
         return;
       }
-      const useQr = isQrLauncherMode() && qrButton.isConnected && qrButton.getClientRects().length > 0;
-      const anchor = (useQr ? qrButton : trigger).getBoundingClientRect();
+      const qrAnchor = isQrLauncherMode() ? activeQrButton() : null;
+      const anchor = (qrAnchor || trigger).getBoundingClientRect();
       const mRect = menu.getBoundingClientRect();
       const width = mRect.width || Math.min(380, Math.max(200, view.innerWidth - 24));
       const height = mRect.height || Math.min(560, view.innerHeight - 90);
@@ -1775,9 +1792,9 @@
 
     const placeQrButton = () => {
       if (state.disposed) return;
-      const qrHost = Array.from(hostDoc.querySelectorAll('#qr--bar, #qr--popout > .qr--body'))
-        .find(node => node.getClientRects?.().length > 0) || hostDoc.querySelector('#qr--bar, #qr--popout > .qr--body');
-      if (isQrLauncherMode() && qrHost) {
+      const qrHost = activeQrHost();
+      const existingThBtn = findExistingThQrButton(qrHost);
+      if (isQrLauncherMode() && qrHost && !existingThBtn) {
         const container = qrHost.querySelector('.qr--buttons:not(.crypt-lord-game-shell__qr-group)') ?? qrGroup;
         if (container === qrGroup && qrGroup.parentElement !== qrHost) qrHost.appendChild(qrGroup);
         if (qrButton.parentElement !== container) container.appendChild(qrButton);
@@ -1859,6 +1876,69 @@
 
     syncQrButton();
 
+    // 兼容监听酒馆助手脚本自建的「诡秘菜单」按钮（只读监听，不改动用户脚本设置）
+    (() => {
+      let scriptId = '';
+      try { scriptId = String(modules['cryptLord.hostApi']?.getScriptId?.() || root.__stage1Index?.scriptId || '').trim(); } catch { /* ignore */ }
+      const candidates = [window, view, view?.parent, view?.top];
+      if (scriptId && hostDoc?.querySelectorAll) {
+        for (const frame of hostDoc.querySelectorAll('iframe')) {
+          try {
+            const fid = frame.getAttribute('script_id') || frame.dataset?.scriptId || '';
+            if (fid === scriptId || String(frame.id || '').endsWith(`--${scriptId}`)) candidates.push(frame.contentWindow);
+          } catch { /* ignore */ }
+        }
+      }
+      const api = candidates.find(w => typeof w?.getButtonEvent === 'function' && typeof w?.eventOn === 'function');
+      if (!api) return;
+      try {
+        const eventName = api.getButtonEvent('诡秘菜单');
+        const handler = () => { if (menu.hidden) openMenu(); else closeMenu(); };
+        const sub = api.eventOn(eventName, handler);
+        state.cleanups.push(() => {
+          if (typeof sub?.stop === 'function') sub.stop();
+          else try { api.eventRemoveListener?.(eventName, handler); } catch { /* ignore */ }
+        });
+      } catch { /* ignore */ }
+    })();
+
+    // 在 SillyTavern 魔棒扩展菜单（#extensionsMenu）注入保底入口
+    let exMenuTimer = null;
+    let exMenuAttempts = 0;
+    const mountExtensionMenuEntry = () => {
+      if (state.disposed) return;
+      const exMenu = hostDoc.getElementById('extensionsMenu');
+      if (!exMenu) {
+        if (exMenuAttempts++ < 15) exMenuTimer = view.setTimeout(mountExtensionMenuEntry, 800);
+        return;
+      }
+      if (hostDoc.getElementById('crypt-lord-extensions-menu-item')) return;
+      const item = hostDoc.createElement('div');
+      item.id = 'crypt-lord-extensions-menu-item';
+      item.className = 'list-group-item flex-container flexGap5 interactable';
+      item.setAttribute('role', 'button');
+      item.tabIndex = 0;
+      item.title = '打开诡秘之主功能菜单';
+      const glyph = hostDoc.createElement('div');
+      glyph.className = 'fa-fw fa-solid fa-gem extensionsMenuExtensionButton';
+      const label = hostDoc.createElement('span');
+      label.textContent = '诡秘之主菜单';
+      item.append(glyph, label);
+      item.addEventListener('click', () => {
+        if (menu.hidden) openMenu();
+        else closeMenu();
+      });
+      item.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          if (menu.hidden) openMenu();
+          else closeMenu();
+        }
+      });
+      exMenu.appendChild(item);
+    };
+    mountExtensionMenuEntry();
+
     const onKey = event => {
       if (event.key === 'Escape' && !menu.hidden) {
         event.preventDefault();
@@ -1872,6 +1952,8 @@
     view.addEventListener('resize', onResize);
     state.cleanups.push(() => {
       view.clearTimeout?.(triggerClickTimer);
+      view.clearTimeout?.(exMenuTimer);
+      hostDoc.getElementById('crypt-lord-extensions-menu-item')?.remove();
       qrObserver?.disconnect();
       qrButton.remove();
       qrGroup.remove();
