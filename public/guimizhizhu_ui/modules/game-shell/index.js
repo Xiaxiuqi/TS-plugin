@@ -1477,41 +1477,90 @@
   }
 
   function installDrag(header) {
-    const hostWindow = afterNative.getHost()?.window;
+    const hostWindow = afterNative.getHost()?.window || window;
     let active = null;
-    let moved = false;
-    const position = loadPosition();
-    state.left.style.left = `${position.x}px`;
-    state.left.style.top = `${position.y}px`;
-    const onMove = event => {
-      if (!active) return;
-      const x = Math.max(8, Math.min((hostWindow?.innerWidth || 1024) - 280, active.x + event.clientX - active.startX));
-      const y = Math.max(8, Math.min((hostWindow?.innerHeight || 768) - 70, active.y + event.clientY - active.startY));
-      state.left.style.left = `${x}px`;
-      state.left.style.top = `${y}px`;
-      active.last = { x, y };
-      moved = true;
+    let suppressClick = false;
+    let clickTimer = null;
+    const clampLeftPosition = (rawX, rawY) => {
+      const vw = Math.max(240, hostWindow.visualViewport?.width || hostWindow.innerWidth || 1024);
+      const vh = Math.max(240, hostWindow.visualViewport?.height || hostWindow.innerHeight || 768);
+      const width = state.left.offsetWidth || Math.min(300, vw - 16);
+      const headerHeight = header.offsetHeight || 48;
+      const maxX = Math.max(8, vw - width - 8);
+      const maxY = Math.max(8, vh - headerHeight - 8);
+      return {
+        x: Math.round(Math.max(8, Math.min(rawX, maxX))),
+        y: Math.round(Math.max(8, Math.min(rawY, maxY))),
+      };
     };
-    const onUp = () => {
-      if (active?.last) savePosition(active.last);
+    const applyLeftPosition = (rawX, rawY) => {
+      const next = clampLeftPosition(rawX, rawY);
+      state.left.style.left = `${next.x}px`;
+      state.left.style.top = `${next.y}px`;
+      return next;
+    };
+    const initial = loadPosition();
+    applyLeftPosition(initial.x, initial.y);
+    const detachDrag = () => {
+      hostWindow.removeEventListener?.('pointermove', onMove);
+      hostWindow.removeEventListener?.('pointerup', onEnd);
+      hostWindow.removeEventListener?.('pointercancel', onEnd);
+    };
+    const onMove = event => {
+      if (!active || event.pointerId !== active.id) return;
+      const dx = event.clientX - active.startX;
+      const dy = event.clientY - active.startY;
+      if (!active.moved && Math.hypot(dx, dy) < 5) return;
+      active.moved = true;
+      active.last = applyLeftPosition(active.x + dx, active.y + dy);
+    };
+    const onEnd = event => {
+      if (!active || (event && event.pointerId !== undefined && event.pointerId !== active.id)) return;
+      const finishedMove = active.moved && event?.type === 'pointerup';
+      if (finishedMove && active.last) savePosition(active.last);
+      if (finishedMove) {
+        suppressClick = true;
+        hostWindow.clearTimeout?.(clickTimer);
+        clickTimer = hostWindow.setTimeout?.(() => { suppressClick = false; clickTimer = null; }, 0) || null;
+      }
+      if (header.hasPointerCapture?.(active.id)) {
+        try { header.releasePointerCapture(active.id); } catch { /* ignore */ }
+      }
       active = null;
-      hostWindow?.removeEventListener?.('pointermove', onMove);
-      hostWindow?.removeEventListener?.('pointerup', onUp);
-      setTimeout(() => { moved = false; }, 0);
+      detachDrag();
+    };
+    const onResize = () => {
+      if (!state.left || state.left.hidden) return;
+      applyLeftPosition(parseFloat(state.left.style.left) || 18, parseFloat(state.left.style.top) || 118);
     };
     header.addEventListener('pointerdown', event => {
-      if (event.button !== 0) return;
-      active = { startX: event.clientX, startY: event.clientY, x: parseFloat(state.left.style.left) || 18, y: parseFloat(state.left.style.top) || 118, last: null };
-      hostWindow?.addEventListener?.('pointermove', onMove);
-      hostWindow?.addEventListener?.('pointerup', onUp, { once: true });
+      if (active || event.button !== 0 || event.target?.closest?.('button')) return;
+      const rect = state.left.getBoundingClientRect();
+      active = {
+        id: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        x: parseFloat(state.left.style.left) || rect.left || 18,
+        y: parseFloat(state.left.style.top) || rect.top || 118,
+        moved: false,
+        last: null,
+      };
+      try { header.setPointerCapture?.(event.pointerId); } catch { /* ignore */ }
+      event.preventDefault();
+      hostWindow.addEventListener?.('pointermove', onMove);
+      hostWindow.addEventListener?.('pointerup', onEnd);
+      hostWindow.addEventListener?.('pointercancel', onEnd);
     });
     header.addEventListener('click', () => {
-      if (moved) return;
+      if (suppressClick) { suppressClick = false; return; }
       state.left.dataset.collapsed = state.left.dataset.collapsed === 'true' ? 'false' : 'true';
     });
+    hostWindow.addEventListener?.('resize', onResize);
     state.cleanups.push(() => {
-      hostWindow?.removeEventListener?.('pointermove', onMove);
-      hostWindow?.removeEventListener?.('pointerup', onUp);
+      hostWindow.clearTimeout?.(clickTimer);
+      active = null;
+      detachDrag();
+      hostWindow.removeEventListener?.('resize', onResize);
     });
   }
 
@@ -1520,20 +1569,21 @@
     let active = null;
     const clamp = (value, min, max) => min > max ? (min + max) / 2 : Math.max(min, Math.min(max, value));
     header.addEventListener('pointerdown', event => {
-      if (event.button !== 0 || event.target?.closest?.('button')) return;
+      if (active || event.button !== 0 || event.target?.closest?.('button')) return;
       const origin = { ...state.modalPosition };
       const rect = dialog.getBoundingClientRect();
       active = {
+        id: event.pointerId,
         x: event.clientX,
         y: event.clientY,
         origin,
         rect: { left: rect.left - origin.x, top: rect.top - origin.y, width: rect.width, height: rect.height },
       };
-      header.setPointerCapture?.(event.pointerId);
+      try { header.setPointerCapture?.(event.pointerId); } catch { /* ignore */ }
       event.preventDefault();
     });
     header.addEventListener('pointermove', event => {
-      if (!active) return;
+      if (!active || event.pointerId !== active.id) return;
       const width = hostWindow?.innerWidth || 1024;
       const height = hostWindow?.innerHeight || 768;
       const margin = 8;
@@ -1543,8 +1593,9 @@
       };
       dialog.style.transform = `translate(${state.modalPosition.x}px, ${state.modalPosition.y}px)`;
     });
-    header.addEventListener('pointerup', () => { active = null; });
-    header.addEventListener('pointercancel', () => { active = null; });
+    const stopModalDrag = event => { if (active && event.pointerId === active.id) active = null; };
+    header.addEventListener('pointerup', stopModalDrag);
+    header.addEventListener('pointercancel', stopModalDrag);
   }
 
   function icon(name) {
@@ -1750,73 +1801,52 @@
       if (menu.hidden) return;
       const vw = Math.max(240, view.visualViewport?.width || view.innerWidth || 390);
       const vh = Math.max(240, view.visualViewport?.height || view.innerHeight || 640);
+      menu.style.width = '';
+      menu.style.height = '';
       if (vw <= 640) {
         menu.style.left = '';
         menu.style.top = '';
         menu.style.right = '';
         menu.style.bottom = '';
-        menu.style.width = '';
-        menu.style.height = '';
         let rect = menu.getBoundingClientRect();
-        if (rect.width < 120 || rect.width > vw - 16) {
-          menu.style.width = `${Math.max(200, vw - 16)}px`;
-        }
-        if (rect.height < 120 || rect.height > vh - 16) {
-          menu.style.height = `${Math.min(560, Math.max(220, vh - 84))}px`;
-        }
+        if (rect.width < 120 || rect.width > vw - 16) menu.style.width = `${Math.max(200, vw - 16)}px`;
+        if (rect.height < 120 || rect.height > vh - 16) menu.style.height = `${Math.min(560, Math.max(220, vh - 84))}px`;
         rect = menu.getBoundingClientRect();
         if (rect.left < 8 || rect.right > vw - 8 || rect.top < 8 || rect.bottom > vh - 8) {
-          const left = Math.max(8, Math.min(rect.left, Math.max(8, vw - rect.width - 8)));
-          const top = Math.max(8, Math.min(rect.top, Math.max(8, vh - rect.height - 8)));
-          menu.style.left = `${Math.round(left)}px`;
-          menu.style.top = `${Math.round(top)}px`;
+          menu.style.left = `${Math.round(Math.max(8, Math.min(rect.left, Math.max(8, vw - rect.width - 8))))}px`;
+          menu.style.top = `${Math.round(Math.max(8, Math.min(rect.top, Math.max(8, vh - rect.height - 8))))}px`;
           menu.style.right = 'auto';
           menu.style.bottom = 'auto';
         }
         return;
       }
-      menu.style.width = '';
-      menu.style.height = '';
       const qrAnchor = isQrLauncherMode() ? activeQrButton() : null;
       const mRect = menu.getBoundingClientRect();
       const width = mRect.width || Math.min(380, Math.max(200, vw - 24));
       const height = mRect.height || Math.min(560, vh - 90);
-      let left;
-      let top;
-      if (qrAnchor) {
-        const anchor = qrAnchor.getBoundingClientRect();
-        left = anchor.left;
+      let left = vw - width - 20;
+      let top = vh - height - 86;
+      const anchorEl = qrAnchor || (!trigger.hidden ? trigger : null);
+      if (anchorEl) {
+        const anchor = anchorEl.getBoundingClientRect();
+        left = qrAnchor ? anchor.left : (anchor.left + anchor.width / 2 > vw / 2 ? anchor.right - width : anchor.left);
         top = anchor.top > vh * 0.45 ? anchor.top - height - 10 : anchor.bottom + 10;
-      } else if (!trigger.hidden) {
-        const anchor = trigger.getBoundingClientRect();
-        left = anchor.left + anchor.width / 2 > vw / 2 ? anchor.right - width : anchor.left;
-        top = anchor.top > vh * 0.45 ? anchor.top - height - 10 : anchor.bottom + 10;
-      } else {
-        left = vw - width - 20;
-        top = vh - height - 86;
       }
-      left = Math.max(8, Math.min(left, Math.max(8, vw - width - 8)));
-      top = Math.max(8, Math.min(top, Math.max(8, vh - height - 8)));
-      menu.style.left = `${Math.round(left)}px`;
-      menu.style.top = `${Math.round(top)}px`;
+      menu.style.left = `${Math.round(Math.max(8, Math.min(left, Math.max(8, vw - width - 8))))}px`;
+      menu.style.top = `${Math.round(Math.max(8, Math.min(top, Math.max(8, vh - height - 8))))}px`;
       menu.style.right = 'auto';
       menu.style.bottom = 'auto';
     };
 
     const openMenu = () => {
-      try {
-        menu.hidden = false;
-        renderRecent();
-        search.value = '';
-        filter();
-        placeMenu();
-        syncLauncher();
-        const touchLike = view.matchMedia?.('(pointer: coarse)')?.matches;
-        if (!touchLike) search.focus();
-      } catch (error) {
-        notify(`打开功能菜单失败：${error?.message || error}`, 'error');
-        throw error;
-      }
+      menu.hidden = false;
+      renderRecent();
+      search.value = '';
+      filter();
+      placeMenu();
+      syncLauncher();
+      const touchLike = view.matchMedia?.('(pointer: coarse)')?.matches;
+      if (!touchLike) search.focus();
     };
     const closeMenu = () => {
       menu.hidden = true;
