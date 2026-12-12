@@ -1748,22 +1748,55 @@
 
     const placeMenu = () => {
       if (menu.hidden) return;
-      if (view.innerWidth <= 640) {
+      const vw = Math.max(240, view.visualViewport?.width || view.innerWidth || 390);
+      const vh = Math.max(240, view.visualViewport?.height || view.innerHeight || 640);
+      if (vw <= 640) {
         menu.style.left = '';
         menu.style.top = '';
         menu.style.right = '';
         menu.style.bottom = '';
+        menu.style.width = '';
+        menu.style.height = '';
+        let rect = menu.getBoundingClientRect();
+        if (rect.width < 120 || rect.width > vw - 16) {
+          menu.style.width = `${Math.max(200, vw - 16)}px`;
+        }
+        if (rect.height < 120 || rect.height > vh - 16) {
+          menu.style.height = `${Math.min(560, Math.max(220, vh - 84))}px`;
+        }
+        rect = menu.getBoundingClientRect();
+        if (rect.left < 8 || rect.right > vw - 8 || rect.top < 8 || rect.bottom > vh - 8) {
+          const left = Math.max(8, Math.min(rect.left, Math.max(8, vw - rect.width - 8)));
+          const top = Math.max(8, Math.min(rect.top, Math.max(8, vh - rect.height - 8)));
+          menu.style.left = `${Math.round(left)}px`;
+          menu.style.top = `${Math.round(top)}px`;
+          menu.style.right = 'auto';
+          menu.style.bottom = 'auto';
+        }
         return;
       }
+      menu.style.width = '';
+      menu.style.height = '';
       const qrAnchor = isQrLauncherMode() ? activeQrButton() : null;
-      const anchor = (qrAnchor || trigger).getBoundingClientRect();
       const mRect = menu.getBoundingClientRect();
-      const width = mRect.width || Math.min(380, Math.max(200, view.innerWidth - 24));
-      const height = mRect.height || Math.min(560, view.innerHeight - 90);
-      let left = useQr ? anchor.left : (anchor.left + anchor.width / 2 > view.innerWidth / 2 ? anchor.right - width : anchor.left);
-      let top = anchor.top > view.innerHeight * 0.45 ? anchor.top - height - 10 : anchor.bottom + 10;
-      left = Math.max(8, Math.min(left, Math.max(8, view.innerWidth - width - 8)));
-      top = Math.max(8, Math.min(top, Math.max(8, view.innerHeight - height - 8)));
+      const width = mRect.width || Math.min(380, Math.max(200, vw - 24));
+      const height = mRect.height || Math.min(560, vh - 90);
+      let left;
+      let top;
+      if (qrAnchor) {
+        const anchor = qrAnchor.getBoundingClientRect();
+        left = anchor.left;
+        top = anchor.top > vh * 0.45 ? anchor.top - height - 10 : anchor.bottom + 10;
+      } else if (!trigger.hidden) {
+        const anchor = trigger.getBoundingClientRect();
+        left = anchor.left + anchor.width / 2 > vw / 2 ? anchor.right - width : anchor.left;
+        top = anchor.top > vh * 0.45 ? anchor.top - height - 10 : anchor.bottom + 10;
+      } else {
+        left = vw - width - 20;
+        top = vh - height - 86;
+      }
+      left = Math.max(8, Math.min(left, Math.max(8, vw - width - 8)));
+      top = Math.max(8, Math.min(top, Math.max(8, vh - height - 8)));
       menu.style.left = `${Math.round(left)}px`;
       menu.style.top = `${Math.round(top)}px`;
       menu.style.right = 'auto';
@@ -1771,14 +1804,19 @@
     };
 
     const openMenu = () => {
-      menu.hidden = false;
-      renderRecent();
-      search.value = '';
-      filter();
-      placeMenu();
-      syncLauncher();
-      const touchLike = view.matchMedia?.('(pointer: coarse)')?.matches;
-      if (!touchLike) search.focus();
+      try {
+        menu.hidden = false;
+        renderRecent();
+        search.value = '';
+        filter();
+        placeMenu();
+        syncLauncher();
+        const touchLike = view.matchMedia?.('(pointer: coarse)')?.matches;
+        if (!touchLike) search.focus();
+      } catch (error) {
+        notify(`打开功能菜单失败：${error?.message || error}`, 'error');
+        throw error;
+      }
     };
     const closeMenu = () => {
       menu.hidden = true;
@@ -1925,14 +1963,12 @@
       label.textContent = '诡秘之主菜单';
       item.append(glyph, label);
       item.addEventListener('click', () => {
-        if (menu.hidden) openMenu();
-        else closeMenu();
+        openMenu();
       });
       item.addEventListener('keydown', event => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
-          if (menu.hidden) openMenu();
-          else closeMenu();
+          openMenu();
         }
       });
       exMenu.appendChild(item);

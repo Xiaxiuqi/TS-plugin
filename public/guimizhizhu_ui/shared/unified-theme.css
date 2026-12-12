@@ -237,11 +237,16 @@
   .crypt-lord-game-shell__menu {
     left: 8px;
     right: 8px;
+    bottom: 12px;
     bottom: max(12px, env(safe-area-inset-bottom));
     top: auto;
-    width: auto;
+    width: calc(100vw - 16px);
     height: min(560px, calc(100vh - 84px));
+    height: min(560px, calc(100dvh - 84px));
     max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    visibility: visible;
+    opacity: 1;
   }
 }
 

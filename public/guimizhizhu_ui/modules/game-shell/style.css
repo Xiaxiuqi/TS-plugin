@@ -15,7 +15,8 @@
   font: 13px/1.45 "Noto Serif SC", "Microsoft YaHei", serif;
 }
 
-.crypt-lord-game-shell:has(.crypt-lord-game-shell__modal[data-open="true"]) {
+.crypt-lord-game-shell:has(.crypt-lord-game-shell__modal[data-open="true"]),
+.crypt-lord-game-shell:has(.crypt-lord-game-shell__menu:not([hidden])) {
   z-index: 2147483647;
 }
 
