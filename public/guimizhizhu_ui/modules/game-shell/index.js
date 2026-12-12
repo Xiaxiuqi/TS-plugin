@@ -1709,24 +1709,148 @@
       if (!touchLike) search.focus();
     };
     const menuMaxWidth = () => Math.min(380, Math.max(200, view.innerWidth - 24));
+    const scriptButtonName = '诡秘菜单';
+    const resolveScriptId = () => {
+      try {
+        return String(modules['cryptLord.hostApi']?.getScriptId?.() || root.__stage1Index?.scriptId || '').trim();
+      } catch {
+        return String(root.__stage1Index?.scriptId || '').trim();
+      }
+    };
+    const findScriptButtonHost = (hostDoc, scriptId) => {
+      const candidates = [];
+      const addCandidate = win => {
+        try {
+          if (win && !candidates.includes(win)) candidates.push(win);
+        } catch { /* cross-origin frame */ }
+      };
+      addCandidate(window);
+      if (scriptId && hostDoc?.querySelectorAll) {
+        for (const frame of hostDoc.querySelectorAll('iframe')) {
+          try {
+            const frameId = frame.getAttribute('script_id') || frame.dataset?.scriptId || '';
+            if (frameId === scriptId || String(frame.id || '').endsWith(`--${scriptId}`)) {
+              addCandidate(frame.contentWindow);
+            }
+          } catch { /* ignore */ }
+        }
+      }
+      addCandidate(view);
+      addCandidate(view?.parent);
+      addCandidate(view?.top);
+      return candidates.find(candidate =>
+        typeof candidate?.getButtonEvent === 'function' &&
+        typeof candidate?.eventOn === 'function' &&
+        (typeof candidate?.updateScriptButtonsWith === 'function' || typeof candidate?.replaceScriptButtons === 'function')
+      ) || null;
+    };
+    const findNativeScriptQrButton = hostDoc => {
+      const qrBar = hostDoc?.getElementById?.('qr--bar');
+      if (!qrBar || qrBar.hidden || view.getComputedStyle(qrBar).display === 'none') return null;
+      return Array.from(qrBar.querySelectorAll('.qr--button')).find(node =>
+        node !== state.qrButton && String(node.textContent || '').trim() === scriptButtonName
+      ) || null;
+    };
+    const updateTreeButtonState = (scriptApi, scriptId, visible) => {
+      if (!scriptId) return;
+      const treeApi = [scriptApi, view?.TavernHelper, window?.TavernHelper].find(candidate =>
+        typeof candidate?.getScriptTrees === 'function' && typeof candidate?.updateScriptTreesWith === 'function'
+      );
+      if (!treeApi) return;
+      const patchNode = node => {
+        if (!node || typeof node !== 'object') return false;
+        if (node.type === 'folder' && Array.isArray(node.scripts)) return node.scripts.some(patchNode);
+        if (node.type !== 'script' || node.id !== scriptId) return false;
+        const currentButtons = Array.isArray(node.button?.buttons) ? node.button.buttons : [];
+        const existing = currentButtons.find(btn => btn?.name === scriptButtonName);
+        if (!visible && !existing) return false;
+        const needsButtonsUpdate = visible
+          ? (!existing || existing.visible !== true)
+          : Boolean(existing && existing.visible !== false);
+        const needsEnable = Boolean(visible && node.button?.enabled === false);
+        if (!needsButtonsUpdate && !needsEnable) return false;
+        const nextButtons = existing
+          ? currentButtons.map(btn => (btn?.name === scriptButtonName ? { ...btn, visible: Boolean(visible) } : btn))
+          : [...currentButtons, { name: scriptButtonName, visible: true }];
+        node.button = { ...(node.button || {}), enabled: visible ? true : Boolean(node.button?.enabled), buttons: nextButtons };
+        return true;
+      };
+      for (const scope of ['character', 'global', 'preset']) {
+        try {
+          const trees = treeApi.getScriptTrees({ type: scope });
+          const hasScript = Array.isArray(trees) && trees.some(node =>
+            (node?.type === 'script' && node.id === scriptId) ||
+            (node?.type === 'folder' && Array.isArray(node.scripts) && node.scripts.some(item => item?.id === scriptId))
+          );
+          if (!hasScript) continue;
+          treeApi.updateScriptTreesWith(draft => {
+            if (Array.isArray(draft)) draft.some(patchNode);
+            return draft;
+          }, { type: scope });
+          break;
+        } catch { /* ignore unavailable scope */ }
+      }
+    };
+    const syncScriptButton = visible => {
+      const hostDoc = afterNative.getHost()?.document || view.document;
+      const scriptId = resolveScriptId();
+      const scriptApi = findScriptButtonHost(hostDoc, scriptId);
+      if (!scriptApi) return false;
+      if (!state.scriptMenuSub) {
+        try {
+          const eventName = scriptApi.getButtonEvent(scriptButtonName);
+          const handler = () => toggle(view.matchMedia?.('(pointer: coarse)')?.matches ? 'touch' : 'mouse');
+          const sub = scriptApi.eventOn(eventName, handler);
+          state.scriptMenuSub = { scriptApi, eventName, handler, sub };
+          state.cleanups.push(() => {
+            if (typeof sub?.stop === 'function') sub.stop();
+            else try { scriptApi.eventRemoveListener?.(eventName, handler); } catch { /* ignore */ }
+            state.scriptMenuSub = null;
+          });
+        } catch { /* ignore */ }
+      }
+      try {
+        const current = typeof scriptApi.getScriptButtons === 'function' ? (scriptApi.getScriptButtons() || []) : [];
+        const existing = current.find(btn => btn?.name === scriptButtonName);
+        if (visible || existing) {
+          const needsChange = visible
+            ? (!existing || existing.visible !== true)
+            : Boolean(existing && existing.visible !== false);
+          if (needsChange) {
+            const next = existing
+              ? current.map(btn => (btn?.name === scriptButtonName ? { ...btn, visible: Boolean(visible) } : btn))
+              : [...current, { name: scriptButtonName, visible: true }];
+            if (typeof scriptApi.replaceScriptButtons === 'function') scriptApi.replaceScriptButtons(next);
+            else if (typeof scriptApi.updateScriptButtonsWith === 'function') scriptApi.updateScriptButtonsWith(() => next);
+          }
+        }
+        updateTreeButtonState(scriptApi, scriptId, visible);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
     // Menu opens toward whichever side of the screen has room, then clamps within viewport.
     const placeMenu = () => {
       menu.style.transform = '';
-      const qrActive = isQrLauncherMode() && state.qrButton?.isConnected;
-      if (qrActive) {
-        const rect = state.qrButton.getBoundingClientRect();
+      const hostDoc = afterNative.getHost()?.document || view.document;
+      const qrAnchor = state.qrButton?.isConnected ? state.qrButton : findNativeScriptQrButton(hostDoc);
+      const qrActive = isQrLauncherMode() && Boolean(qrAnchor);
+      if (qrActive && view.innerWidth > 640) {
+        const rect = qrAnchor.getBoundingClientRect();
         const width = menuMaxWidth();
         const left = Math.max(8, Math.min(rect.left, view.innerWidth - width - 8));
         dock.style.left = `${left}px`;
         dock.style.top = `${Math.max(8, Math.min(rect.top, view.innerHeight - 8))}px`;
         dock.dataset.horizontal = 'right';
         dock.dataset.vertical = rect.top > view.innerHeight * 0.35 ? 'up' : 'down';
-      } else {
+      } else if (!qrActive) {
         const rect = trigger.getBoundingClientRect();
         dock.dataset.horizontal = rect.left + rect.width / 2 > view.innerWidth / 2 ? 'left' : 'right';
         dock.dataset.vertical = rect.top + rect.height / 2 > view.innerHeight / 2 ? 'up' : 'down';
       }
-      if (dock.dataset.open === 'true' && view.innerWidth > 600) {
+      if (dock.dataset.open === 'true' && view.innerWidth > 640) {
         const mRect = menu.getBoundingClientRect();
         let shiftX = 0;
         let shiftY = 0;
@@ -1738,7 +1862,7 @@
       }
     };
     const clampDock = () => {
-      if (isQrLauncherMode()) return;
+      if (dock.dataset.mode === 'qr') return;
       const savedPos = launcherStore(LAUNCHER_POSITION_KEY, null);
       const rawLeft = parseFloat(dock.style.left);
       const rawTop = parseFloat(dock.style.top);
@@ -1762,7 +1886,7 @@
     const triggerToggleOnce = pointerType => {
       const now = Date.now();
       if (now < suppressToggleUntil) return;
-      suppressToggleUntil = now + 450;
+      suppressToggleUntil = now + 850;
       toggle(pointerType);
     };
     const clearDrag = () => {
@@ -1781,15 +1905,16 @@
       event.stopPropagation();
       const tap = touchTap;
       touchTap = null;
-      if (!tap || drag?.moved || Date.now() - tap.time > 600) return;
+      if (!tap || drag?.moved || Date.now() - tap.time > 700) return;
       const touch = event.changedTouches?.[0];
       const dx = touch ? touch.clientX - tap.x : 0;
       const dy = touch ? touch.clientY - tap.y : 0;
       if (Math.hypot(dx, dy) <= 16) {
+        if (event.cancelable) event.preventDefault();
         clearDrag();
         triggerToggleOnce('touch');
       }
-    }, { passive: true });
+    }, { passive: false });
     trigger.addEventListener('touchcancel', () => {
       touchTap = null;
     }, { passive: true });
@@ -1830,7 +1955,7 @@
       const activeDrag = drag;
       clearDrag();
       if (activeDrag.moved) {
-        suppressToggleUntil = Date.now() + 450;
+        suppressToggleUntil = Date.now() + 850;
         launcherSave(LAUNCHER_POSITION_KEY, { x: parseFloat(dock.style.left), y: parseFloat(dock.style.top) });
         return;
       }
@@ -1848,78 +1973,125 @@
     });
     dock.append(menu, trigger);
 
-    const unmountQrButton = () => {
-      state.qrObserver?.disconnect();
-      state.qrObserver = null;
-      if (state.qrRaf) {
-        view.cancelAnimationFrame?.(state.qrRaf);
-        state.qrRaf = 0;
-      }
+    const removeFallbackQrDom = () => {
       state.qrButton?.remove();
       state.qrButton = null;
       state.qrWrapper?.remove();
       state.qrWrapper = null;
     };
+    const unmountQrButton = () => {
+      state.qrObserver?.disconnect();
+      state.qrObserver = null;
+      state.qrObserverTarget = null;
+      if (state.qrRaf) {
+        view.cancelAnimationFrame?.(state.qrRaf);
+        state.qrRaf = 0;
+      }
+      if (state.qrVerifyTimer) {
+        view.clearTimeout?.(state.qrVerifyTimer);
+        state.qrVerifyTimer = 0;
+      }
+      removeFallbackQrDom();
+    };
+    const setFloatingBallVisible = show => {
+      dock.dataset.mode = show ? 'ball' : 'qr';
+      trigger.hidden = !show;
+      trigger.style.display = show ? '' : 'none';
+      if (show) applySavedPosition();
+    };
+    const createFallbackQrButton = hostDoc => {
+      if (state.qrButton && state.qrButton.ownerDocument === hostDoc) return state.qrButton;
+      state.qrButton?.remove();
+      const btn = hostDoc.createElement('div');
+      btn.setAttribute('role', 'button');
+      btn.tabIndex = 0;
+      btn.className = 'qr--button menu_button interactable crypt-lord-game-shell__qr-button';
+      btn.title = '诡秘之主功能菜单';
+      btn.setAttribute('aria-label', '诡秘之主功能菜单');
+      btn.setAttribute('aria-expanded', String(dock.dataset.open === 'true'));
+      btn.textContent = scriptButtonName;
+      btn.addEventListener('click', event => {
+        event.stopPropagation();
+        toggle(view.matchMedia?.('(pointer: coarse)')?.matches ? 'touch' : 'mouse');
+      });
+      btn.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          event.stopPropagation();
+          toggle('keyboard');
+        }
+      });
+      state.qrButton = btn;
+      return btn;
+    };
 
-    const ensureQrButton = () => {
+    const ensureQrButton = (allowDelayedFallback = true) => {
       const hostDoc = afterNative.getHost()?.document || view.document;
       if (!isQrLauncherMode()) {
+        syncScriptButton(false);
         unmountQrButton();
-        dock.dataset.mode = 'ball';
-        trigger.hidden = false;
-        applySavedPosition();
+        setFloatingBallVisible(true);
         if (dock.dataset.open === 'true') placeMenu();
         return;
       }
-      dock.dataset.mode = 'qr';
-      trigger.hidden = true;
 
-      if (!state.qrButton || state.qrButton.ownerDocument !== hostDoc) {
-        state.qrButton?.remove();
-        const btn = hostDoc.createElement('button');
-        btn.type = 'button';
-        btn.className = 'qr--button menu_button interactable crypt-lord-game-shell__qr-button';
-        btn.title = '诡秘之主功能菜单';
-        btn.setAttribute('aria-label', '诡秘之主功能菜单');
-        btn.setAttribute('aria-expanded', String(dock.dataset.open === 'true'));
-        btn.append(icon('gem'), element('span', '', '诡秘菜单'));
-        btn.addEventListener('click', event => {
-          event.stopPropagation();
-          toggle(view.matchMedia?.('(pointer: coarse)')?.matches ? 'touch' : 'mouse');
-        });
-        state.qrButton = btn;
-      }
-
+      const scriptApiOk = syncScriptButton(true);
       const qrBar = hostDoc.getElementById('qr--bar');
       const qrBarVisible = Boolean(qrBar && !qrBar.hidden && view.getComputedStyle(qrBar).display !== 'none');
-      const sendForm = hostDoc.getElementById('send_form');
-      const nonQr = hostDoc.getElementById('nonQRFormItems');
-      const sendTextarea = hostDoc.getElementById('send_textarea');
+      const nativeBtn = findNativeScriptQrButton(hostDoc);
+      const nativePending = Boolean(qrBarVisible && scriptApiOk && !nativeBtn && allowDelayedFallback);
 
-      if (qrBarVisible) {
-        if (!state.qrWrapper || !state.qrWrapper.classList.contains('crypt-lord-game-shell__qr-group') || state.qrWrapper.ownerDocument !== hostDoc) {
-          state.qrWrapper?.remove();
-          const group = hostDoc.createElement('div');
-          group.className = 'qr--buttons crypt-lord-game-shell__qr-group';
-          state.qrWrapper = group;
+      if (nativeBtn || nativePending) {
+        removeFallbackQrDom();
+        if (nativePending && !state.qrVerifyTimer) {
+          state.qrVerifyTimer = view.setTimeout(() => {
+            state.qrVerifyTimer = 0;
+            if (!state.disposed && isQrLauncherMode() && !findNativeScriptQrButton(hostDoc)) {
+              ensureQrButton(false);
+            }
+          }, 220);
         }
-        if (state.qrButton.parentElement !== state.qrWrapper) state.qrWrapper.appendChild(state.qrButton);
-        if (state.qrWrapper.parentElement !== qrBar) qrBar.appendChild(state.qrWrapper);
       } else {
-        const hostContainer = nonQr?.parentElement || sendForm || sendTextarea?.closest('form') || hostDoc.getElementById('form_sheld');
-        if (hostContainer) {
-          if (!state.qrWrapper || !state.qrWrapper.classList.contains('crypt-lord-game-shell__qr-bar') || state.qrWrapper.ownerDocument !== hostDoc) {
-            state.qrWrapper?.remove();
-            const bar = hostDoc.createElement('div');
-            bar.className = 'crypt-lord-game-shell__qr-bar';
-            state.qrWrapper = bar;
+        const btn = createFallbackQrButton(hostDoc);
+        const sendForm = hostDoc.getElementById('send_form');
+        const nonQr = hostDoc.getElementById('nonQRFormItems');
+        const sendTextarea = hostDoc.getElementById('send_textarea');
+        if (qrBarVisible) {
+          const existingRow = Array.from(qrBar.querySelectorAll('.qr--buttons'))
+            .filter(el => !el.classList.contains('crypt-lord-game-shell__qr-bar') && view.getComputedStyle(el).display !== 'none')
+            .at(-1);
+          if (existingRow) {
+            if (state.qrWrapper) {
+              state.qrWrapper.remove();
+              state.qrWrapper = null;
+            }
+            if (btn.parentElement !== existingRow) existingRow.appendChild(btn);
+          } else {
+            if (!state.qrWrapper || !state.qrWrapper.classList.contains('qr--buttons') || state.qrWrapper.ownerDocument !== hostDoc) {
+              state.qrWrapper?.remove();
+              const row = hostDoc.createElement('div');
+              row.className = 'qr--buttons';
+              state.qrWrapper = row;
+            }
+            if (btn.parentElement !== state.qrWrapper) state.qrWrapper.appendChild(btn);
+            if (state.qrWrapper.parentElement !== qrBar) qrBar.appendChild(state.qrWrapper);
           }
-          if (state.qrButton.parentElement !== state.qrWrapper) state.qrWrapper.appendChild(state.qrButton);
-          const anchor = nonQr?.parentElement === hostContainer ? nonQr
-            : (sendForm?.parentElement === hostContainer ? sendForm
-              : (sendTextarea?.parentElement === hostContainer ? sendTextarea : null));
-          if (state.qrWrapper.parentElement !== hostContainer || (anchor && state.qrWrapper.nextSibling !== anchor)) {
-            hostContainer.insertBefore(state.qrWrapper, anchor);
+        } else {
+          const hostContainer = nonQr?.parentElement || sendForm || sendTextarea?.closest('form') || hostDoc.getElementById('form_sheld');
+          if (hostContainer) {
+            if (!state.qrWrapper || !state.qrWrapper.classList.contains('crypt-lord-game-shell__qr-bar') || state.qrWrapper.ownerDocument !== hostDoc) {
+              state.qrWrapper?.remove();
+              const bar = hostDoc.createElement('div');
+              bar.className = 'crypt-lord-game-shell__qr-bar';
+              state.qrWrapper = bar;
+            }
+            if (btn.parentElement !== state.qrWrapper) state.qrWrapper.appendChild(btn);
+            const anchor = nonQr?.parentElement === hostContainer ? nonQr
+              : (sendForm?.parentElement === hostContainer ? sendForm
+                : (sendTextarea?.parentElement === hostContainer ? sendTextarea : null));
+            if (state.qrWrapper.parentElement !== hostContainer || (anchor && state.qrWrapper.nextSibling !== anchor)) {
+              hostContainer.insertBefore(state.qrWrapper, anchor);
+            }
           }
         }
       }
@@ -1934,34 +2106,48 @@
           });
         };
         const observer = new view.MutationObserver(() => {
-          if (!state.qrWrapper?.isConnected || !state.qrButton?.isConnected) {
+          if (!isQrLauncherMode()) return;
+          const nativeNow = findNativeScriptQrButton(hostDoc);
+          const visibleNow = Boolean(!qrBar.hidden && view.getComputedStyle(qrBar).display !== 'none');
+          if (nativeNow && state.qrButton) {
             scheduleSync();
             return;
           }
-          const visibleNow = Boolean(!qrBar.hidden && view.getComputedStyle(qrBar).display !== 'none');
-          const inQrBar = state.qrWrapper.parentElement === qrBar;
-          if (visibleNow !== inQrBar) scheduleSync();
+          if (!nativeNow && !state.qrButton?.isConnected) {
+            scheduleSync();
+            return;
+          }
+          if (state.qrButton && visibleNow !== qrBar.contains(state.qrButton)) scheduleSync();
         });
-        observer.observe(qrBar, { childList: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+        observer.observe(qrBar, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
         state.qrObserver = observer;
         state.qrObserverTarget = qrBar;
       }
 
+      const hasMountedAnchor = Boolean(findNativeScriptQrButton(hostDoc)?.isConnected || state.qrButton?.isConnected || nativePending);
+      setFloatingBallVisible(!hasMountedAnchor);
       if (dock.dataset.open === 'true') placeMenu();
     };
     state.syncQrLauncher = ensureQrButton;
     ensureQrButton();
+    if (!isQrLauncherMode()) syncScriptButton(false);
 
     const onKey = event => {
       if (event.key === 'Escape' && dock.dataset.open === 'true') {
         event.preventDefault();
         closeLauncher();
-        (isQrLauncherMode() && state.qrButton?.isConnected ? state.qrButton : trigger).focus();
+        const hostDoc = afterNative.getHost()?.document || view.document;
+        const focusTarget = isQrLauncherMode()
+          ? (state.qrButton?.isConnected ? state.qrButton : (findNativeScriptQrButton(hostDoc) || trigger))
+          : trigger;
+        focusTarget.focus?.();
       }
     };
     const onPointer = event => {
       if (dock.dataset.open !== 'true') return;
-      if (dock.contains(event.target) || state.qrButton?.contains(event.target)) return;
+      const hostDoc = afterNative.getHost()?.document || view.document;
+      const nativeBtn = findNativeScriptQrButton(hostDoc);
+      if (dock.contains(event.target) || state.qrButton?.contains(event.target) || (nativeBtn && nativeBtn.contains(event.target))) return;
       closeLauncher();
     };
     const onResize = () => { clampDock(); placeMenu(); };
