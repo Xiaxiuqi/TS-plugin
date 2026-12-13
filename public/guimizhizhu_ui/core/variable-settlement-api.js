@@ -254,6 +254,29 @@
     check(guard);
     return { content: templates[name].trim(), revision };
   }
+  function getChatArray() {
+    try {
+      return modules['cryptLord.afterNativeHost']?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat
+        || globalThis.SillyTavern?.getContext?.()?.chat;
+    } catch { return null; }
+  }
+  function floorReadRange(messageId) {
+    const fallback = modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || '0-{{lastMessageId}}';
+    const chat = getChatArray();
+    if (!Array.isArray(chat) || chat.length <= 6) return fallback;
+    let floorIdx = Number.isInteger(messageId) && messageId >= 0 ? messageId : -1;
+    if (floorIdx < 0) {
+      for (let i = chat.length - 1; i >= 0; i -= 1) {
+        if (!chat[i]?.is_user && chat[i]?.role !== 'user') { floorIdx = i; break; }
+      }
+    }
+    let prevAssistantIdx = floorIdx > 0 ? floorIdx - 1 : 0;
+    while (prevAssistantIdx > 0 && (chat[prevAssistantIdx]?.is_user || chat[prevAssistantIdx]?.role === 'user')) {
+      prevAssistantIdx -= 1;
+    }
+    const start = Math.max(0, Math.min(prevAssistantIdx, chat.length - 3));
+    return `${start}-{{lastMessageId}}`;
+  }
   function receipt(result, source) {
     const value = Object.freeze(result);
     results.set(value, { ...source, public: clone(result) });
@@ -307,7 +330,7 @@
     if (messageId !== null && (!Number.isInteger(messageId) || messageId < 0)) throw Error('楼层编号无效');
     const host = await hostApi(), source = sourceFor(host);
     checkSource(source, guard);
-    const range = modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || '0-{{lastMessageId}}';
+    const range = floorReadRange(messageId);
     const messages = clone(await host.getChatMessages(range));
     checkSource(source, guard);
     const pages = clone(await host.getChatMessages(range, { include_swipes: true }));
@@ -322,14 +345,19 @@
       !same(messages, await host.getChatMessages(range)))
       throw Error('读取期间原生正文、变量或消息页已变化，请重新读取');
     checkSource(source, guard);
+    const chat = getChatArray();
+    const chatLen = Array.isArray(chat) ? chat.length : null;
     const loaded = { floor: clone(floor), latest: clone(latest), messages: clone(messages) };
-    floorProofs.set(loaded, { source, pages, messages, range, public: clone(loaded) });
+    floorProofs.set(loaded, { source, pages, messages, range, chatLen, public: clone(loaded) });
     return loaded;
   }
   async function assertFloorSource(loaded, guard) {
     const proof = floorProofs.get(loaded);
     if (!proof || !same(loaded, proof.public)) throw Error('原生楼层来源凭据无效或已被修改');
     checkSource(proof.source, guard);
+    const chat = getChatArray();
+    if (proof.chatLen !== null && (!Array.isArray(chat) || chat.length !== proof.chatLen))
+      throw Error('原生正文、行动、消息页或前状态已变化，请重新读取');
     const range = proof.range || '0-{{lastMessageId}}';
     const fresh = await proof.source.host.getChatMessages(range, { include_swipes: true });
     checkSource(proof.source, guard);

@@ -235,7 +235,6 @@
       throw error;
     } finally {
       if (!completed && epoch === state.epoch) state.processedNativeAssistantIds.delete(id);
-      if (!completed && valid()) modules['cryptLord.battlePromptMode']?.finishTurn();
       state.inspections.delete(controller);
       if (!isSettling()) modules['cryptLord.nativeFloorBridge']?.flushPendingTableSync?.();
     }
@@ -520,7 +519,6 @@
 
   function closeTurn() {
     clearWatchdog();
-    modules['cryptLord.battlePromptMode']?.finishTurn(state.active?.battlePromptTurn);
     state.active?.controller.abort();
     state.retry = null;
     state.active = null;
@@ -670,8 +668,6 @@
       txn.shortcutTurn = built.shortcutTurn;
       txn.clueTurn = structuredCloneSafe(built.clueTurn);
       txn.characterTurn = structuredCloneSafe(built.characterTurn);
-      txn.archiveTurn = structuredCloneSafe(built.archiveTurn);
-      txn.battlePromptTurn = built.battlePromptTurn;
       txn.randomTurn = built.randomTurn;
       txn.assertQueues = built.assertQueues;
       txn.userMessageId = await createUserFloor(txn, txn.rawText);
@@ -793,8 +789,6 @@
           shortcutTurn: txn.shortcutTurn,
           clueTurn: txn.clueTurn,
           characterTurn: txn.characterTurn,
-          archiveTurn: txn.archiveTurn,
-          battlePromptTurn: txn.battlePromptTurn,
           randomTurn: txn.randomTurn,
           guard: () => isTransactionValid(txn) && !txn.controller.signal.aborted,
           beforeWrite,

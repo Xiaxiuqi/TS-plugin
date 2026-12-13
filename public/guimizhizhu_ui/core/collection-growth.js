@@ -105,7 +105,7 @@
   async function load(guard, token = epoch) {
     check(guard, token);
     const host = await hostApi(), identity = scope(host), reader = modules['cryptLord.nativeFloorSource'];
-    const before = await reader.read(guard), config = await settings(host, guard, token);
+    const before = await reader.read(guard, { tailOnly: true }), config = await settings(host, guard, token);
     await reader.assert(before, guard);
     if (!same(config, await settings(host, guard, token)))
       throw Error('读取期间楼层、消息页或配置已变化，请重新读取');

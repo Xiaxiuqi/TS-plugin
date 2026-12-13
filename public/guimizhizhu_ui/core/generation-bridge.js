@@ -234,9 +234,6 @@
     let characterTurn = null;
     try { characterTurn = await modules['cryptLord.characterExtraction']?.prepareTurn() || null; }
     catch (error) { console.warn(`[${KEY}] 角色入库设置读取失败，本轮不自动入库`, error); }
-    let battlePromptTurn = null;
-    try { battlePromptTurn = await modules['cryptLord.battlePromptMode']?.prepareTurn() || null; }
-    catch (error) { console.warn(`[${KEY}] 战斗提示模式未准备，本轮不自动切换`, error); }
     const shortcuts = modules['cryptLord.quickShortcuts'];
     if (shortcuts) {
       try {
@@ -265,9 +262,6 @@
     const qualitySettings = (await quality.readSnapshot()).settings;
     const shouldStream = Boolean(root.settings?.narrativeStreamingEnabled);
     const injects = await contextBuilder.build({ rawText: text, source: 'narrative', state });
-    let archiveTurn = null;
-    try { archiveTurn = await modules['cryptLord.storyArchive']?.prepareTurn() || null; }
-    catch (error) { console.warn(`[${KEY}] 剧情归档来源读取失败，本轮不自动归档`, error); }
     // Reuse these exact draws on retries, but never dispatch them against changed sources.
     const assertQueues = async (transaction = {}) => {
       const checks = [];
@@ -295,8 +289,6 @@
       shortcutTurn,
       clueTurn,
       characterTurn,
-      archiveTurn,
-      battlePromptTurn,
       randomTurn,
       assertQueues,
     };
@@ -454,28 +446,6 @@
         check();
         notify(`角色自动入库未完成，已保留正文，可在提取内容中重试：${error?.message || error}`, 'warning');
         console.warn(`[${KEY}] 角色自动入库失败`, error);
-      }
-    }
-    if (modules['cryptLord.battlePromptMode']) {
-      try {
-        const result = await modules['cryptLord.battlePromptMode'].completeTurn(finalText, transaction,
-          Object.hasOwn(transaction, 'battlePromptTurn') ? transaction.battlePromptTurn : undefined);
-        if (result.warning) notify(result.warning, 'warning');
-      } catch (error) {
-        check();
-        notify(`战斗提示模式未切换，正文已保留，可在战斗提示模式中重试：${error?.message || error}`, 'warning');
-        console.warn(`[${KEY}] 战斗提示自动切换失败`, error);
-      }
-    }
-    if (modules['cryptLord.storyArchive']) {
-      try {
-        const result = await modules['cryptLord.storyArchive'].completeTurn(finalText, transaction,
-          Object.hasOwn(transaction, 'archiveTurn') ? transaction.archiveTurn : undefined);
-        if (result.warning) notify(result.warning, 'warning');
-      } catch (error) {
-        check();
-        notify(`剧情未归档，原生正文已保留，可在提取内容中重试：${error?.message || error}`, 'warning');
-        console.warn(`[${KEY}] 剧情归档失败`, error);
       }
     }
     if (clues && clueTurn) {

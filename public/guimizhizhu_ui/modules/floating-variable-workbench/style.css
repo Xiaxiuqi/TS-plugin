@@ -25,7 +25,12 @@
 .crypt-lord-variable-workbench__tabs button[aria-selected="true"] { background: color-mix(in srgb, var(--cl-sage) 15%, transparent); color: var(--cl-sage); border-color: color-mix(in srgb, var(--cl-sage) 44%, transparent); }
 .crypt-lord-variable-workbench main { min-height: 0; flex: 1; display: flex; overflow: hidden; }
 .crypt-lord-variable-workbench main > section { min-width: 0; flex: 1; overflow: auto; padding: 12px; }
-.crypt-lord-variable-workbench__tools { display: flex; gap: 10px; margin-bottom: 10px; }
+.crypt-lord-variable-workbench__tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; }
+.crypt-lord-variable-workbench__tools button[aria-pressed="true"] { background: color-mix(in srgb, var(--cl-sage) 18%, transparent); color: var(--cl-sage); border-color: color-mix(in srgb, var(--cl-sage) 44%, transparent); }
+.crypt-lord-variable-workbench[data-batch="true"] .crypt-lord-variable-workbench__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) 24px 30px; }
+.crypt-lord-variable-workbench[data-batch="true"] summary.crypt-lord-variable-workbench__row { grid-template-columns: minmax(0, 1fr) auto 30px 24px 30px; }
+.crypt-lord-variable-workbench[data-batch="true"] .crypt-lord-variable-workbench__row:has(.is-danger) .is-danger { grid-column: 4; }
+.crypt-lord-variable-workbench[data-batch="true"] summary.crypt-lord-variable-workbench__row .is-danger { grid-column: 5 !important; }
 .crypt-lord-variable-workbench__tools input[type="search"] { min-width: 0; flex: 1; }
 .crypt-lord-variable-workbench__tools label { display: flex; align-items: center; gap: 6px; font-size: 11px; }
 .crypt-lord-variable-workbench__tools input[type="range"] { width: 80px; }

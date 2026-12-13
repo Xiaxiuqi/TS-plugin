@@ -260,6 +260,24 @@
     finally { openingPromise = null; }
   }
 
+  function getChatArray() {
+    try {
+      return modules['cryptLord.afterNativeHost']?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat
+        || globalThis.SillyTavern?.getContext?.()?.chat;
+    } catch { return null; }
+  }
+  function tailChatRange(messageId = null, span = 2) {
+    const fallback = modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || '0-{{lastMessageId}}';
+    const chat = getChatArray();
+    if (!Array.isArray(chat) || chat.length <= span + 2) return fallback;
+    const target = Number.isInteger(messageId) && messageId >= 0 ? messageId : chat.length - 1;
+    const start = Math.max(0, Math.min(target, chat.length - span));
+    return `${start}-{{lastMessageId}}`;
+  }
+  function chatRevisionTag() {
+    const chat = getChatArray();
+    return Array.isArray(chat) ? `|len:${chat.length}` : '';
+  }
   async function findLatestAssistant(beforeMessageId = Infinity) {
     await ensureOpeningState();
     const hostApi = await getHostApi();
@@ -271,6 +289,20 @@
         latest.data = cleanData(latest.data);
         return latest;
       }
+    }
+    if (Number.isInteger(beforeMessageId) && beforeMessageId > 0) {
+      const start = Math.max(0, beforeMessageId - 6);
+      try {
+        const recent = await hostApi.getChatMessages(`${start}-${beforeMessageId - 1}`);
+        for (let index = (Array.isArray(recent) ? recent.length : 0) - 1; index >= 0; index -= 1) {
+          const message = recent[index];
+          if (message?.role === 'assistant' && message.message_id < beforeMessageId) {
+            const latest = clone(message);
+            latest.data = cleanData(latest.data);
+            return latest;
+          }
+        }
+      } catch {}
     }
     const list = await hostApi.getChatMessages('0-{{lastMessageId}}');
     for (let index = (Array.isArray(list) ? list.length : 0) - 1; index >= 0; index -= 1) {
@@ -329,12 +361,13 @@
     const target = directHost ? clone((await directHost.getChatMessages(String(messageId)))?.[0]) : await readMessage(messageId);
     if (target?.role !== 'assistant') throw new Error(`[${KEY}] 只能编辑真实 assistant 楼层`);
     const hostApi = directHost || await contract.waitGlobalInitialized(HOST_API_KEY, { timeoutMs: 10000 });
-    const worldRange = modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || '0-{{lastMessageId}}';
-    const worldRevision = !options.preserveData && !options.npcOnly && !options.itemOnly &&
+    const worldRange = tailChatRange(messageId);
+    const needWorldRevision = !options.preserveData && !options.npcOnly && !options.itemOnly &&
       (!options.skipWorldSettlement && modules['cryptLord.nativeSettlement']?.prepare ||
         modules['cryptLord.abilityState']?.prepare || modules['cryptLord.dynamicStatus'] ||
-        options.variablePrepared || options.rulePool || options.warfareRules || options.affairRules || options.forgeRules || options.industryRules)
-      ? clone(await hostApi.getChatMessages(worldRange, { include_swipes: true })) : null;
+        options.variablePrepared || options.rulePool || options.warfareRules || options.affairRules || options.forgeRules || options.industryRules);
+    const worldRevision = needWorldRevision
+      ? `${sourceKey(await hostApi.getChatMessages(worldRange, { include_swipes: true }))}${chatRevisionTag()}` : null;
     const result = options.preserveData ? { data: clone(target.data) } :
       await settledData(options.npcOnly ? { ...clone(target.data), npc_data: clone(data?.npc_data) } : data ?? target.data,
         { ...options, settlementPrevious: options.settlementPrevious ?? target.data,
@@ -351,7 +384,7 @@
       await result.worldService.assertPrepared(result.worldSettlement, options.guard);
     }
     await assertGenerationRules(result, options, options.guard);
-    if (worldRevision && sourceKey(await hostApi.getChatMessages(worldRange, { include_swipes: true })) !== sourceKey(worldRevision))
+    if (worldRevision && `${sourceKey(await hostApi.getChatMessages(worldRange, { include_swipes: true }))}${chatRevisionTag()}` !== worldRevision)
       throw Error('世界结算来源正文、变量、消息页或末楼已变化，未写入');
     const current = (await hostApi.getChatMessages(String(messageId)))?.[0];
     if (sourceKey([current]) !== sourceKey([target])) throw Error('目标assistant楼层已变化，未覆盖外部修改');
@@ -372,8 +405,8 @@
     if (target?.role !== 'assistant') throw new Error(`[${KEY}] 只能编辑真实 assistant 楼层`);
     const pickWorldRow = row => row && typeof row === 'object'
       ? [row.message_id, row.role, row.message, row.swipe_id ?? null, row.swipes ?? null, ownedData(row.data)] : row;
-    const worldSourceKey = rows => JSON.stringify([(rows || []).length, ...(rows || []).slice(-2).map(pickWorldRow)]);
-    const worldRange = modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || '0-{{lastMessageId}}';
+    const worldSourceKey = rows => JSON.stringify([(rows || []).length, ...(rows || []).slice(-2).map(pickWorldRow)]) + chatRevisionTag();
+    const worldRange = tailChatRange(messageId);
     const worldRevision = !options.itemOnly && !options.metadataOnly && (!options.skipWorldSettlement && modules['cryptLord.nativeSettlement']?.prepare ||
       modules['cryptLord.abilityState']?.prepare || modules['cryptLord.dynamicStatus'] ||
       options.variablePrepared || options.rulePool || options.warfareRules || options.affairRules || options.forgeRules || options.industryRules || options.detectiveSource)
@@ -438,7 +471,7 @@
       patch.updateTag(target.message) !== patch.updateTag(target.data.cryptLord.lastUpdateVariable)) return false;
     const message = patch.embedUpdate(target.message, target.data.cryptLord.lastUpdateVariable);
     if (message === target.message) return false;
-    const { hostApi } = await messages();
+    const hostApi = await getHostApi();
     await hostApi.setChatMessages([{ message_id: messageId, message }], { refresh: 'affected' });
     return true;
   }

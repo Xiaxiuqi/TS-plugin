@@ -6,7 +6,9 @@
   if (!contract || !host) throw Error('变量编辑宿主尚未加载');
   if (modules[KEY]) { contract.initializeGlobal(KEY, modules[KEY]); return; }
   const state = { panel: null, ball: null, retryBall: null, loaded: null, draft: {}, targetId: null,
-    token: 0, busy: false, stale: false, rawEdited: false, variablePrepared: null, expanded: new Set(['stat_data', 'npc_data', 'world_data']),
+    token: 0, busy: false, stale: false, rawEdited: false, rawStale: true, variablePrepared: null,
+    deltaCache: null, batchMode: false, selected: new Map(),
+    expanded: new Set(['stat_data', 'npc_data', 'world_data']),
     highlighted: new Set(), highlightTarget: null, unreadChanges: 0, zoom: 1, activeTab: 'deep', disposed: false, cleanups: [], focus: null };
   const record = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
   const clone = value => structuredClone(value);
@@ -34,16 +36,34 @@
     return node;
   }
   function message(text) { if (state.panel) panelField('status').textContent = text; }
-  function delta() { return service().changes(state.loaded?.floor.data || {}, state.draft); }
+  function delta() {
+    const floorData = state.loaded?.floor.data || {};
+    if (state.deltaCache?.floor === floorData && state.deltaCache?.draft === state.draft) return state.deltaCache.value;
+    const value = service().changes(floorData, state.draft);
+    state.deltaCache = { floor: floorData, draft: state.draft, value };
+    return value;
+  }
   function dirty() { return state.rawEdited || Object.values(delta()).some(items => items.length); }
-  function rawSync() { panelField('patch').value = JSON.stringify(delta(), null, 2); state.rawEdited = false; }
+  function rawSync(force = false) {
+    if (!force && state.activeTab !== 'raw') { state.rawStale = true; state.rawEdited = false; return; }
+    panelField('patch').value = JSON.stringify(delta(), null, 2); state.rawStale = false; state.rawEdited = false;
+  }
   function controls() {
     if (!state.panel) return;
     state.panel.setAttribute('aria-busy', String(state.busy));
+    state.panel.dataset.batch = String(state.batchMode);
     state.panel.querySelectorAll('[data-variable-mutation]').forEach(node => { node.disabled = blocked() || node.dataset.variableArrayName === 'true'; });
     panelField('save').disabled = blocked() || !dirty();
     panelField('reload').disabled = state.busy;
     panelField('dirty').textContent = dirty() ? '未保存' : '';
+    const batchToggle = panelField('batch-toggle'), batchDelete = panelField('batch-delete');
+    if (batchToggle) batchToggle.setAttribute('aria-pressed', String(state.batchMode));
+    if (batchDelete) {
+      batchDelete.hidden = !state.batchMode;
+      batchDelete.disabled = blocked() || !state.selected.size;
+      const span = batchDelete.querySelector('span');
+      if (span) span.textContent = `删除所选 (${state.selected.size})`;
+    }
     state.retryBall.disabled = state.busy;
     state.retryBall.classList.toggle('crypt-lord-variable-workbench__retry-ball--busy', state.busy);
   }
@@ -86,6 +106,7 @@
   function tab(next) {
     if (next === 'deep' && state.rawEdited && !applyRawPatch()) return;
     state.activeTab = next === 'raw' ? 'raw' : 'deep';
+    if (state.activeTab === 'raw' && state.rawStale && !state.rawEdited) rawSync(true);
     for (const node of state.panel.querySelectorAll('[data-variable-tab]'))
       node.setAttribute('aria-selected', String(node.dataset.variableTab === state.activeTab));
     panelField('deep').hidden = state.activeTab !== 'deep'; panelField('raw').hidden = state.activeTab !== 'raw'; layoutSave();
@@ -115,27 +136,75 @@
     };
     (name.disabled ? form.querySelector('select') : name).focus();
   }
+  const EXCLUDED_KEYS = new Set(['$meta', '__proto__', 'constructor', 'prototype']);
+  function visibleEntries(value) {
+    return Object.entries(value).filter(([name]) => !EXCLUDED_KEYS.has(name));
+  }
+  function batchDeleteSelected() {
+    if (blocked() || !state.selected.size) return;
+    const rawItems = [...state.selected.entries()].map(([path, entry]) => ({ path, domain: entry.domain, parts: entry.parts }));
+    const selectedSet = new Set(rawItems.map(item => item.path));
+    const topLevel = rawItems.filter(item => {
+      for (let len = 1; len < item.parts.length; len += 1) {
+        if (selectedSet.has(idFor(item.domain, item.parts.slice(0, len)))) return false;
+      }
+      return true;
+    });
+    if (!topLevel.length || !view().confirm(`确定从草稿中删除选中的 ${topLevel.length} 项变量？`)) return;
+    topLevel.sort((a, b) => {
+      if (a.domain !== b.domain) return a.domain.localeCompare(b.domain);
+      const minLen = Math.min(a.parts.length, b.parts.length);
+      for (let i = 0; i < minLen; i += 1) {
+        if (a.parts[i] === b.parts[i]) continue;
+        const na = Number(a.parts[i]), nb = Number(b.parts[i]);
+        if (Number.isInteger(na) && Number.isInteger(nb) && String(na) === a.parts[i] && String(nb) === b.parts[i]) return nb - na;
+        return String(b.parts[i]).localeCompare(String(a.parts[i]));
+      }
+      return b.parts.length - a.parts.length;
+    });
+    let nextDraft = state.draft, removed = 0;
+    try {
+      for (const item of topLevel) {
+        nextDraft = service().mutate(nextDraft, item.domain, item.parts, 'remove');
+        removed += 1;
+      }
+      state.draft = nextDraft;
+      state.selected.clear();
+      rawSync();
+      render();
+      message(`已从草稿批量删除 ${removed} 项（请点击「应用」保存）。`);
+    } catch (error) { message(error.message); }
+  }
   function render() {
     if (!state.panel) return;
     const tree = panelField('tree'), scroll = panelField('deep').scrollTop;
     tree.replaceChildren();
     const filter = panelField('search').value.trim().toLowerCase();
     const dirtyPaths = new Set(Object.entries(delta()).flatMap(([domain, commands]) => commands.map(item => `${domain}:${item.path}`)));
+    function subtreeMatches(domain, key, value, parts) {
+      const path = idFor(domain, parts), branch = record(value) || Array.isArray(value);
+      if (`${key} ${path} ${branch ? '' : String(value)}`.toLowerCase().includes(filter)) return true;
+      if (!branch) return false;
+      for (const [name, item] of visibleEntries(value)) {
+        if (subtreeMatches(domain, name, item, [...parts, name])) return true;
+      }
+      return false;
+    }
     function node(domain, key, value, parts, rootNode = false) {
       const path = idFor(domain, parts), branch = record(value) || Array.isArray(value);
-      const children = branch ? Object.entries(value).filter(([name]) =>
-        !['$meta', '__proto__', 'constructor', 'prototype'].includes(name)).map(([name, item]) => node(domain, name, item, [...parts, name])).filter(Boolean) : [];
-      const match = `${key} ${path} ${branch ? '' : String(value)}`.toLowerCase().includes(filter);
-      if (filter && !match && !children.length) return null;
+      if (filter && !subtreeMatches(domain, key, value, parts)) return null;
+      const entries = branch ? visibleEntries(value) : null;
       const wrapper = element(branch ? 'details' : 'div', 'crypt-lord-variable-workbench__node'); wrapper.dataset.variablePath = path;
-      if (branch) wrapper.open = Boolean(filter) || state.expanded.has(rootNode ? domain : path);
+      const expandKey = rootNode ? domain : path;
+      const isOpen = branch && (Boolean(filter) || state.expanded.has(expandKey));
+      if (branch) wrapper.open = isOpen;
       const row = element(branch ? 'summary' : 'div', 'crypt-lord-variable-workbench__row');
       row.classList.toggle('is-updated', state.highlighted.has(path)); row.classList.toggle('is-dirty', dirtyPaths.has(path));
       const label = element('strong'); label.title = path;
       if (branch) { const arrow = element('i', 'fa-solid fa-chevron-right'); arrow.setAttribute('aria-hidden', 'true'); label.append(arrow); }
       label.append(doc().createTextNode(key)); row.append(label);
       if (branch) {
-        row.append(element('span', 'crypt-lord-variable-workbench__kind', Array.isArray(value) ? `[${value.length}]` : `{${children.length}}`));
+        row.append(element('span', 'crypt-lord-variable-workbench__kind', Array.isArray(value) ? `[${value.length}]` : `{${entries.length}}`));
         row.append(button(`新增 ${path}`, 'plus', event => { event.stopPropagation(); event.preventDefault(); add(domain, parts); }, true));
       } else {
         const input = element(value === null ? 'span' : 'input', 'crypt-lord-variable-workbench__input');
@@ -154,19 +223,55 @@
         row.append(input);
       }
       if (!rootNode) {
+        if (state.batchMode) {
+          const box = element('input', 'crypt-lord-variable-workbench__select');
+          box.type = 'checkbox'; box.dataset.variableMutation = '';
+          box.setAttribute('aria-label', `选择 ${path}`);
+          box.checked = state.selected.has(path);
+          box.addEventListener('click', event => event.stopPropagation());
+          box.addEventListener('change', () => {
+            if (box.checked) state.selected.set(path, { domain, parts });
+            else state.selected.delete(path);
+            controls();
+          });
+          row.append(box);
+        }
         const remove = button(`删除 ${path}`, 'trash-can', event => {
           event.preventDefault(); event.stopPropagation();
           if (!view().confirm(`删除变量 ${path}？`)) return;
-          if (change(domain, parts, 'remove')) render();
+          if (change(domain, parts, 'remove')) { state.selected.delete(path); render(); }
         }, true);
         remove.className = 'is-danger'; row.append(remove);
       }
       wrapper.append(row);
       if (branch) {
-        children.forEach(child => wrapper.append(child));
+        let hydrated = false;
+        const hydrate = () => {
+          if (hydrated) return;
+          hydrated = true;
+          const fragment = doc().createDocumentFragment();
+          for (const [name, item] of entries) {
+            const child = node(domain, name, item, [...parts, name]);
+            if (child) fragment.append(child);
+          }
+          wrapper.append(fragment);
+          controls();
+        };
+        if (isOpen) {
+          hydrated = true;
+          const fragment = doc().createDocumentFragment();
+          for (const [name, item] of entries) {
+            const child = node(domain, name, item, [...parts, name]);
+            if (child) fragment.append(child);
+          }
+          wrapper.append(fragment);
+        }
+        row.addEventListener('click', event => {
+          if (!hydrated && !wrapper.open && !event.defaultPrevented) hydrate();
+        });
         wrapper.addEventListener('toggle', () => {
-          const key = rootNode ? domain : path;
-          if (wrapper.open) state.expanded.add(key); else state.expanded.delete(key);
+          if (wrapper.open) { state.expanded.add(expandKey); hydrate(); }
+          else state.expanded.delete(expandKey);
         });
       }
       return wrapper;
@@ -186,7 +291,7 @@
       const loaded = await service().load(state.targetId, () => active(token));
       if (!active(token)) return false;
       state.loaded = loaded; state.targetId = loaded.floor.message_id; state.draft = clone(loaded.floor.data);
-      state.variablePrepared = null;
+      state.variablePrepared = null; state.selected.clear();
       state.stale = false; state.rawEdited = false;
       if (state.highlightTarget !== loaded.floor.message_id) state.highlighted.clear();
       panelField('addition').hidden = true; rawSync(); render(); message(loaded.reason || '已读取原生楼层变量。'); return true;
@@ -213,7 +318,7 @@
     if (result.warning) { state.stale = true; message(result.warning); return; }
     const before = state.loaded.floor.data;
     state.loaded = result.loaded; state.draft = clone(result.loaded.floor.data); state.stale = false;
-    state.variablePrepared = null;
+    state.variablePrepared = null; state.selected.clear();
     rawSync();
     const detail = { messageId: state.targetId, beforeData: before, afterData: state.draft, source: 'manual',
       changedPaths: Object.entries(service().changes(before, state.draft)).flatMap(([domain, items]) => items.map(item => `${domain}:${item.path}`)) };
@@ -281,7 +386,7 @@
     if (!doc().body) return false;
     const panel = element('section', 'crypt-lord-variable-workbench');
     panel.dataset.open = 'false'; panel.tabIndex = -1; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', '变量修改器');
-    panel.innerHTML = '<header><strong>变量修改器</strong><span data-variable-target></span><div data-variable-header-tools></div></header><div class="crypt-lord-variable-workbench__tabs" role="tablist"></div><main><section data-variable-deep><div class="crypt-lord-variable-workbench__tools"><input type="search" data-variable-search aria-label="搜索变量" placeholder="搜索变量路径或键名"><label>缩放<input type="range" data-variable-zoom aria-label="树形缩放" min="0.5" max="2" step="0.1" value="1"></label></div><form data-variable-addition hidden><input aria-label="新变量名" placeholder="变量名"><select aria-label="新变量类型"><option value="string">文本</option><option value="number">数字</option><option value="boolean">开关</option><option value="object">对象</option><option value="array">列表</option><option value="null">空值</option></select><button type="submit">新增</button><button type="button" data-variable-cancel-add>取消</button></form><div data-variable-tree></div></section><section data-variable-raw hidden><label>JSON Patch<textarea data-variable-patch aria-label="原始补丁" spellcheck="false" data-variable-mutation></textarea></label><div data-variable-patch-tools></div><label>变量修改要求<textarea data-variable-instruction aria-label="变量修改要求" data-variable-mutation></textarea></label><div data-variable-ai-tools></div></section></main><footer><span data-variable-status role="status"></span><span data-variable-dirty></span><div data-variable-footer-tools></div></footer>';
+    panel.innerHTML = '<header><strong>变量修改器</strong><span data-variable-target></span><div data-variable-header-tools></div></header><div class="crypt-lord-variable-workbench__tabs" role="tablist"></div><main><section data-variable-deep><div class="crypt-lord-variable-workbench__tools"><input type="search" data-variable-search aria-label="搜索变量" placeholder="搜索变量路径或键名"><button type="button" data-variable-batch-toggle aria-pressed="false" title="批量勾选删除">批量</button><button type="button" data-variable-batch-delete class="is-danger" hidden><span>删除所选 (0)</span></button><label>缩放<input type="range" data-variable-zoom aria-label="树形缩放" min="0.5" max="2" step="0.1" value="1"></label></div><form data-variable-addition hidden><input aria-label="新变量名" placeholder="变量名"><select aria-label="新变量类型"><option value="string">文本</option><option value="number">数字</option><option value="boolean">开关</option><option value="object">对象</option><option value="array">列表</option><option value="null">空值</option></select><button type="submit">新增</button><button type="button" data-variable-cancel-add>取消</button></form><div data-variable-tree></div></section><section data-variable-raw hidden><label>JSON Patch<textarea data-variable-patch aria-label="原始补丁" spellcheck="false" data-variable-mutation></textarea></label><div data-variable-patch-tools></div><label>变量修改要求<textarea data-variable-instruction aria-label="变量修改要求" data-variable-mutation></textarea></label><div data-variable-ai-tools></div></section></main><footer><span data-variable-status role="status"></span><span data-variable-dirty></span><div data-variable-footer-tools></div></footer>';
     state.panel = panel;
     const ball = button('变量修改器', 'sliders', () => void open()), retryBall = button('重新请求变量结算', 'rotate-right', () => void retryVariableSettlement());
     ball.className = 'crypt-lord-variable-workbench__ball'; ball.append(element('b', '', '')); ball.querySelector('b').hidden = true;
@@ -302,7 +407,7 @@
     }
     panelField('patch-tools').append(button('应用补丁到草稿', 'check', applyRawPatch, true, '应用补丁'),
       button('恢复提取', 'file-arrow-up', () => {
-        try { panelField('patch').value = service().recovered(state.loaded.floor); state.rawEdited = true; controls(); message('已恢复提取到补丁草稿。'); }
+        try { panelField('patch').value = service().recovered(state.loaded.floor); state.rawStale = false; state.rawEdited = true; controls(); message('已恢复提取到补丁草稿。'); }
         catch (error) { message(error.message); }
       }, true, '恢复提取'));
     panelField('ai-tools').append(button('AI 修改', 'wand-magic-sparkles', () => void repair(), true, 'AI 修改'));
@@ -310,14 +415,20 @@
     const saveButton = button('应用', 'floppy-disk', () => void save(), true, '应用'); saveButton.dataset.variableSave = ''; saveButton.className = 'is-primary';
     panelField('footer-tools').append(button('重置草稿', 'eraser', () => {
       if (!view().confirm('放弃全部变量草稿修改？')) return;
-      state.draft = clone(state.loaded.floor.data); state.variablePrepared = null;
+      state.draft = clone(state.loaded.floor.data); state.variablePrepared = null; state.selected.clear();
       rawSync(); render(); message('草稿已重置，未写入。');
     }, true), reloadButton, saveButton);
     doc().body.append(ball, retryBall, panel);
     panelField('addition').querySelectorAll('input,select,button').forEach(control => { control.dataset.variableMutation = ''; });
     panelField('cancel-add').onclick = () => { panelField('addition').hidden = true; };
     panelField('search').oninput = render; panelField('zoom').oninput = event => zoom(event.target.value);
-    panelField('patch').oninput = () => { state.rawEdited = true; controls(); };
+    panelField('batch-toggle').onclick = () => {
+      state.batchMode = !state.batchMode;
+      if (!state.batchMode) state.selected.clear();
+      render();
+    };
+    panelField('batch-delete').onclick = batchDeleteSelected;
+    panelField('patch').oninput = () => { state.rawStale = false; state.rawEdited = true; controls(); };
     const attachDrag = (node, target) => {
       let drag = null, moved = false;
       node.addEventListener('pointerdown', event => {
