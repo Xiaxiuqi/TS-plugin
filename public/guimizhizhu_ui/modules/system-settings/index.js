@@ -352,7 +352,7 @@
       row.append(node('span', '', label), input);
       return row;
     };
-    trimStatus.textContent = '仅作用于主 AI 的 npc_data_for_ai，不动本地存档与副 AI（条数填 -1 为全发，0 为不发）';
+    trimStatus.textContent = '仅作用于主 AI 的 *_for_ai，不动本地存档与副 AI（条数填 -1 为全发，0 为不发；开启动态激活时人物关系列表同步仅发激活角色）';
     trimSection.append(
       makeTrimToggle('stripOrdinaryNpcStats', '普通人隐藏数值与超凡字段'),
       makeTrimToggle('limitEventHistory', '事件历史仅发最近 N 条'),

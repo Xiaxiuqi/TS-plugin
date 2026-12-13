@@ -529,6 +529,14 @@
         npc.能力清单 = compactAbilityListValue(npc.能力清单);
       }
     }
+    if (activeSet && relationships) {
+      for (const relName of Object.keys(relationships)) {
+        if (relName === '$meta') continue;
+        if (Object.hasOwn(visible.npc_data, relName) && !activeSet.has(relName)) {
+          delete relationships[relName];
+        }
+      }
+    }
     return visible;
   }
   function promptSnapshot(data, config, runtimeContext = null) {
