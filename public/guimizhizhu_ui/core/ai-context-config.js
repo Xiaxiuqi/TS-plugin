@@ -18,6 +18,7 @@
     importantEventHistoryLimit: -1,
     compactAbilityNames: false,
     dynamicActivateNpc: false,
+    amRecentOnly: false,
     keepImportantNpcFull: true,
   });
   const GENERIC_NPC_TERMS = new Set([
@@ -283,6 +284,7 @@
       importantEventHistoryLimit: clampInt(src.importantEventHistoryLimit, PROMPT_TRIM_DEFAULTS.importantEventHistoryLimit),
       compactAbilityNames: Boolean(src.compactAbilityNames),
       dynamicActivateNpc: Boolean(src.dynamicActivateNpc),
+      amRecentOnly: Boolean(src.amRecentOnly),
       keepImportantNpcFull: src.keepImportantNpcFull === undefined ? PROMPT_TRIM_DEFAULTS.keepImportantNpcFull : Boolean(src.keepImportantNpcFull),
     };
   }
@@ -446,7 +448,22 @@
       if (m.is_user) {
         if (userTexts === 0) {
           const recallMatch = raw.match(/<recall>([\s\S]*?)<\/recall>/i);
-          if (recallMatch) for (const id of (recallMatch[1].match(/\bAM\d+\b/g) || [])) amIds.add(id);
+          if (recallMatch) {
+            const recallBody = recallMatch[1];
+            if (!trimConfig.amRecentOnly) {
+              for (const id of (recallBody.match(/\bAM\d+\b/g) || [])) amIds.add(id);
+            } else {
+              let group = '';
+              let sawGroup = false;
+              for (const line of recallBody.split(/\r?\n/)) {
+                const header = line.match(/^\s*(now|today|days|weeks|months|seasons|old|unknown)\s*=/i);
+                if (header) { group = header[1].toLowerCase(); sawGroup = true; continue; }
+                if (!sawGroup || group === 'now' || group === 'today') {
+                  for (const id of (line.match(/\bAM\d+\b/g) || [])) amIds.add(id);
+                }
+              }
+            }
+          }
         }
         if (userTexts < 2) { chunks.push(stripPromptNoiseTags(raw).slice(-6000)); userTexts++; }
       } else if (assistantTexts < 2) {
