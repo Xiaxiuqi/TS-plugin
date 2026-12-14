@@ -19,6 +19,7 @@
     compactAbilityNames: false,
     dynamicActivateNpc: false,
     amRecentOnly: false,
+    dynamicActivateOtherItems: false,
     keepImportantNpcFull: true,
   });
   const GENERIC_NPC_TERMS = new Set([
@@ -285,6 +286,7 @@
       compactAbilityNames: Boolean(src.compactAbilityNames),
       dynamicActivateNpc: Boolean(src.dynamicActivateNpc),
       amRecentOnly: Boolean(src.amRecentOnly),
+      dynamicActivateOtherItems: Boolean(src.dynamicActivateOtherItems),
       keepImportantNpcFull: src.keepImportantNpcFull === undefined ? PROMPT_TRIM_DEFAULTS.keepImportantNpcFull : Boolean(src.keepImportantNpcFull),
     };
   }
@@ -408,35 +410,12 @@
     matcherCache = { key: cacheKey, matcher };
     return matcher;
   }
-  function collectActiveNpcKeys(visible, trimConfig, runtimeContext = null) {
-    const npcMap = visible.npc_data;
-    const active = new Set();
-    const matcher = getNpcMatcher(npcMap);
-    if (!matcher.totalCount) return active;
-    const relationships = record(visible.stat_data?.人物关系列表) ? visible.stat_data.人物关系列表 : null;
+  function buildActivationHaystack(trimConfig, runtimeContext = null) {
     const chat = Array.isArray(runtimeContext?.chat)
       ? runtimeContext.chat
       : (after?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat || []);
     const presentNames = Array.isArray(runtimeContext?.presentNames) ? runtimeContext.presentNames : cachedPresentNames;
     const scanResult = runtimeContext?.scanResult || null;
-
-    // 1. Landmark match (exact leaf landmark only, not broad city/country) + starred important NPCs
-    const rawLandmark = String(visible.stat_data?.当前地标 || '').trim();
-    const leafLandmark = (rawLandmark.split('/').filter(Boolean).at(-1) || rawLandmark).trim();
-    const validLandmark = leafLandmark.length >= 2 && !['未知', '无'].includes(leafLandmark) ? leafLandmark : '';
-    for (const [name, npc] of Object.entries(npcMap)) {
-      if (name === '$meta' || !record(npc)) continue;
-      if (trimConfig.keepImportantNpcFull && (npc.isImportant === true || relationships?.[name]?.isImportant === true)) {
-        active.add(name);
-        continue;
-      }
-      if (validLandmark) {
-        const npcLoc = String(npc.所处地点 || '').trim();
-        if (npcLoc && npcLoc.includes(validLandmark)) active.add(name);
-      }
-    }
-
-    // 2. Database 全局数据表.在场角色姓名 + unified haystack (user input + AM green-light entries + recent 2 chat messages)
     const chunks = [];
     if (presentNames.length) chunks.push(presentNames.join('\n'));
     const amIds = new Set();
@@ -481,10 +460,33 @@
         }
       }
     }
+    return chunks.length ? chunks.join('\n') : '';
+  }
+  function collectActiveNpcKeys(visible, trimConfig, haystack) {
+    const npcMap = visible.npc_data;
+    const active = new Set();
+    const matcher = getNpcMatcher(npcMap);
+    if (!matcher.totalCount) return active;
+    const relationships = record(visible.stat_data?.人物关系列表) ? visible.stat_data.人物关系列表 : null;
 
-    // 4. Single-pass compiled regex match across combined haystack
-    if (matcher.regex && chunks.length && active.size < matcher.totalCount) {
-      const haystack = chunks.join('\n');
+    // 1. Landmark match (exact leaf landmark only, not broad city/country) + starred important NPCs
+    const rawLandmark = String(visible.stat_data?.当前地标 || '').trim();
+    const leafLandmark = (rawLandmark.split('/').filter(Boolean).at(-1) || rawLandmark).trim();
+    const validLandmark = leafLandmark.length >= 2 && !['未知', '无'].includes(leafLandmark) ? leafLandmark : '';
+    for (const [name, npc] of Object.entries(npcMap)) {
+      if (name === '$meta' || !record(npc)) continue;
+      if (trimConfig.keepImportantNpcFull && (npc.isImportant === true || relationships?.[name]?.isImportant === true)) {
+        active.add(name);
+        continue;
+      }
+      if (validLandmark) {
+        const npcLoc = String(npc.所处地点 || '').trim();
+        if (npcLoc && npcLoc.includes(validLandmark)) active.add(name);
+      }
+    }
+
+    // 2. Single-pass compiled regex match across combined haystack
+    if (matcher.regex && haystack && active.size < matcher.totalCount) {
       matcher.regex.lastIndex = 0;
       let match;
       while ((match = matcher.regex.exec(haystack)) !== null) {
@@ -496,6 +498,58 @@
       }
     }
     return active;
+  }
+  const GENERIC_ITEM_TERMS = new Set(['未知', '无', '其他', '物品', '道具', '杂物', '材料']);
+  function buildDormantItemCard(key, item) {
+    if (!record(item)) return item;
+    const card = {};
+    const title = item.名称 ?? item.name ?? key;
+    if (title !== undefined && title !== '') {
+      card[item.名称 !== undefined ? '名称' : (item.name !== undefined ? 'name' : '名称')] = title;
+    }
+    if (item.数量 !== undefined) card.数量 = item.数量;
+    else if (item.quantity !== undefined) card.quantity = item.quantity;
+    if (item.单位 !== undefined && item.单位 !== '') card.单位 = item.单位;
+    else if (item.unit !== undefined && item.unit !== '') card.unit = item.unit;
+    return card;
+  }
+  function trimOtherItemsByHaystack(list, haystack) {
+    const entries = Array.isArray(list)
+      ? list.map((item, idx) => [idx, item])
+      : Object.entries(list).filter(([key]) => key !== '$meta');
+    if (!entries.length) return list;
+    const termMap = new Map();
+    const addTerm = (term, id) => {
+      const clean = String(term || '').trim();
+      if (clean.length < 2 || GENERIC_ITEM_TERMS.has(clean)) return;
+      let set = termMap.get(clean);
+      if (!set) { set = new Set(); termMap.set(clean, set); }
+      set.add(id);
+    };
+    for (const [id, item] of entries) {
+      if (record(item)) {
+        addTerm(item.名称, id);
+        addTerm(item.name, id);
+      }
+      if (typeof id === 'string' && !/^\d+$/.test(id)) addTerm(id, id);
+    }
+    const activeIds = new Set();
+    const terms = [...termMap.keys()].sort((a, b) => b.length - a.length);
+    if (terms.length && haystack) {
+      const regex = new RegExp(terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+      let match;
+      while ((match = regex.exec(haystack)) !== null) {
+        const hitSet = termMap.get(match[0]);
+        if (hitSet) for (const id of hitSet) activeIds.add(id);
+      }
+    }
+    if (Array.isArray(list)) {
+      return list.map((item, idx) => (activeIds.has(idx) ? item : buildDormantItemCard('', item)));
+    }
+    for (const [key, item] of entries) {
+      if (!activeIds.has(key)) list[key] = buildDormantItemCard(key, item);
+    }
+    return list;
   }
   function buildDormantNpcCard(name, npc, rel) {
     const card = {};
@@ -523,36 +577,44 @@
     return card;
   }
   function applyPromptTrimForMainAi(visible, trimConfig, runtimeContext = null) {
-    if (!record(visible?.npc_data)) return visible;
     if (!trimConfig.stripOrdinaryNpcStats && !trimConfig.limitEventHistory &&
-      !trimConfig.compactAbilityNames && !trimConfig.dynamicActivateNpc) return visible;
-    const relationships = record(visible.stat_data?.人物关系列表) ? visible.stat_data.人物关系列表 : null;
-    const activeSet = trimConfig.dynamicActivateNpc ? collectActiveNpcKeys(visible, trimConfig, runtimeContext) : null;
-    for (const [name, npc] of Object.entries(visible.npc_data)) {
-      if (name === '$meta' || !record(npc)) continue;
-      if (activeSet && !activeSet.has(name)) {
-        visible.npc_data[name] = buildDormantNpcCard(name, npc, relationships?.[name]);
-        continue;
-      }
-      if (trimConfig.stripOrdinaryNpcStats && isOrdinaryHumanNpc(npc)) {
-        for (const key of ORDINARY_NPC_STRIP_KEYS) delete npc[key];
-      }
-      if (trimConfig.limitEventHistory && npc.事件历史 !== undefined) {
-        const isImportant = npc.isImportant === true || relationships?.[name]?.isImportant === true;
-        const limit = isImportant ? trimConfig.importantEventHistoryLimit : trimConfig.eventHistoryLimit;
-        npc.事件历史 = trimEventHistoryValue(npc.事件历史, limit);
-      }
-      if (trimConfig.compactAbilityNames && npc.能力清单 !== undefined) {
-        npc.能力清单 = compactAbilityListValue(npc.能力清单);
-      }
-    }
-    if (activeSet && relationships) {
-      for (const relName of Object.keys(relationships)) {
-        if (relName === '$meta') continue;
-        if (Object.hasOwn(visible.npc_data, relName) && !activeSet.has(relName)) {
-          delete relationships[relName];
+      !trimConfig.compactAbilityNames && !trimConfig.dynamicActivateNpc &&
+      !trimConfig.dynamicActivateOtherItems) return visible;
+    const needHaystack = trimConfig.dynamicActivateNpc || trimConfig.dynamicActivateOtherItems;
+    const haystack = needHaystack ? buildActivationHaystack(trimConfig, runtimeContext) : '';
+    if (record(visible?.npc_data)) {
+      const relationships = record(visible.stat_data?.人物关系列表) ? visible.stat_data.人物关系列表 : null;
+      const activeSet = trimConfig.dynamicActivateNpc ? collectActiveNpcKeys(visible, trimConfig, haystack) : null;
+      for (const [name, npc] of Object.entries(visible.npc_data)) {
+        if (name === '$meta' || !record(npc)) continue;
+        if (activeSet && !activeSet.has(name)) {
+          visible.npc_data[name] = buildDormantNpcCard(name, npc, relationships?.[name]);
+          continue;
+        }
+        if (trimConfig.stripOrdinaryNpcStats && isOrdinaryHumanNpc(npc)) {
+          for (const key of ORDINARY_NPC_STRIP_KEYS) delete npc[key];
+        }
+        if (trimConfig.limitEventHistory && npc.事件历史 !== undefined) {
+          const isImportant = npc.isImportant === true || relationships?.[name]?.isImportant === true;
+          const limit = isImportant ? trimConfig.importantEventHistoryLimit : trimConfig.eventHistoryLimit;
+          npc.事件历史 = trimEventHistoryValue(npc.事件历史, limit);
+        }
+        if (trimConfig.compactAbilityNames && npc.能力清单 !== undefined) {
+          npc.能力清单 = compactAbilityListValue(npc.能力清单);
         }
       }
+      if (activeSet && relationships) {
+        for (const relName of Object.keys(relationships)) {
+          if (relName === '$meta') continue;
+          if (Object.hasOwn(visible.npc_data, relName) && !activeSet.has(relName)) {
+            delete relationships[relName];
+          }
+        }
+      }
+    }
+    if (trimConfig.dynamicActivateOtherItems &&
+      (record(visible?.stat_data?.其他列表) || Array.isArray(visible?.stat_data?.其他列表))) {
+      visible.stat_data.其他列表 = trimOtherItemsByHaystack(visible.stat_data.其他列表, haystack);
     }
     return visible;
   }
