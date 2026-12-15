@@ -214,12 +214,6 @@
     return contract.waitGlobalInitialized(HOST_API_KEY, { timeoutMs: 10000 });
   }
 
-  async function messages() {
-    const hostApi = await getHostApi();
-    const list = await hostApi.getChatMessages('0-{{lastMessageId}}');
-    return { hostApi, list: Array.isArray(list) ? list : [] };
-  }
-
   let openingPromise = null;
   async function ensureOpeningState() {
     if (openingPromise) return openingPromise;
@@ -267,9 +261,12 @@
     } catch { return null; }
   }
   function tailChatRange(messageId = null, span = 2) {
-    const fallback = modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || '0-{{lastMessageId}}';
     const chat = getChatArray();
-    if (!Array.isArray(chat) || chat.length <= span + 2) return fallback;
+    if (!Array.isArray(chat)) {
+      if (Number.isInteger(messageId) && messageId >= 0) return `${Math.max(0, messageId - span)}-{{lastMessageId}}`;
+      return modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || '0-{{lastMessageId}}';
+    }
+    if (chat.length <= span + 2) return modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || '0-{{lastMessageId}}';
     const target = Number.isInteger(messageId) && messageId >= 0 ? messageId : chat.length - 1;
     const start = Math.max(0, Math.min(target, chat.length - span));
     return `${start}-{{lastMessageId}}`;
@@ -291,18 +288,20 @@
       }
     }
     if (Number.isInteger(beforeMessageId) && beforeMessageId > 0) {
-      const start = Math.max(0, beforeMessageId - 6);
-      try {
-        const recent = await hostApi.getChatMessages(`${start}-${beforeMessageId - 1}`);
-        for (let index = (Array.isArray(recent) ? recent.length : 0) - 1; index >= 0; index -= 1) {
-          const message = recent[index];
-          if (message?.role === 'assistant' && message.message_id < beforeMessageId) {
-            const latest = clone(message);
-            latest.data = cleanData(latest.data);
-            return latest;
+      for (const windowSize of [6, 36]) {
+        const start = Math.max(0, beforeMessageId - windowSize);
+        try {
+          const recent = await hostApi.getChatMessages(`${start}-${beforeMessageId - 1}`);
+          for (let index = (Array.isArray(recent) ? recent.length : 0) - 1; index >= 0; index -= 1) {
+            const message = recent[index];
+            if (message?.role === 'assistant' && message.message_id < beforeMessageId) {
+              const latest = clone(message);
+              latest.data = cleanData(latest.data);
+              return latest;
+            }
           }
-        }
-      } catch {}
+        } catch {}
+      }
     }
     const list = await hostApi.getChatMessages('0-{{lastMessageId}}');
     for (let index = (Array.isArray(list) ? list.length : 0) - 1; index >= 0; index -= 1) {

@@ -195,7 +195,9 @@
     try { chat = after?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat || globalThis.SillyTavern?.getContext?.()?.chat; } catch {}
     const range = Array.isArray(chat) && chat.length > 4 && Number.isInteger(expected.floor?.message_id)
       ? `${Math.max(0, Math.min(expected.floor.message_id, chat.length - 2))}-{{lastMessageId}}`
-      : (modules['cryptLord.afterNativeHost']?.retainedChatRange?.(expected.floor?.message_id) || '0-{{lastMessageId}}');
+      : (Number.isInteger(expected.floor?.message_id)
+        ? `${Math.max(0, expected.floor.message_id - 2)}-{{lastMessageId}}`
+        : (modules['cryptLord.afterNativeHost']?.retainedChatRange?.(expected.floor?.message_id) || '0-{{lastMessageId}}'));
     const pageSig = `${Array.isArray(chat) ? chat.length : ''}|${JSON.stringify(await host.getChatMessages(range, { include_swipes: true }))}`;
     const next = workingData(expected, working);
     const store = await contract.waitGlobalInitialized('cryptLord.stateStore', { timeoutMs: 10000 });

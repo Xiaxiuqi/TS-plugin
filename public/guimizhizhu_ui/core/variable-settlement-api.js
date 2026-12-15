@@ -257,10 +257,13 @@
         const title = String(entry?.name ?? entry?.comment ?? '');
         return title.includes('【模板】') && title.includes('提示词模板');
       });
-      revision.books.push({ book, entries: clone(relevant) });
-      for (const entry of relevant) {
-        const title = String(entry.name ?? entry.comment ?? '');
-        selected.set(title, { book, entry: clone(entry) });
+      const clonedRelevant = clone(relevant);
+      revision.books.push({ book, entries: clonedRelevant });
+      if (!revisionOnly) {
+        for (const entry of clonedRelevant) {
+          const title = String(entry.name ?? entry.comment ?? '');
+          selected.set(title, { book, entry });
+        }
       }
     }
     if (!same(binding, await host.getCharWorldbookNames('current'))) throw Error('变量模板世界书绑定已变化，未请求模型');
@@ -332,19 +335,26 @@
     if (saved.source) checkSource(saved.source, valid);
     if (saved.patchService && modules[VARIABLE_PATCH_KEY] !== saved.patchService) throw Error('变量指令解析服务已变化，未保存旧结果');
     if (saved.normalizer && modules['cryptLord.responseNormalizer'] !== saved.normalizer) throw Error('变量正文归一化服务已变化，未保存旧结果');
-    const host = await hostApi(), current = await snapshot(host, valid);
-    if (!same(saved.settingsRevision, current.revision)) throw Error('变量结算设置已变化，未保存旧结果');
+    const host = await hostApi();
+    const checks = [
+      snapshot(host, valid).then(current => {
+        if (!same(saved.settingsRevision, current.revision)) throw Error('变量结算设置已变化，未保存旧结果');
+      }),
+    ];
     if (saved.policy) {
       if (modules[CONTEXT_CONFIG_KEY] !== saved.policyService) throw Error('变量可见性服务已替换或卸载');
-      const policy = await saved.policyService.readConfig();
-      check(valid);
-      if (!same(saved.policy, policy)) throw Error('变量可见性或锁定设置已变化，未保存旧结果');
+      checks.push(saved.policyService.readConfig().then(policy => {
+        check(valid);
+        if (!same(saved.policy, policy)) throw Error('变量可见性或锁定设置已变化，未保存旧结果');
+      }));
     }
     if (saved.template) {
-      const currentTemplate = await originalVariableTemplate(host, saved.templateName, valid);
-      if (!same(saved.template.revision, currentTemplate.revision)) throw Error('变量模板来源已变化，未保存旧结果');
+      checks.push(originalVariableTemplate(host, saved.templateName, valid).then(currentTemplate => {
+        if (!same(saved.template.revision, currentTemplate.revision)) throw Error('变量模板来源已变化，未保存旧结果');
+      }));
     }
-    if (saved.floorSource) await assertFloorSource(saved.floorSource, valid);
+    if (saved.floorSource) checks.push(assertFloorSource(saved.floorSource, valid));
+    await Promise.all(checks);
     if (saved.source) checkSource(saved.source, valid);
     check(valid);
   }
@@ -373,19 +383,18 @@
     const host = await hostApi(), source = sourceFor(host);
     checkSource(source, guard);
     const range = floorReadRange(messageId);
-    const messages = clone(await host.getChatMessages(range));
+    const [rawMessages, rawPages] = await Promise.all([
+      host.getChatMessages(range),
+      host.getChatMessages(range, { include_swipes: true }),
+    ]);
     checkSource(source, guard);
-    const pages = clone(await host.getChatMessages(range, { include_swipes: true }));
-    checkSource(source, guard);
+    const messages = clone(rawMessages), pages = clone(rawPages);
     const selected = selectedPages(pages).map(({ extra, ...row }) => row);
     if (!same(selected, visibleRows(messages))) throw Error('原生当前页与正文或变量不一致，请重新读取');
     const latest = messages.at(-1);
     const floor = messageId === null ? [...messages].reverse().find(row => row.role === 'assistant')
       : messages.find(row => row.message_id === messageId && row.role === 'assistant');
     if (!floor || !record(floor.data)) throw Error('所选 assistant 楼层没有有效变量对象');
-    if (!same(pages, await host.getChatMessages(range, { include_swipes: true })) ||
-      !same(messages, await host.getChatMessages(range)))
-      throw Error('读取期间原生正文、变量或消息页已变化，请重新读取');
     checkSource(source, guard);
     const chat = getChatArray();
     const chatLen = Array.isArray(chat) ? chat.length : null;
@@ -401,9 +410,12 @@
     if (proof.chatLen !== null && (!Array.isArray(chat) || chat.length !== proof.chatLen))
       throw Error('原生正文、行动、消息页或前状态已变化，请重新读取');
     const range = proof.range || '0-{{lastMessageId}}';
-    const fresh = await proof.source.host.getChatMessages(range, { include_swipes: true });
+    const [fresh, freshMessages] = await Promise.all([
+      proof.source.host.getChatMessages(range, { include_swipes: true }),
+      proof.source.host.getChatMessages(range),
+    ]);
     checkSource(proof.source, guard);
-    if (!same(proof.pages, fresh) || !same(proof.messages, await proof.source.host.getChatMessages(range)))
+    if (!same(proof.pages, fresh) || !same(proof.messages, freshMessages))
       throw Error('原生正文、行动、消息页或前状态已变化，请重新读取');
     checkSource(proof.source, guard);
   }

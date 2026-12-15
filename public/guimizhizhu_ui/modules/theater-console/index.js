@@ -198,7 +198,9 @@
     }
     const store = await contract.waitGlobalInitialized(STORE_KEY, { timeoutMs: 10000 });
     const api = await contract.waitGlobalInitialized('cryptLord.hostApi', { timeoutMs: 10000 });
-    const rows = await api.getChatMessages('0-{{lastMessageId}}');
+    const range = messageId === undefined ? '{{lastMessageId}}'
+      : (modules['cryptLord.afterNativeHost']?.retainedChatRange?.(messageId) || `${Math.max(0, Number(messageId))}-{{lastMessageId}}`);
+    const rows = await api.getChatMessages(range);
     if (guard && !guard()) throw Error('窗口或聊天已变化');
     if (!Array.isArray(rows)) throw Error('原生消息页不可读取');
     const floors = rows.filter(row => row.role === 'assistant' && !row.is_hidden).sort((a, b) => a.message_id - b.message_id);

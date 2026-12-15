@@ -317,8 +317,11 @@
     const clues = modules['cryptLord.currentClues'];
     const clueTurn = Object.hasOwn(transaction, 'clueTurn') ? transaction.clueTurn : clues?.nativeTicket();
     const clueGuard = clueTurn || (clues ? { epoch: clues.status().epoch } : null);
-    const preSettleMessage = (await stateStore.readMessage(transaction.assistantMessageId))?.message;
-    const previousData = await stateStore.readAssistantData(transaction.userMessageId);
+    const [preSettleRow, previousData] = await Promise.all([
+      stateStore.readMessage(transaction.assistantMessageId),
+      stateStore.readAssistantData(transaction.userMessageId),
+    ]);
+    const preSettleMessage = preSettleRow?.message;
     check();
     // Native floors are the only variable source of truth. Apply the original
     // UpdateVariable JSONPatch directly instead of depending on an external MVU parser.

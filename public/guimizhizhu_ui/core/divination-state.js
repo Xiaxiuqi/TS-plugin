@@ -19,10 +19,18 @@
       throw new DOMException('占卜已取消或正文正在生成，请重新读取', 'AbortError');
   };
   async function readPages(host, guard, token) {
-    const rows = structuredClone(await host.getChatMessages('0-{{lastMessageId}}'));
+    let range = '{{lastMessageId}}';
+    try {
+      const chat = modules['cryptLord.afterNativeHost']?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat
+        || globalThis.SillyTavern?.getContext?.()?.chat;
+      if (Array.isArray(chat) && chat.length > 0) range = `${Math.max(0, chat.length - 2)}-{{lastMessageId}}`;
+    } catch {}
+    const [rawRows, rawPages] = await Promise.all([
+      host.getChatMessages(range),
+      host.getChatMessages(range, { include_swipes: true }),
+    ]);
     check(guard, token);
-    const pages = structuredClone(await host.getChatMessages('0-{{lastMessageId}}', { include_swipes: true }));
-    check(guard, token);
+    const rows = structuredClone(rawRows), pages = structuredClone(rawPages);
     if (!Array.isArray(rows) || !Array.isArray(pages) ||
       rows.some(row => !Number.isInteger(row.message_id) || row.message_id < 0) ||
       new Set(rows.map(row => row.message_id)).size !== rows.length) throw Error('原生消息页不可读取');
