@@ -21,8 +21,7 @@
   async function readPages(host, guard, token) {
     let range = '{{lastMessageId}}';
     try {
-      const chat = modules['cryptLord.afterNativeHost']?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat
-        || globalThis.SillyTavern?.getContext?.()?.chat;
+      const chat = modules['cryptLord.afterNativeHost']?.getChatArray?.() || globalThis.SillyTavern?.getContext?.()?.chat;
       if (Array.isArray(chat) && chat.length > 0) range = `${Math.max(0, chat.length - 2)}-{{lastMessageId}}`;
     } catch {}
     const [rawRows, rawPages] = await Promise.all([

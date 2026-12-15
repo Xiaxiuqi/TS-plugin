@@ -326,11 +326,20 @@
     }
   }
 
+  function getChatArray() {
+    try {
+      const chat = getHost()?.window?.SillyTavern?.getContext?.()?.chat || window.SillyTavern?.getContext?.()?.chat;
+      return Array.isArray(chat) ? chat : null;
+    } catch {
+      return null;
+    }
+  }
+
   function resolveRetainedChatRange(limit, includeMessageId = null) {
     if (!limit || limit <= 0) return '0-{{lastMessageId}}';
     try {
-      const chat = getHost()?.window?.SillyTavern?.getContext?.()?.chat || window.SillyTavern?.getContext?.()?.chat;
-      if (!Array.isArray(chat) || chat.length === 0) return '0-{{lastMessageId}}';
+      const chat = getChatArray();
+      if (!chat || chat.length === 0) return '0-{{lastMessageId}}';
       const retainedKeys = ['stat_data', 'npc_data', 'world_data'];
       const hasVar = msg => Array.isArray(msg?.variables) && msg.variables.some(vars =>
         vars && typeof vars === 'object' && retainedKeys.some(k => Object.hasOwn(vars, k)));
@@ -517,6 +526,7 @@
     clearMessage,
     clearAll,
     readChatMessages,
+    getChatArray,
     retainedChatRange,
     listAssistantMessages,
     tavernEvents,

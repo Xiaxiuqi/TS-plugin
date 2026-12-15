@@ -185,6 +185,11 @@
     }
     return next;
   }
+  async function chatPageSignature(host, range) {
+    let chat = null;
+    try { chat = after?.getChatArray?.() || globalThis.SillyTavern?.getContext?.()?.chat; } catch {}
+    return `${Array.isArray(chat) ? chat.length : ''}|${JSON.stringify(await host.getChatMessages(range, { include_swipes: true }))}`;
+  }
   async function prepareCommit(baseline, draft, guard, variablePrepared = null) {
     const expected = captureBaseline(baseline), working = clone(draft), token = epoch;
     const valid = () => { checkBaseline(expected, guard, token); return true; };
@@ -192,20 +197,18 @@
     if (variablePrepared) await modules['cryptLord.variableSettlementApi'].assertResult(variablePrepared, valid);
     const host = await contract.waitGlobalInitialized('cryptLord.hostApi', { timeoutMs: 10000 });
     let chat = null;
-    try { chat = after?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat || globalThis.SillyTavern?.getContext?.()?.chat; } catch {}
+    try { chat = after?.getChatArray?.() || globalThis.SillyTavern?.getContext?.()?.chat; } catch {}
     const range = Array.isArray(chat) && chat.length > 4 && Number.isInteger(expected.floor?.message_id)
       ? `${Math.max(0, Math.min(expected.floor.message_id, chat.length - 2))}-{{lastMessageId}}`
       : (Number.isInteger(expected.floor?.message_id)
         ? `${Math.max(0, expected.floor.message_id - 2)}-{{lastMessageId}}`
         : (modules['cryptLord.afterNativeHost']?.retainedChatRange?.(expected.floor?.message_id) || '0-{{lastMessageId}}'));
-    const pageSig = `${Array.isArray(chat) ? chat.length : ''}|${JSON.stringify(await host.getChatMessages(range, { include_swipes: true }))}`;
+    const pageSig = await chatPageSignature(host, range);
     const next = workingData(expected, working);
     const store = await contract.waitGlobalInitialized('cryptLord.stateStore', { timeoutMs: 10000 });
     const result = await store.previewAssistantData(next, expected.floor.data, valid), prepared = result.worldSettlement;
     await verify(expected, guard, token);
-    let freshChat = null;
-    try { freshChat = after?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat || globalThis.SillyTavern?.getContext?.()?.chat; } catch {}
-    const freshSig = `${Array.isArray(freshChat) ? freshChat.length : ''}|${JSON.stringify(await host.getChatMessages(range, { include_swipes: true }))}`;
+    const freshSig = await chatPageSignature(host, range);
     if (pageSig !== freshSig)
       throw Error('联动预览来源消息页已变化，请重新读取');
     if (result.dynamicPrepared && result.dynamicService?.assertLoaded)
@@ -227,9 +230,7 @@
         await verify(expected, guard, token);
         if (source) {
           const host = await contract.waitGlobalInitialized('cryptLord.hostApi', { timeoutMs: 10000 });
-          let commitChat = null;
-          try { commitChat = after?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat || globalThis.SillyTavern?.getContext?.()?.chat; } catch {}
-          const commitSig = `${Array.isArray(commitChat) ? commitChat.length : ''}|${JSON.stringify(await host.getChatMessages(source.range || '0-{{lastMessageId}}', { include_swipes: true }))}`;
+          const commitSig = await chatPageSignature(host, source.range || '0-{{lastMessageId}}');
           if (source.pageSig !== commitSig)
             throw Error('联动预览来源消息页已变化，请重新读取');
           check(guard, token);

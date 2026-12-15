@@ -102,5 +102,27 @@
     return Object.freeze({ cancelled });
   }
 
+  function clone(value) {
+    if (value === undefined) return undefined;
+    return typeof window.structuredClone === 'function' ? window.structuredClone(value) : JSON.parse(JSON.stringify(value));
+  }
+
+  function record(value) {
+    return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+  }
+
+  function same(left, right) {
+    if (Object.is(left, right)) return true;
+    if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
+    if (Array.isArray(left) || Array.isArray(right)) {
+      return Array.isArray(left) && Array.isArray(right) && left.length === right.length &&
+        left.every((item, index) => same(item, right[index]));
+    }
+    const keys = Object.keys(left);
+    return keys.length === Object.keys(right).length &&
+      keys.every(key => Object.hasOwn(right, key) && same(left[key], right[key]));
+  }
+
+  root.utils = Object.freeze({ clone, record, same });
   root.contract = Object.freeze({ initializeGlobal, waitGlobalInitialized, releaseGlobal, cancelWaiters, reset });
 })();

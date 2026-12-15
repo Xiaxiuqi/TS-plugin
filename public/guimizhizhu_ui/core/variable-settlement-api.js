@@ -48,14 +48,10 @@
     retryLimit: 3,
   });
 
-  function clone(value) {
-    if (value === undefined) return undefined;
-    return typeof window.structuredClone === 'function' ? window.structuredClone(value) : JSON.parse(JSON.stringify(value));
-  }
-
-  function record(value) {
-    return Boolean(value && typeof value === 'object' && !Array.isArray(value));
-  }
+  const clone = value => root.utils?.clone ? root.utils.clone(value)
+    : (value === undefined ? undefined : (typeof window.structuredClone === 'function' ? window.structuredClone(value) : JSON.parse(JSON.stringify(value))));
+  const record = value => root.utils?.record ? root.utils.record(value)
+    : Boolean(value && typeof value === 'object' && !Array.isArray(value));
 
   function normalizeSettings(value) {
     if (value !== undefined && !record(value)) throw new Error('独立 API 配置格式无效，请检查脚本设置。');
@@ -301,8 +297,8 @@
   }
   function getChatArray() {
     try {
-      return modules['cryptLord.afterNativeHost']?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat
-        || globalThis.SillyTavern?.getContext?.()?.chat;
+      return modules['cryptLord.afterNativeHost']?.getChatArray?.()
+        || globalThis.SillyTavern?.getContext?.()?.chat || null;
     } catch { return null; }
   }
   function floorReadRange(messageId) {

@@ -35,10 +35,8 @@
     return merged;
   }
 
-  function clone(value) {
-    if (value === undefined) return undefined;
-    return typeof window.structuredClone === 'function' ? window.structuredClone(value) : JSON.parse(JSON.stringify(value));
-  }
+  const clone = value => root.utils?.clone ? root.utils.clone(value)
+    : (value === undefined ? undefined : (typeof window.structuredClone === 'function' ? window.structuredClone(value) : JSON.parse(JSON.stringify(value))));
 
   function cleanData(value) {
     const data = clone(value || {});
@@ -256,8 +254,8 @@
 
   function getChatArray() {
     try {
-      return modules['cryptLord.afterNativeHost']?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat
-        || globalThis.SillyTavern?.getContext?.()?.chat;
+      return modules['cryptLord.afterNativeHost']?.getChatArray?.()
+        || globalThis.SillyTavern?.getContext?.()?.chat || null;
     } catch { return null; }
   }
   function tailChatRange(messageId = null, span = 2) {
