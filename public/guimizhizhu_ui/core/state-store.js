@@ -350,7 +350,10 @@
     // Settlement reads the floor count and the last user/assistant pair; hide/unhide and other metadata
     // on older floors are not content changes.
     const pick = row => row && typeof row === 'object'
-      ? [row.message_id, row.role, row.message, row.swipe_id ?? null, row.swipes ?? null, ownedData(row.data)] : row;
+      ? (options.allowExternalFormat
+        ? [row.message_id, row.role, row.swipe_id ?? null]
+        : [row.message_id, row.role, row.message, row.swipe_id ?? null, row.swipes ?? null, ownedData(row.data)])
+      : row;
     const sourceKey = rows => JSON.stringify([(rows || []).length, ...(rows || []).slice(-2).map(pick)]);
     if (!options.preserveData && !options.npcOnly && !options.itemOnly && !options.skipDynamicStatus) {
       const guard = modules['cryptLord.dynamicStatus']?.createGuard?.(options.guard);
@@ -392,7 +395,13 @@
     if (options.guard && !options.guard()) throw new DOMException('楼层保存已取消', 'AbortError');
     guardDynamicSource(result, options.guard);
     const dataToSave = preserveExternalData(next, current?.data);
-    await hostApi.setChatMessages([{ message_id: messageId, message: String(message), data: dataToSave }], { refresh: 'affected' });
+    let messageToSave = String(message);
+    if (options.allowExternalFormat && current && typeof current.message === 'string' && current.message !== target.message) {
+      const patch = modules['cryptLord.variablePatch'];
+      const updateTag = patch?.updateTag?.(messageToSave) || '';
+      messageToSave = updateTag && patch?.embedUpdate ? patch.embedUpdate(current.message, updateTag) : current.message;
+    }
+    await hostApi.setChatMessages([{ message_id: messageId, message: messageToSave, data: dataToSave }], { refresh: 'affected' });
     notifyCollectionGrowth(messageId);
     return clone(dataToSave);
   }

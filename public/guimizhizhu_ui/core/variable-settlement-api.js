@@ -14,7 +14,29 @@
   const SETTINGS_KEY = 'cryptLord.variableSettlement';
   let queue = Promise.resolve(), disposed = false, epoch = 0;
   const results = new WeakMap(), settingsProofs = new WeakMap(), floorProofs = new WeakMap(), subscriptions = [];
+  const activeGenerations = new Map();
   const after = modules['cryptLord.afterNativeHost'];
+  const stContext = () => window.SillyTavern?.getContext?.() || null;
+
+  function syncSendButton() {
+    const ctx = stContext();
+    if (!ctx) return;
+    if (activeGenerations.size > 0) {
+      ctx.deactivateSendButtons?.();
+      return;
+    }
+    if (!modules['cryptLord.nativeFloor']?.hasActiveTurn?.()) ctx.activateSendButtons?.();
+  }
+
+  function stopGeneration(generationId) {
+    const runState = activeGenerations.get(generationId);
+    if (!runState || runState.stopped) return false;
+    runState.stopped = true;
+    if (typeof window.stopGenerationById === 'function') {
+      try { window.stopGenerationById(generationId); } catch { /* Best-effort cancellation. */ }
+    }
+    return true;
+  }
   const DEFAULTS = Object.freeze({
     enabled: true,
     streamingEnabled: false,
@@ -463,66 +485,79 @@
     };
     if (settings.useCustomApi) config.custom_api = { apiurl: settings.apiUrl, key: settings.apiKey, model: settings.model, source: 'openai' };
 
+    const generationId = `cryptLord-var-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const runState = { stopped: false };
+    activeGenerations.set(generationId, runState);
+    syncSendButton();
     let lastError = null;
-    for (let attempt = 0; attempt <= settings.retryLimit; attempt += 1) {
-      try {
-        await beforeRequest(attempt);
-        const response = responseText(await host.generateRaw(config));
-        current();
-        if (!response.trim()) throw new Error('变量副 API 返回空内容。');
-        const [patch, contextConfig] = await Promise.all([
-          contract.waitGlobalInitialized(VARIABLE_PATCH_KEY, { timeoutMs: 10000 }),
-          contract.waitGlobalInitialized(CONTEXT_CONFIG_KEY, { timeoutMs: 10000 }),
-        ]);
-        const latestPolicy = await contextConfig.readConfig();
-        current();
-        const controls = patch.controlText(response);
-        const policy = { ...latestPolicy, lockedFields: [...new Set([
-          ...(requestPolicy?.lockedFields || []), ...(latestPolicy.lockedFields || []),
-        ])] };
-        const result = patch.apply(controls, previousData, {
-          allowBare: true,
-          shouldApply: entry => !contextConfig.affectsLocked(policy, entry.path, previousData, entry.command),
-        });
-        if (!patch.commands(controls, { allowBare: true }).length) {
-          const matched = [...controls.matchAll(/<JSONPatch\b[^>]*>([\s\S]*?)<\/JSONPatch>/gi)].at(-1);
-          let empty = false;
-          try {
-            const value = JSON.parse((matched?.[1] || controls).trim().replace(/,\s*([}\]])/g, '$1'));
-            empty = ['stat_data', 'npc_data', 'world_data'].every(domain => Array.isArray(value?.[domain]) && !value[domain].length);
-          } catch { /* A malformed response is not a valid empty settlement. */ }
-          if (empty) {
-            const output = receipt({ skipped: true, reason: 'empty-patch', data: clone(previousData), response, applied: 0, attempts: attempt + 1 },
-              provenance);
-            await assertResult(output, guard); return output;
+    try {
+      for (let attempt = 0; attempt <= settings.retryLimit; attempt += 1) {
+        try {
+          if (runState.stopped) throw new DOMException('变量请求已终止', 'AbortError');
+          await beforeRequest(attempt);
+          if (runState.stopped) throw new DOMException('变量请求已终止', 'AbortError');
+          const response = responseText(await host.generateRaw({ ...config, generation_id: generationId }));
+          if (runState.stopped) throw new DOMException('变量请求已终止', 'AbortError');
+          current();
+          if (!response.trim()) throw new Error('变量副 API 返回空内容。');
+          const [patch, contextConfig] = await Promise.all([
+            contract.waitGlobalInitialized(VARIABLE_PATCH_KEY, { timeoutMs: 10000 }),
+            contract.waitGlobalInitialized(CONTEXT_CONFIG_KEY, { timeoutMs: 10000 }),
+          ]);
+          const latestPolicy = await contextConfig.readConfig();
+          current();
+          const controls = patch.controlText(response);
+          const policy = { ...latestPolicy, lockedFields: [...new Set([
+            ...(requestPolicy?.lockedFields || []), ...(latestPolicy.lockedFields || []),
+          ])] };
+          const result = patch.apply(controls, previousData, {
+            allowBare: true,
+            shouldApply: entry => !contextConfig.affectsLocked(policy, entry.path, previousData, entry.command),
+          });
+          if (!patch.commands(controls, { allowBare: true }).length) {
+            const matched = [...controls.matchAll(/<JSONPatch\b[^>]*>([\s\S]*?)<\/JSONPatch>/gi)].at(-1);
+            let empty = false;
+            try {
+              const value = JSON.parse((matched?.[1] || controls).trim().replace(/,\s*([}\]])/g, '$1'));
+              empty = ['stat_data', 'npc_data', 'world_data'].every(domain => Array.isArray(value?.[domain]) && !value[domain].length);
+            } catch { /* A malformed response is not a valid empty settlement. */ }
+            if (empty) {
+              const output = receipt({ skipped: true, reason: 'empty-patch', data: clone(previousData), response, applied: 0, attempts: attempt + 1 },
+                provenance);
+              await assertResult(output, guard); return output;
+            }
+            throw new Error(`${purpose || '变量请求'}未返回可识别的 UpdateVariable JSONPatch。`);
           }
-          throw new Error(`${purpose || '变量请求'}未返回可识别的 UpdateVariable JSONPatch。`);
+          if (!result.applied) {
+            const locked = result.rejected.map(entry => entry.path).filter(Boolean);
+            if (locked.length) throw new Error(`${purpose || '变量请求'}尝试修改已锁定字段：${locked.join('、')}`);
+            throw new Error(`${purpose || '变量请求'}未返回可应用的 UpdateVariable JSONPatch。`);
+          }
+          const output = receipt({ skipped: false, data: result.data, response, applied: result.applied, rejected: result.rejected, attempts: attempt + 1 },
+            provenance);
+          await assertResult(output, guard); return output;
+        } catch (error) {
+          if (runState.stopped || error?.name === 'AbortError') throw new DOMException('变量请求已终止', 'AbortError');
+          current();
+          const latest = await snapshot(host, guard);
+          if (!same(latest.revision, captured.revision)) throw Error('变量结算设置已变化，未重试旧请求');
+          const latestTemplate = await originalVariableTemplate(host, templateName, guard);
+          current();
+          if (!same(latestTemplate.revision, template.revision)) throw Error('变量模板来源已变化，未重试旧请求');
+          if (modules[CONTEXT_CONFIG_KEY] !== policyService || !same(policySnapshot, await policyService.readConfig()))
+            throw Error('变量可见性或锁定设置已变化，未重试旧请求');
+          current();
+          let text = String(error?.message || error);
+          for (const secret of [settings.apiKey, settings.apiUrl].filter(Boolean)) text = text.split(secret).join('[已隐藏]');
+          lastError = new Error(text);
+          if (attempt < settings.retryLimit) await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 500));
         }
-        if (!result.applied) {
-          const locked = result.rejected.map(entry => entry.path).filter(Boolean);
-          if (locked.length) throw new Error(`${purpose || '变量请求'}尝试修改已锁定字段：${locked.join('、')}`);
-          throw new Error(`${purpose || '变量请求'}未返回可应用的 UpdateVariable JSONPatch。`);
-        }
-        const output = receipt({ skipped: false, data: result.data, response, applied: result.applied, rejected: result.rejected, attempts: attempt + 1 },
-          provenance);
-        await assertResult(output, guard); return output;
-      } catch (error) {
-        current();
-        const latest = await snapshot(host, guard);
-        if (!same(latest.revision, captured.revision)) throw Error('变量结算设置已变化，未重试旧请求');
-        const latestTemplate = await originalVariableTemplate(host, templateName, guard);
-        current();
-        if (!same(latestTemplate.revision, template.revision)) throw Error('变量模板来源已变化，未重试旧请求');
-        if (modules[CONTEXT_CONFIG_KEY] !== policyService || !same(policySnapshot, await policyService.readConfig()))
-          throw Error('变量可见性或锁定设置已变化，未重试旧请求');
-        current();
-        let text = String(error?.message || error);
-        for (const secret of [settings.apiKey, settings.apiUrl].filter(Boolean)) text = text.split(secret).join('[已隐藏]');
-        lastError = new Error(text);
-        if (attempt < settings.retryLimit) await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 500));
       }
+      throw lastError || new Error(`${purpose || '变量请求'}失败。`);
+    } finally {
+      activeGenerations.delete(generationId);
+      syncSendButton();
     }
-    throw lastError || new Error(`${purpose || '变量请求'}失败。`);
   }
 
   async function settle({ previousData, userText, narrativeText, guard }) {
@@ -637,11 +672,20 @@
     readFloorSource,
     assertFloorSource,
     assertResult,
-    dispose() { disposed = true; epoch++; subscriptions.splice(0).forEach(item => item.stop());
+    dispose() { disposed = true; epoch++;
+      for (const id of [...activeGenerations.keys()]) stopGeneration(id);
+      activeGenerations.clear(); syncSendButton();
+      subscriptions.splice(0).forEach(item => item.stop());
       try { contract.releaseGlobal(KEY, api); } catch { /* Loader owns final cleanup. */ } if (modules[KEY] === api) delete modules[KEY]; return true; },
   });
   modules[KEY] = api;
-  const chat = after?.tavernEvents()?.CHAT_CHANGED;
-  if (chat) subscriptions.push(after.bindEvent(chat, () => { epoch++; }));
+  const events = after?.tavernEvents?.();
+  if (events?.CHAT_CHANGED) subscriptions.push(after.bindEvent(events.CHAT_CHANGED, () => { epoch++; }));
+  if (events?.GENERATION_STOPPED) {
+    subscriptions.push(after.bindEvent(events.GENERATION_STOPPED, generationId => {
+      if (generationId) { stopGeneration(generationId); return; }
+      for (const id of [...activeGenerations.keys()]) stopGeneration(id);
+    }));
+  }
   contract.initializeGlobal(KEY, api);
 })();

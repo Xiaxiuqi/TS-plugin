@@ -129,9 +129,9 @@
     };
   }
 
-  function floorFingerprint(list) {
+  function floorStructureFingerprint(list) {
     return JSON.stringify([list.length,
-      ...list.slice(-2).map(row => [row?.message_id, row?.role, row?.message, row?.swipe_id ?? null, ownedData(row?.data)])]);
+      ...list.slice(-2).map(row => [row?.message_id, row?.role, row?.swipe_id ?? null])]);
   }
 
   function hasNativeState(message) {
@@ -170,16 +170,16 @@
     }
     // Only the floor count and the last user/assistant pair feed this settlement; metadata on older
     // floors (is_hidden, extra) and third-party extension keys in data change freely while extensions run.
-    const source = floorFingerprint(floors);
+    const source = floorStructureFingerprint(floors);
     let abortReason = '';
     const beforeWrite = async () => {
       if (!valid()) { abortReason = 'context'; throw new DOMException('原生生成来源已变化', 'AbortError'); }
       const latest = await snapshotFloors();
-      if (floorFingerprint(latest) !== source || !valid()) {
-        const [beforeLength, ...before] = JSON.parse(source), [nowLength, ...now] = JSON.parse(floorFingerprint(latest));
+      if (floorStructureFingerprint(latest) !== source || !valid()) {
+        const [beforeLength, ...before] = JSON.parse(source), [nowLength, ...now] = JSON.parse(floorStructureFingerprint(latest));
         const changed = beforeLength !== nowLength ? `length ${beforeLength}->${nowLength}` :
           before.flatMap((row, i) => row.map((v, k) => JSON.stringify(v) !== JSON.stringify(now[i]?.[k])
-            ? `${i ? 'assistant' : 'user'}:${['id', 'role', 'message', 'swipe', 'data'][k]}` : '').filter(Boolean)).join(',');
+            ? `${i ? 'assistant' : 'user'}:${['id', 'role', 'swipe'][k]}` : '').filter(Boolean)).join(',');
         debugEvent('refusal', 'native-source-changed', `messageId=${id}; ${changed}`, 'warn');
         // A shrinking chat means the host deleted this floor (regenerate/swipe/delete); no warning needed.
         abortReason = nowLength < beforeLength ? 'removed' : 'source';
@@ -774,9 +774,9 @@
       if (!isTransactionValid(txn)) return false;
       txn.responseCommitted = true;
       rememberProcessedNativeAssistant(assistantMessageId);
-      const committedSource = floorFingerprint(await snapshotFloors());
+      const committedSource = floorStructureFingerprint(await snapshotFloors());
       const beforeWrite = async () => {
-        if (!isTransactionValid(txn) || floorFingerprint(await snapshotFloors()) !== committedSource || !isTransactionValid(txn))
+        if (!isTransactionValid(txn) || floorStructureFingerprint(await snapshotFloors()) !== committedSource || !isTransactionValid(txn))
           throw new DOMException('正文来源已变化，停止结算', 'AbortError');
       };
       try {

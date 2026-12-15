@@ -317,6 +317,7 @@
     const clues = modules['cryptLord.currentClues'];
     const clueTurn = Object.hasOwn(transaction, 'clueTurn') ? transaction.clueTurn : clues?.nativeTicket();
     const clueGuard = clueTurn || (clues ? { epoch: clues.status().epoch } : null);
+    const preSettleMessage = (await stateStore.readMessage(transaction.assistantMessageId))?.message;
     const previousData = await stateStore.readAssistantData(transaction.userMessageId);
     check();
     // Native floors are the only variable source of truth. Apply the original
@@ -396,7 +397,10 @@
     const target = await stateStore.readMessage(transaction.assistantMessageId);
     check();
     await transaction.beforeWrite?.();
-    const messageWithClues = clues ? clues.embed(transaction.floorText ?? target.message, finalText) : String(transaction.floorText ?? target.message ?? '');
+    const baseMessage = target.message !== undefined && target.message !== preSettleMessage
+      ? String(target.message)
+      : String(transaction.floorText ?? target.message ?? '');
+    const messageWithClues = clues ? clues.embed(baseMessage, finalText) : baseMessage;
     const messageToSave = variablePatch.embedUpdate(
       messageWithClues,
       assistantData.cryptLord.lastUpdateVariable || settlementUpdate || finalText,
@@ -419,7 +423,7 @@
       transaction.assistantMessageId,
       messageToSave,
       assistantData,
-      { ...dynamicOptions, variablePrepared, guard: () => {
+      { ...dynamicOptions, allowExternalFormat: true, variablePrepared, guard: () => {
         check();
         if (theaterResult?.applied) {
           if (modules['cryptLord.theaterActions'] !== theaterService) throw Error('剧场结算服务已卸载，未写入旧费用');

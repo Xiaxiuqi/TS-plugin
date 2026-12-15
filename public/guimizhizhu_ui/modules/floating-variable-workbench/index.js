@@ -16,8 +16,9 @@
   const view = () => doc().defaultView || window;
   const service = () => modules[STATE_KEY];
   const panelField = name => state.panel.querySelector(`[data-variable-${name}]`);
-  const active = token => !state.disposed && modules[KEY] === api && modules['cryptLord.afterNativeHost'] === host &&
-    state.token === token && state.panel?.dataset.open === 'true' && doc() === state.panel.ownerDocument;
+  const alive = () => !state.disposed && modules[KEY] === api && modules['cryptLord.afterNativeHost'] === host &&
+    Boolean(state.panel) && doc() === state.panel.ownerDocument;
+  const active = token => alive() && state.token === token && state.panel?.dataset.open === 'true';
   const blocked = () => state.busy || state.stale || !state.loaded?.editable;
   const idFor = (domain, parts) => `${domain}:${service().pointer(parts)}`;
   function element(tag, className, text) {
@@ -241,20 +242,22 @@
     } catch (error) { if (active(token)) { state.stale = true; message(`读取失败：${error.message}`); } return false; }
     finally { if (active(token)) { state.busy = false; controls(); } }
   }
-  async function operation(action, complete) {
+  async function operation(action, complete, options = {}) {
     if (blocked()) return false;
-    const token = state.token; state.busy = true; controls();
+    const token = state.token;
+    const check = options.allowClosed ? alive : () => active(token);
+    state.busy = true; controls();
     try {
-      const result = await action(() => active(token));
-      if (!active(token)) return false;
+      const result = await action(check);
+      if (!check()) return false;
       complete(result); return true;
     } catch (error) {
-      if (active(token)) {
+      if (check()) {
         if (error.requiresReload || /变化|重新读取/.test(error.message)) state.stale = true;
         message(`操作失败：${error.message}${error.requiresReload ? '，草稿已保留，请重新读取。' : ''}`);
       }
       return false;
-    } finally { if (active(token)) { state.busy = false; controls(); } }
+    } finally { if (check()) { state.busy = false; controls(); } }
   }
   function accepted(result) {
     if (result.cancelled) { message('已取消，变量草稿已保留。'); return; }
@@ -292,7 +295,7 @@
     if (state.panel?.dataset.open !== 'true' && !await open()) return false;
     if (state.disposed || blocked()) return false;
     if (dirty() && !view().confirm('重新结算将替换本回合变量及未保存草稿，继续？')) return false;
-    return operation(guard => service().retry(state.loaded, guard), accepted);
+    return operation(guard => service().retry(state.loaded, guard), accepted, { allowClosed: true });
   }
   function notifyUpdate(detail = {}) {
     const changed = Array.isArray(detail.changedPaths) ? detail.changedPaths : Object.entries(service().changes(detail.beforeData || {}, detail.afterData || {}))
