@@ -451,9 +451,12 @@
     owned();
     return content ? { role: 'system', position: 'in_chat', depth: 4, should_scan: true, content } : null;
   }
+  function clearInjection() {
+    const current = injection; injection = null; current?.uninject();
+  }
   function reset() {
     epoch++;
-    const current = injection; injection = null; current?.uninject();
+    clearInjection();
   }
   function source(messages, type) {
     if (!Array.isArray(messages)) throw Error('动态状态来源楼层不可读取');
@@ -497,7 +500,7 @@
     if (!events?.GENERATION_AFTER_COMMANDS || !events.CHAT_CHANGED || !events.GENERATION_STOPPED || !events.GENERATION_ENDED) return;
     try {
       for (const [name, handler] of [[events.GENERATION_AFTER_COMMANDS, beforeGeneration],
-        [events.CHAT_CHANGED, reset], [events.GENERATION_STOPPED, reset], [events.GENERATION_ENDED, reset]]) {
+        [events.CHAT_CHANGED, reset], [events.GENERATION_STOPPED, reset], [events.GENERATION_ENDED, clearInjection]]) {
         const subscription = after.bindEvent(name, handler);
         if (!subscription?.stop) throw Error('动态状态原生事件绑定失败');
         subscriptions.push(subscription);
