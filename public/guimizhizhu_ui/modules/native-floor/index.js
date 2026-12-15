@@ -326,8 +326,8 @@
     let range = '0-{{lastMessageId}}';
     try {
       const chat = afterNative.getHost()?.window?.SillyTavern?.getContext?.()?.chat || window.SillyTavern?.getContext?.()?.chat;
-      if (Array.isArray(chat) && chat.length > 6) {
-        range = `${chat.length - 6}-{{lastMessageId}}`;
+      if (Array.isArray(chat) && chat.length > 3) {
+        range = `${chat.length - 3}-{{lastMessageId}}`;
       }
     } catch { /* fallback to full range */ }
     const list = await hostApi.getChatMessages(range);

@@ -69,10 +69,26 @@
     return options;
   }
 
-  const canonical = value => Object.prototype.toString.call(value) === '[object RegExp]'
-    ? { regexp: value.source, flags: value.flags } : Array.isArray(value) ? value.map(canonical) : record(value)
-    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
-  const same = (left, right) => JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
+  function same(left, right) {
+    if (Object.is(left, right)) return true;
+    if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') return false;
+    const tagL = Object.prototype.toString.call(left), tagR = Object.prototype.toString.call(right);
+    if (tagL !== tagR) return false;
+    if (tagL === '[object Date]') return left.toISOString() === right.toISOString();
+    if (tagL === '[object RegExp]') return left.source === right.source && left.flags === right.flags;
+    if (Array.isArray(left)) {
+      if (left.length !== right.length) return false;
+      for (let i = 0; i < left.length; i += 1) if (!same(left[i], right[i])) return false;
+      return true;
+    }
+    const keysL = Object.keys(left).filter(k => left[k] !== undefined);
+    const keysR = Object.keys(right).filter(k => right[k] !== undefined);
+    if (keysL.length !== keysR.length) return false;
+    for (const k of keysL) {
+      if (!Object.hasOwn(right, k) || !same(left[k], right[k])) return false;
+    }
+    return true;
+  }
   function check(guard) {
     if (disposed || modules[KEY] !== api || guard && !guard()) throw new Error('独立 API 操作已取消。');
   }
@@ -199,17 +215,21 @@
     const books = [...new Set([...(binding?.additional || []), '2历史孔隙']
       .filter(book => book && book !== primary)), primary];
     const selected = new Map(), revision = { binding, books: [] };
-    for (const book of books) {
-      check(guard);
-      let rows;
-      try { rows = await host.getWorldbook(book); }
-      catch (error) {
+    const loadedBooks = await Promise.all(books.map(async book => {
+      try {
+        const rows = await host.getWorldbook(book);
+        return { book, rows };
+      } catch (error) {
         if (book !== primary && /世界书.*(?:不存在|未找到)|未能找到世界书|(?:worldbook|lorebook).*?(?:not found|does not exist)/i.test(String(error?.message || error))) {
-          revision.books.push({ book, missing: true }); continue;
+          return { book, missing: true };
         }
-        else throw error;
+        throw error;
       }
-      check(guard);
+    }));
+    check(guard);
+    for (const item of loadedBooks) {
+      if (item.missing) { revision.books.push({ book: item.book, missing: true }); continue; }
+      const { book, rows } = item;
       if (!Array.isArray(rows)) throw Error('变量提示词世界书读取失败');
       const relevant = rows.filter(entry => {
         const title = String(entry?.name ?? entry?.comment ?? '');

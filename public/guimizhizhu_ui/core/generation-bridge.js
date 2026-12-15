@@ -322,7 +322,7 @@
     // Native floors are the only variable source of truth. Apply the original
     // UpdateVariable JSONPatch directly instead of depending on an external MVU parser.
     const parsed = variablePatch.apply(finalText, previousData);
-    let assistantData = clone(parsed.applied ? parsed.data : previousData);
+    let assistantData = parsed.applied ? parsed.data : clone(previousData);
     let settlementUpdate = '';
     let variablePrepared = null;
 
