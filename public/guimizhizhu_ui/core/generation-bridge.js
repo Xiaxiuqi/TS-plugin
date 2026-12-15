@@ -396,8 +396,11 @@
     const target = await stateStore.readMessage(transaction.assistantMessageId);
     check();
     await transaction.beforeWrite?.();
-    const messageWithUpdate = variablePatch.embedUpdate(transaction.floorText ?? target.message, settlementUpdate || finalText);
-    const messageToSave = clues ? clues.embed(messageWithUpdate, finalText) : messageWithUpdate;
+    const messageWithClues = clues ? clues.embed(transaction.floorText ?? target.message, finalText) : String(transaction.floorText ?? target.message ?? '');
+    const messageToSave = variablePatch.embedUpdate(
+      messageWithClues,
+      assistantData.cryptLord.lastUpdateVariable || settlementUpdate || finalText,
+    );
     const inspector = modules['cryptLord.responseInspector'];
     if (inspector) {
       // Keep only the secondary model's displayed reasoning on its own native floor.
