@@ -1,6 +1,8 @@
 (() => {
   'use strict';
   const KEY = 'cryptLord.originalPlotGuide';
+  const CONFIG_KEY = 'cryptLord.originalPlotGuideConfig.v1';
+  const DEFAULT_CONFIG = Object.freeze({ windowMode: false, lookbackDays: 1, lookaheadDays: 3 });
   const root = (window.cryptLord = window.cryptLord || {});
   const contract = root.contract;
   const modules = (root.__stage1Modules = root.__stage1Modules || Object.create(null));
@@ -9,6 +11,31 @@
   let disposed = false, epoch = 0, generating = false;
   const subscriptions = [];
   const clone = value => structuredClone(value);
+  function hostStorage() {
+    try { return (modules['cryptLord.afterNativeHost']?.getHost?.()?.window || window).localStorage || null; }
+    catch { return null; }
+  }
+  function normalizeConfig(raw) {
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const clamp = (v, min, max, fallback) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.floor(n))) : fallback;
+    };
+    return {
+      windowMode: Boolean(src.windowMode),
+      lookbackDays: clamp(src.lookbackDays, 0, 10, DEFAULT_CONFIG.lookbackDays),
+      lookaheadDays: clamp(src.lookaheadDays, 1, 30, DEFAULT_CONFIG.lookaheadDays),
+    };
+  }
+  function getConfig() {
+    try { return normalizeConfig(JSON.parse(hostStorage()?.getItem(CONFIG_KEY) || 'null')); }
+    catch { return { ...DEFAULT_CONFIG }; }
+  }
+  function setConfig(next) {
+    const normalized = normalizeConfig({ ...getConfig(), ...(next && typeof next === 'object' ? next : {}) });
+    try { hostStorage()?.setItem(CONFIG_KEY, JSON.stringify(normalized)); } catch { /* Optional storage. */ }
+    return normalized;
+  }
   function canonical(value) {
     if (Object.prototype.toString.call(value) === '[object Date]') return { date: value.toISOString() };
     if (Object.prototype.toString.call(value) === '[object RegExp]') return { source: value.source, flags: value.flags };
@@ -54,6 +81,16 @@
     return year * 10000 + month * 100 + day;
   }
 
+  function shiftDateValue(dateVal, deltaDays) {
+    const year = Math.floor(dateVal / 10000);
+    const month = Math.floor((dateVal % 10000) / 100);
+    const day = dateVal % 100;
+    const base = new Date(0);
+    base.setUTCFullYear(year, month - 1, day + deltaDays);
+    base.setUTCHours(0, 0, 0, 0);
+    return dateValue(base.getUTCFullYear(), base.getUTCMonth() + 1, base.getUTCDate());
+  }
+
   function parseCurrentDate(value) {
     const match = String(value || '').match(/(\d+)年(\d+)月(\d+)日/);
     if (!match) return null;
@@ -62,7 +99,12 @@
   }
 
   function parseEntryDateRange(name) {
-    return originalDateRules._parseEntryDateRange(String(name || ''));
+    let normalized = String(name || '').trim();
+    if (normalized.includes('|')) normalized = normalized.split('|')[0].trim();
+    normalized = normalized
+      .replace(/^[\[\【]\s*/, '').replace(/\s*[\]\】].*$/, '')
+      .replace(/(\d{3,4})[-/](\d{1,2})[-/](\d{1,2})/g, (_, y, m, d) => `${Number(y)}年${Number(m)}月${Number(d)}日`);
+    return originalDateRules._parseEntryDateRange(normalized);
   }
 
   // BEGIN ORIGINAL PLOT DATE
@@ -221,7 +263,7 @@ _parseEntryDateRange(entryName) {
     for (const item of Array.isArray(entries) ? entries : []) {
       const name = item?.name || item?.comment || '', content = String(item?.content || '').trim();
       if (!content) continue;
-      const range = (name.includes('年') || name.includes('月')) ? parseEntryDateRange(name) : null;
+      const range = (name.includes('年') || name.includes('月') || /\d{3,4}[-/]\d{1,2}/.test(name)) ? parseEntryDateRange(name) : null;
       if (range) list.push({ name, content, start: range.start, end: range.end, order: order(item) });
       else if (item?.strategy?.type === 'constant' || item?.constant === true) constants.push({ content, order: order(item) });
     }
@@ -253,11 +295,52 @@ _parseEntryDateRange(entryName) {
     const date = parseCurrentDate(era);
     if (date === null) return null;
     const books = bookNames(await cardBookNames(host));
+    const cfg = getConfig();
     const parts = [];
-    for (const book of books) {
-      const parsed = await datedEntries(host, book);
-      const hits = parsed.list.filter(item => date >= item.start && date <= item.end).map(item => item.content);
-      if (hits.length) parts.push([...parsed.head, ...hits, ...parsed.tail].join('\n\n'));
+    if (!cfg.windowMode) {
+      for (const book of books) {
+        const parsed = await datedEntries(host, book);
+        const hits = parsed.list.filter(item => date >= item.start && date <= item.end).map(item => item.content);
+        if (hits.length) parts.push([...parsed.head, ...hits, ...parsed.tail].join('\n\n'));
+      }
+    } else {
+      const lookbackStart = cfg.lookbackDays > 0 ? shiftDateValue(date, -cfg.lookbackDays) : null;
+      const lookaheadEnd = shiftDateValue(date, cfg.lookaheadDays);
+      for (const book of books) {
+        const parsed = await datedEntries(host, book);
+        const ongoing = [], recent = [], upcoming = [], seen = new Set();
+        for (const item of parsed.list) {
+          if (seen.has(item)) continue;
+          if (date >= item.start && date <= item.end) {
+            seen.add(item);
+            ongoing.push(item.content);
+          }
+        }
+        if (lookbackStart !== null) {
+          for (const item of parsed.list) {
+            if (seen.has(item)) continue;
+            if (item.end >= lookbackStart && item.end < date) {
+              seen.add(item);
+              recent.push(item.content);
+            }
+          }
+        }
+        for (const item of parsed.list) {
+          if (seen.has(item)) continue;
+          if (item.start > date && item.start <= lookaheadEnd) {
+            seen.add(item);
+            upcoming.push(item.content);
+          }
+        }
+        const sections = [];
+        if (recent.length) sections.push(`【近期已发生（过去 ${cfg.lookbackDays} 天内结束 · 余波与因果承接）】\n${recent.join('\n\n')}`);
+        if (ongoing.length) sections.push(`【当前正在进行 / 今日原著事件】\n${ongoing.join('\n\n')}`);
+        if (upcoming.length) sections.push(`【即将发生（未来 ${cfg.lookaheadDays} 天内 · 供提前规划日程与伏笔，切勿提前写成本日已发生）】\n${upcoming.join('\n\n')}`);
+        if (sections.length) {
+          const header = `[原著时间轴指引｜当前时间：${era}｜近期余波 ${cfg.lookbackDays} 天 / 提前预告 ${cfg.lookaheadDays} 天]`;
+          parts.push([...parsed.head, header, ...sections, ...parsed.tail].join('\n\n'));
+        }
+      }
     }
     if (!parts.length) return null;
     // 原书条目位于 @D0 system，这里保持同样位置。
@@ -282,7 +365,8 @@ _parseEntryDateRange(entryName) {
   }
 
   const api = Object.freeze({
-    status: () => ({ ready: !disposed, key: KEY, epoch, generating }),
+    status: () => ({ ready: !disposed, key: KEY, epoch, generating, config: getConfig() }),
+    getConfig, setConfig,
     parseCurrentDate, parseEntryDateRange, currentEra, search, lookup,
     dispose() {
       disposed = true;

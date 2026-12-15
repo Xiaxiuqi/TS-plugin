@@ -368,6 +368,57 @@
     trimActions.append(trimStatus);
     trimSection.append(trimActions);
     main.append(trimSection);
+    const plotGuide = modules['cryptLord.originalPlotGuide'];
+    const plotSection = node('section', 'crypt-lord-system-settings__section');
+    plotSection.append(node('h3', '', '原著剧情指引'));
+    const plotKey = 'cryptLord.originalPlotGuideConfig.v1';
+    const plotDefaults = { windowMode: false, lookbackDays: 1, lookaheadDays: 3 };
+    const readPlot = () => {
+      if (plotGuide?.getConfig) return plotGuide.getConfig();
+      try { return { ...plotDefaults, ...(JSON.parse(view().localStorage?.getItem(plotKey) || 'null') || {}) }; }
+      catch { return { ...plotDefaults }; }
+    };
+    const plotState = readPlot();
+    const plotStatus = node('span');
+    plotStatus.setAttribute('role', 'status');
+    const savePlot = (patch, msg) => {
+      const next = plotGuide?.setConfig ? plotGuide.setConfig(patch) : { ...readPlot(), ...patch };
+      Object.assign(plotState, next);
+      if (!plotGuide?.setConfig) {
+        try { view().localStorage?.setItem(plotKey, JSON.stringify(next)); } catch { /* Optional storage. */ }
+      }
+      plotStatus.textContent = msg;
+    };
+    const makePlotToggle = (key, label) => {
+      const row = node('label', 'crypt-lord-system-settings__field crypt-lord-system-settings__toggle');
+      const input = node('input'); input.type = 'checkbox'; input.checked = Boolean(plotState[key]);
+      input.addEventListener('change', () => savePlot({ [key]: input.checked }, `已保存：${label} = ${input.checked ? '开启' : '关闭'}`));
+      row.append(node('span', '', label), input);
+      return row;
+    };
+    const makePlotNumber = (key, label, min, max, fallback) => {
+      const row = node('label', 'crypt-lord-system-settings__field');
+      const input = node('input'); input.type = 'number'; input.min = String(min); input.max = String(max); input.step = '1';
+      input.value = String(plotState[key] ?? fallback);
+      input.addEventListener('change', () => {
+        const parsed = Number(input.value);
+        const clamped = Number.isFinite(parsed) ? Math.max(min, Math.min(max, Math.floor(parsed))) : fallback;
+        input.value = String(clamped);
+        savePlot({ [key]: clamped }, `已保存：${label} = ${clamped} 天`);
+      });
+      row.append(node('span', '', label), input);
+      return row;
+    };
+    plotStatus.textContent = '开启总开关后，按「近期余波 + 当下正在进行 + 即将发生提前预告」注入；长链进行中事件不会重复出现在即将发生中';
+    plotSection.append(
+      makePlotToggle('windowMode', '启用承上启下时间窗注入（余波 + 当下 + 提前预告）'),
+      makePlotNumber('lookbackDays', '近期余波天数（0~10 天）', 0, 10, 1),
+      makePlotNumber('lookaheadDays', '即将发生提前预告天数（1~30 天）', 1, 30, 3),
+    );
+    const plotActions = node('div', 'crypt-lord-system-settings__quality-actions');
+    plotActions.append(plotStatus);
+    plotSection.append(plotActions);
+    main.append(plotSection);
     const toggles = root.featureToggles;
     if (toggles?.groups) {
       const featureSection = node('section', 'crypt-lord-system-settings__section');
