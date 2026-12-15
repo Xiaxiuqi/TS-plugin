@@ -135,7 +135,7 @@
       for (const item of result.entries) {
         const row = element('article', 'crypt-lord-original-plot__entry');
         const heading = element('div', 'crypt-lord-original-plot__heading');
-        heading.append(element('strong', '', item.name), element('span', '', item.worldbook));
+        heading.append(element('strong', '', item.phaseLabel ? `【${item.phaseLabel}】${item.name}` : item.name), element('span', '', item.worldbook));
         row.append(heading, element('div', 'crypt-lord-original-plot__text', item.content));
         state.body.append(row);
       }

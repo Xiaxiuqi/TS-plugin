@@ -160,6 +160,43 @@ _parseEntryDateRange(entryName) {
     return data?.world_data?.当前时间纪元 || data?.stat_data?.当前时间纪元 || '';
   }
 
+  function classifyDatedEntries(items, date, cfg) {
+    if (!cfg?.windowMode) {
+      return {
+        recent: [],
+        ongoing: items.filter(item => date >= item.start && date <= item.end),
+        upcoming: [],
+      };
+    }
+    const lookbackStart = cfg.lookbackDays > 0 ? shiftDateValue(date, -cfg.lookbackDays) : null;
+    const lookaheadEnd = shiftDateValue(date, cfg.lookaheadDays);
+    const ongoing = [], recent = [], upcoming = [], seen = new Set();
+    for (const item of items) {
+      if (seen.has(item)) continue;
+      if (date >= item.start && date <= item.end) {
+        seen.add(item);
+        ongoing.push(item);
+      }
+    }
+    if (lookbackStart !== null) {
+      for (const item of items) {
+        if (seen.has(item)) continue;
+        if (item.end >= lookbackStart && item.end < date) {
+          seen.add(item);
+          recent.push(item);
+        }
+      }
+    }
+    for (const item of items) {
+      if (seen.has(item)) continue;
+      if (item.start > date && item.start <= lookaheadEnd) {
+        seen.add(item);
+        upcoming.push(item);
+      }
+    }
+    return { recent, ongoing, upcoming };
+  }
+
   async function search(era, host, options = {}) {
     const token = epoch, guard = scopedGuard(options.guard);
     check(host, guard, token);
@@ -177,18 +214,28 @@ _parseEntryDateRange(entryName) {
       }
       catch (error) { check(host, guard, token); return { book, failed: true, error: error.message }; }
     }));
+    const cfg = getConfig();
     const entries = [];
     const failed = [];
+    const orderOf = item => Number(item?.position?.order ?? item?.order) || 0;
     for (const result of results) {
       if (result.failed) { failed.push(result.book); continue; }
+      const dated = [];
       for (const item of Array.isArray(result.entries) ? result.entries : []) {
         if (!item || typeof item !== 'object') continue;
         const name = item.name || item.comment || '';
-        if (!name.includes('年') && !name.includes('月')) continue;
+        if (!name.includes('年') && !name.includes('月') && !/\d{3,4}[-/]\d{1,2}/.test(name)) continue;
         const range = parseEntryDateRange(name);
-        if (range && date >= range.start && date <= range.end) {
-          entries.push({ worldbook: result.book, name, content: String(item.content || '') });
-        }
+        if (range) dated.push({ worldbook: result.book, name, content: String(item.content || ''), start: range.start, end: range.end, order: orderOf(item) });
+      }
+      dated.sort((a, b) => a.order - b.order);
+      const { recent, ongoing, upcoming } = classifyDatedEntries(dated, date, cfg);
+      if (!cfg.windowMode) {
+        for (const row of ongoing) entries.push({ worldbook: row.worldbook, name: row.name, content: row.content });
+      } else {
+        for (const row of recent) entries.push({ worldbook: row.worldbook, name: row.name, content: row.content, phaseLabel: '近期余波' });
+        for (const row of ongoing) entries.push({ worldbook: row.worldbook, name: row.name, content: row.content, phaseLabel: '当前进行' });
+        for (const row of upcoming) entries.push({ worldbook: row.worldbook, name: row.name, content: row.content, phaseLabel: '即将发生' });
       }
     }
     check(host, guard, token);
@@ -300,42 +347,18 @@ _parseEntryDateRange(entryName) {
     if (!cfg.windowMode) {
       for (const book of books) {
         const parsed = await datedEntries(host, book);
-        const hits = parsed.list.filter(item => date >= item.start && date <= item.end).map(item => item.content);
+        const { ongoing } = classifyDatedEntries(parsed.list, date, cfg);
+        const hits = ongoing.map(item => item.content);
         if (hits.length) parts.push([...parsed.head, ...hits, ...parsed.tail].join('\n\n'));
       }
     } else {
-      const lookbackStart = cfg.lookbackDays > 0 ? shiftDateValue(date, -cfg.lookbackDays) : null;
-      const lookaheadEnd = shiftDateValue(date, cfg.lookaheadDays);
       for (const book of books) {
         const parsed = await datedEntries(host, book);
-        const ongoing = [], recent = [], upcoming = [], seen = new Set();
-        for (const item of parsed.list) {
-          if (seen.has(item)) continue;
-          if (date >= item.start && date <= item.end) {
-            seen.add(item);
-            ongoing.push(item.content);
-          }
-        }
-        if (lookbackStart !== null) {
-          for (const item of parsed.list) {
-            if (seen.has(item)) continue;
-            if (item.end >= lookbackStart && item.end < date) {
-              seen.add(item);
-              recent.push(item.content);
-            }
-          }
-        }
-        for (const item of parsed.list) {
-          if (seen.has(item)) continue;
-          if (item.start > date && item.start <= lookaheadEnd) {
-            seen.add(item);
-            upcoming.push(item.content);
-          }
-        }
+        const { recent, ongoing, upcoming } = classifyDatedEntries(parsed.list, date, cfg);
         const sections = [];
-        if (recent.length) sections.push(`【近期已发生（过去 ${cfg.lookbackDays} 天内结束 · 余波与因果承接）】\n${recent.join('\n\n')}`);
-        if (ongoing.length) sections.push(`【当前正在进行 / 今日原著事件】\n${ongoing.join('\n\n')}`);
-        if (upcoming.length) sections.push(`【即将发生（未来 ${cfg.lookaheadDays} 天内 · 供提前规划日程与伏笔，切勿提前写成本日已发生）】\n${upcoming.join('\n\n')}`);
+        if (recent.length) sections.push(`【近期已发生（过去 ${cfg.lookbackDays} 天内结束 · 余波与因果承接）】\n${recent.map(i => i.content).join('\n\n')}`);
+        if (ongoing.length) sections.push(`【当前正在进行 / 今日原著事件】\n${ongoing.map(i => i.content).join('\n\n')}`);
+        if (upcoming.length) sections.push(`【即将发生（未来 ${cfg.lookaheadDays} 天内 · 供提前规划日程与伏笔，切勿提前写成本日已发生）】\n${upcoming.map(i => i.content).join('\n\n')}`);
         if (sections.length) {
           const header = `[原著时间轴指引｜当前时间：${era}｜近期余波 ${cfg.lookbackDays} 天 / 提前预告 ${cfg.lookaheadDays} 天]`;
           parts.push([...parsed.head, header, ...sections, ...parsed.tail].join('\n\n'));
