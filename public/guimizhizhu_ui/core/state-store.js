@@ -40,6 +40,14 @@
 
   function cleanData(value) {
     const data = clone(value || {});
+    if (data?.stat_data && typeof data.stat_data === 'object' && !Array.isArray(data.stat_data)) {
+      delete data.stat_data['契灵'];
+    }
+    if (data?.npc_data && typeof data.npc_data === 'object' && !Array.isArray(data.npc_data)) {
+      for (const npc of Object.values(data.npc_data)) {
+        if (npc && typeof npc === 'object' && !Array.isArray(npc)) delete npc['契灵'];
+      }
+    }
     if (data?.world_data && typeof data.world_data === 'object' && !Array.isArray(data.world_data)) {
       delete data.world_data['星界之门'];
     }
