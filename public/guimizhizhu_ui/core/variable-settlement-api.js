@@ -15,6 +15,7 @@
   let queue = Promise.resolve(), disposed = false, epoch = 0;
   const results = new WeakMap(), settingsProofs = new WeakMap(), floorProofs = new WeakMap(), subscriptions = [];
   const activeGenerations = new Map();
+  let templateCache = null;
   const after = modules['cryptLord.afterNativeHost'];
   const stContext = () => window.SillyTavern?.getContext?.() || null;
 
@@ -32,10 +33,45 @@
     const runState = activeGenerations.get(generationId);
     if (!runState || runState.stopped) return false;
     runState.stopped = true;
+    try { runState.abortController?.abort(); } catch { /* Best-effort abort. */ }
     if (typeof window.stopGenerationById === 'function') {
       try { window.stopGenerationById(generationId); } catch { /* Best-effort cancellation. */ }
     }
     return true;
+  }
+
+  function buildChatCompletionsUrl(apiUrl) {
+    const base = String(apiUrl || '').trim().replace(/\/+$/, '');
+    if (!base) return '';
+    if (/\/chat\/completions$/i.test(base)) return base;
+    if (/\/v1$/i.test(base)) return `${base}/chat/completions`;
+    return `${base}/v1/chat/completions`;
+  }
+
+  async function requestCustomApiDirect(settings, messages, signal) {
+    const url = buildChatCompletionsUrl(settings.apiUrl);
+    if (!url) throw new Error('自定义 API 地址无效。');
+    const headers = { 'Content-Type': 'application/json' };
+    if (settings.apiKey) headers.Authorization = `Bearer ${settings.apiKey}`;
+    const response = await globalThis.fetch(url, {
+      method: 'POST',
+      headers,
+      signal,
+      body: JSON.stringify({
+        model: settings.model,
+        messages: messages.map(m => ({ role: m.role, content: String(m.content || '') })),
+        stream: false,
+      }),
+    });
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      throw new Error(`HTTP ${response.status}${errText ? `: ${errText.slice(0, 200)}` : ''}`);
+    }
+    const payload = await response.json();
+    const content = payload?.choices?.[0]?.message?.content;
+    if (typeof content === 'string') return content;
+    if (Array.isArray(content)) return content.map(part => part?.text || '').join('');
+    return String(payload?.content || '');
   }
   const DEFAULTS = Object.freeze({
     enabled: true,
@@ -226,9 +262,14 @@
   }
 
   // revisionOnly: return only the raw entry revision, skipping JSON parsing and template merging.
-  async function originalVariableTemplate(host, name, guard, revisionOnly = false) {
+  async function originalVariableTemplate(host, name, guard, revisionOnly = false, useCache = false) {
     const binding = clone(await host.getCharWorldbookNames('current'));
     check(guard);
+    if (useCache && templateCache && same(templateCache.binding, binding) && templateCache.host === host) {
+      const cached = templateCache.templates[name];
+      if (revisionOnly) return { revision: templateCache.revision };
+      if (typeof cached === 'string' && cached.trim()) return { content: cached.trim(), revision: templateCache.revision };
+    }
     const primary = binding?.primary || '1源堡';
     const books = [...new Set([...(binding?.additional || []), '2历史孔隙']
       .filter(book => book && book !== primary)), primary];
@@ -293,6 +334,7 @@
     if (!record(templates) || typeof templates[name] !== 'string' || !templates[name].trim())
       throw Error(`缺少世界书提示词模板 ${name}，未请求模型`);
     check(guard);
+    templateCache = { host, binding, revision, templates };
     return { content: templates[name].trim(), revision };
   }
   function getChatArray() {
@@ -345,7 +387,7 @@
       }));
     }
     if (saved.template) {
-      checks.push(originalVariableTemplate(host, saved.templateName, valid).then(currentTemplate => {
+      checks.push(originalVariableTemplate(host, saved.templateName, valid, true, Boolean(events?.WORLDINFO_UPDATED)).then(currentTemplate => {
         if (!same(saved.template.revision, currentTemplate.revision)) throw Error('变量模板来源已变化，未保存旧结果');
       }));
     }
@@ -437,84 +479,114 @@
   async function requestPatch({ previousData, input, purpose, policy: requestPolicy, policyService: requestedPolicyService,
     settings: capturedSettings, guard, assertInput, templateName = 'variable_template' }) {
     guard = scopedGuard(guard);
-    const captured = await readSnapshot(guard);
-    const settings = capturedSettings || captured.settings;
-    if (!same(settings, captured.settings)) throw Error('变量结算设置已变化，请重新请求');
-    validateCustom(settings);
-
-    const host = await hostApi(), capturedSource = settingsProofs.get(captured.revision).source;
-    const options = scriptOptions(host), token = epoch;
-    const current = () => { check(guard); if (token !== epoch || modules[KEY] !== api) throw Error('变量结算请求已取消');
-      checkSource(capturedSource, guard);
-      if (!same(options, scriptOptions(host))) throw new Error('独立 API 脚本身份已改变，请重新请求。'); };
-    current();
-    const template = await originalVariableTemplate(host, templateName, guard);
-    current();
-    const policyService = await contract.waitGlobalInitialized(CONTEXT_CONFIG_KEY, { timeoutMs: 10000 });
-    if (requestedPolicyService && requestedPolicyService !== policyService) throw Error('变量可见性来源服务已变化，未请求模型');
-    const policySnapshot = await policyService.readConfig();
-    const patchService = await contract.waitGlobalInitialized(VARIABLE_PATCH_KEY, { timeoutMs: 10000 });
-    current();
-    if (requestPolicy && !same(requestPolicy, policySnapshot)) throw Error('变量可见性或锁定设置已变化，未请求模型');
-    const provenance = { settingsRevision: captured.revision, template, templateName, epoch: token, source: capturedSource,
-      policy: clone(policySnapshot), policyService, patchService };
-    // The template was read just above; re-read it only before retries, where time has passed.
-    async function beforeRequest(attempt) {
-      current();
-      checkSource(provenance.source, guard);
-      if (modules[VARIABLE_PATCH_KEY] !== patchService) throw Error('变量指令解析服务已变化，未请求模型');
-      const latest = await snapshot(host, guard);
-      if (!same(latest.revision, captured.revision)) throw Error('变量结算设置已变化，未请求模型');
-      if (attempt > 0) {
-        const latestTemplate = await originalVariableTemplate(host, templateName, guard, true);
-        if (!same(latestTemplate.revision, template.revision)) throw Error('变量模板来源已变化，未请求模型');
-      }
-      if (modules[CONTEXT_CONFIG_KEY] !== policyService || !same(policySnapshot, await policyService.readConfig()))
-        throw Error('变量可见性或锁定设置已变化，未请求模型');
-      await assertInput?.();
-      current(); checkSource(provenance.source, guard);
-      if (modules[VARIABLE_PATCH_KEY] !== patchService) throw Error('变量指令解析服务已变化，未请求模型');
-    }
-    const config = {
-      should_stream: settings.streamingEnabled,
-      should_silence: true,
-      max_chat_history: 0,
-      overrides: {
-        world_info_before: '',
-        world_info_after: '',
-        persona_description: '',
-        char_description: '',
-        char_personality: '',
-        scenario: '',
-        dialogue_examples: '',
-        chat_history: { with_depth_entries: false, author_note: '', prompts: [] },
-      },
-      use_mes_examples: false,
-      use_story_string: false,
-      use_authors_note: false,
-      use_persona: false,
-      user_input: input,
-      ordered_prompts: [
-        { role: 'system', content: template.content },
-        { role: 'system', content: variablePrompt() },
-        'user_input',
-        { role: settings.gemini37fPrefill ? 'user' : 'assistant', content: '<思考>\n核对本回合正文与前状态，只输出实际发生的变量变化；接下来按变量更新规则输出 JSONPatch。\n</思考>' },
-      ],
-    };
-    if (settings.useCustomApi) config.custom_api = { apiurl: settings.apiUrl, key: settings.apiKey, model: settings.model, source: 'openai' };
-
     const generationId = `cryptLord-var-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const runState = { stopped: false };
+    const runState = { stopped: false, abortController: typeof AbortController === 'function' ? new AbortController() : null };
     activeGenerations.set(generationId, runState);
     syncSendButton();
     let lastError = null;
     try {
+      const captured = await readSnapshot(guard);
+      const settings = capturedSettings || captured.settings;
+      if (!same(settings, captured.settings)) throw Error('变量结算设置已变化，请重新请求');
+      validateCustom(settings);
+
+      const host = await hostApi(), capturedSource = settingsProofs.get(captured.revision).source;
+      const options = scriptOptions(host), token = epoch;
+      const current = () => { check(guard); if (token !== epoch || modules[KEY] !== api) throw Error('变量结算请求已取消');
+        checkSource(capturedSource, guard);
+        if (!same(options, scriptOptions(host))) throw new Error('独立 API 脚本身份已改变，请重新请求。'); };
+      current();
+      const [template, policyService, patchService] = await Promise.all([
+        originalVariableTemplate(host, templateName, guard),
+        contract.waitGlobalInitialized(CONTEXT_CONFIG_KEY, { timeoutMs: 10000 }),
+        contract.waitGlobalInitialized(VARIABLE_PATCH_KEY, { timeoutMs: 10000 }),
+      ]);
+      current();
+      if (requestedPolicyService && requestedPolicyService !== policyService) throw Error('变量可见性来源服务已变化，未请求模型');
+      const policySnapshot = await policyService.readConfig();
+      current();
+      if (requestPolicy && !same(requestPolicy, policySnapshot)) throw Error('变量可见性或锁定设置已变化，未请求模型');
+      const provenance = { settingsRevision: captured.revision, template, templateName, epoch: token, source: capturedSource,
+        policy: clone(policySnapshot), policyService, patchService };
+      // The template was read just above; re-read it only before retries, where time has passed.
+      async function beforeRequest(attempt) {
+        current();
+        checkSource(provenance.source, guard);
+        if (modules[VARIABLE_PATCH_KEY] !== patchService) throw Error('变量指令解析服务已变化，未请求模型');
+        const latest = await snapshot(host, guard);
+        if (!same(latest.revision, captured.revision)) throw Error('变量结算设置已变化，未请求模型');
+        if (attempt > 0) {
+          const latestTemplate = await originalVariableTemplate(host, templateName, guard, true, Boolean(events?.WORLDINFO_UPDATED));
+          if (!same(latestTemplate.revision, template.revision)) throw Error('变量模板来源已变化，未请求模型');
+          if (modules[CONTEXT_CONFIG_KEY] !== policyService || !same(policySnapshot, await policyService.readConfig()))
+            throw Error('变量可见性或锁定设置已变化，未请求模型');
+        }
+        await assertInput?.(attempt);
+        current(); checkSource(provenance.source, guard);
+        if (modules[VARIABLE_PATCH_KEY] !== patchService) throw Error('变量指令解析服务已变化，未请求模型');
+      }
+      const promptMessages = [
+        { role: 'system', content: template.content },
+        { role: 'system', content: variablePrompt() },
+        { role: 'user', content: input },
+        { role: settings.gemini37fPrefill ? 'user' : 'assistant', content: '<思考>\n核对本回合正文与前状态，只输出实际发生的变量变化；接下来按变量更新规则输出 JSONPatch。\n</思考>' },
+      ];
+      const config = {
+        should_stream: settings.streamingEnabled,
+        should_silence: true,
+        max_chat_history: 0,
+        overrides: {
+          world_info_before: '',
+          world_info_after: '',
+          persona_description: '',
+          char_description: '',
+          char_personality: '',
+          scenario: '',
+          dialogue_examples: '',
+          chat_history: { with_depth_entries: false, author_note: '', prompts: [] },
+        },
+        use_mes_examples: false,
+        use_story_string: false,
+        use_authors_note: false,
+        use_persona: false,
+        user_input: input,
+        ordered_prompts: [
+          promptMessages[0],
+          promptMessages[1],
+          'user_input',
+          promptMessages[3],
+        ],
+      };
+      if (settings.useCustomApi) config.custom_api = { apiurl: settings.apiUrl, key: settings.apiKey, model: settings.model, source: 'openai' };
+      const canDirectFetch = Boolean(
+        settings.useCustomApi && settings.apiUrl && settings.model
+        && typeof globalThis.fetch === 'function' && typeof window.document?.createElement === 'function'
+      );
+
+      let allowDirectFetch = canDirectFetch;
       for (let attempt = 0; attempt <= settings.retryLimit; attempt += 1) {
         try {
           if (runState.stopped) throw new DOMException('变量请求已终止', 'AbortError');
           await beforeRequest(attempt);
           if (runState.stopped) throw new DOMException('变量请求已终止', 'AbortError');
-          const response = responseText(await host.generateRaw({ ...config, generation_id: generationId }));
+          let rawReply;
+          if (allowDirectFetch) {
+            try {
+              rawReply = await requestCustomApiDirect(settings, promptMessages, runState.abortController?.signal);
+            } catch (fetchErr) {
+              if (runState.stopped || fetchErr?.name === 'AbortError') throw fetchErr;
+              // Fall back to TavernHelper.generateRaw if browser CORS blocks direct fetch.
+              if (fetchErr instanceof TypeError) {
+                allowDirectFetch = false;
+                rawReply = await host.generateRaw({ ...config, generation_id: generationId });
+              } else {
+                throw fetchErr;
+              }
+            }
+          } else {
+            rawReply = await host.generateRaw({ ...config, generation_id: generationId });
+          }
+          const response = responseText(rawReply);
           if (runState.stopped) throw new DOMException('变量请求已终止', 'AbortError');
           current();
           if (!response.trim()) throw new Error('变量副 API 返回空内容。');
@@ -653,8 +725,8 @@
       previousData,
       policy, policyService: contextConfig,
       guard,
-      assertInput: async () => {
-        await assertFloorSource(floorSource, guard);
+      assertInput: async attempt => {
+        if (attempt > 0) await assertFloorSource(floorSource, guard);
         if (modules['cryptLord.responseNormalizer'] !== normalizer || modules[VARIABLE_PATCH_KEY] !== patchService)
           throw Error('变量正文或指令解析服务已变化，未请求模型');
       },
@@ -699,7 +771,8 @@
   });
   modules[KEY] = api;
   const events = after?.tavernEvents?.();
-  if (events?.CHAT_CHANGED) subscriptions.push(after.bindEvent(events.CHAT_CHANGED, () => { epoch++; }));
+  if (events?.CHAT_CHANGED) subscriptions.push(after.bindEvent(events.CHAT_CHANGED, () => { epoch++; templateCache = null; }));
+  if (events?.WORLDINFO_UPDATED) subscriptions.push(after.bindEvent(events.WORLDINFO_UPDATED, () => { templateCache = null; }));
   if (events?.GENERATION_STOPPED) {
     subscriptions.push(after.bindEvent(events.GENERATION_STOPPED, generationId => {
       if (generationId) { stopGeneration(generationId); return; }
