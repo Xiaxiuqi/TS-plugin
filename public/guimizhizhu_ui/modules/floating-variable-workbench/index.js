@@ -122,7 +122,7 @@
     const listEl = panelField('backfill-list');
     listEl.replaceChildren(element('p', '', '正在读取最近楼层...'));
     try {
-      const floors = await service().listRecentFloors(30);
+      const floors = await service().listRecentFloors();
       listEl.replaceChildren();
       if (!floors.length) {
         listEl.append(element('p', '', '当前没有可补算的历史 AI 楼层。'));
@@ -136,7 +136,7 @@
         cb.value = String(row.messageId);
         cb.dataset.missing = String(!row.hasStat || !row.hasUpdate);
         if (!row.hasStat || !row.hasUpdate) cb.checked = true;
-        const badge = !row.hasStat ? '缺变量' : !row.hasUpdate ? '无UpdateVariable' : '已结算';
+        const badge = [!row.hasStat ? '缺变量' : !row.hasUpdate ? '无UpdateVariable' : '已结算', row.hidden ? '已隐藏' : ''].filter(Boolean).join('·');
         const info = element('span', '', `#${row.messageId} [${badge}] ${row.preview}`);
         Object.assign(info.style, { fontSize: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
         label.append(cb, info);

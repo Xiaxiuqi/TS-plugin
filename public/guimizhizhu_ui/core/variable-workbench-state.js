@@ -302,23 +302,36 @@
     await verify(expected, guard, token);
     return commit(expected, result.data, valid, result.response, null, service.assertResult ? result : null);
   }
-  async function listRecentFloors(limit = 30) {
+  function retentionFloorLimit(fallback = 30) {
+    try {
+      const win = after?.getHost?.()?.window || window;
+      const raw = win?.localStorage?.getItem('cryptLord.variableRetention.v1') ?? window.localStorage?.getItem('cryptLord.variableRetention.v1');
+      if (raw !== null && raw !== undefined && raw !== '') {
+        const value = Number(raw);
+        if (Number.isInteger(value) && value > 0) return Math.max(2, value);
+      }
+    } catch {}
+    return fallback;
+  }
+  async function listRecentFloors(limit = null) {
+    const resolvedLimit = Number.isInteger(limit) && limit > 0 ? limit : retentionFloorLimit(30);
     const host = await contract.waitGlobalInitialized('cryptLord.hostApi', { timeoutMs: 10000 });
     const tail = await host.getChatMessages('{{lastMessageId}}');
     const lastId = Number(tail?.[0]?.message_id ?? 0);
     if (!Number.isInteger(lastId) || lastId <= 0) return [];
-    const start = Math.max(1, lastId - Math.max(10, limit * 2) + 1);
+    const start = Math.max(1, lastId - Math.max(10, resolvedLimit * 2 + 4) + 1);
     const rows = await host.getChatMessages(`${start}-${lastId}`);
     const normalizer = modules['cryptLord.responseNormalizer'];
     return (Array.isArray(rows) ? rows : [])
-      .filter(row => row?.role === 'assistant' && !row.is_hidden && Number(row.message_id) > 0)
-      .slice(-limit)
+      .filter(row => row?.role === 'assistant' && Number(row.message_id) > 0)
+      .slice(-resolvedLimit)
       .reverse()
       .map(row => {
         const raw = String(row.message || '');
         const cleanText = normalizer?.normalize?.(raw)?.message || raw;
         return {
           messageId: Number(row.message_id),
+          hidden: Boolean(row.is_hidden),
           hasStat: Boolean(row.data?.stat_data && Object.keys(row.data.stat_data).length),
           hasUpdate: /<UpdateVariable\b/i.test(raw),
           preview: cleanText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 44),
@@ -347,8 +360,8 @@
         const contextRows = await host.getChatMessages(`${start}-${targetId}`);
         valid();
         const target = (Array.isArray(contextRows) ? contextRows : []).find(r => Number(r?.message_id) === targetId);
-        if (!target || target.role !== 'assistant' || target.is_hidden) {
-          throw Error(`楼层 #${targetId} 不存在、已隐藏或不是 AI 楼层`);
+        if (!target || target.role !== 'assistant') {
+          throw Error(`楼层 #${targetId} 不存在或不是 AI 楼层`);
         }
         const user = [...(Array.isArray(contextRows) ? contextRows : [])].reverse()
           .find(r => Number(r?.message_id) < targetId && r?.role === 'user');
