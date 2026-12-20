@@ -661,7 +661,15 @@
     promptCreated = null;
     promptTarget = null;
   }
-  async function preparePromptConfig() {
+  let suppressPromptSnapshot = false;
+  async function preparePromptConfig(type, options, dryRun) {
+    if (disposed) return;
+    suppressPromptSnapshot = Boolean(
+      modules['cryptLord.variableSettlementApi']?.isGenerating?.()
+      || dryRun || options?.dryRun || options?.params?.dryRun
+      || ['quiet', 'quiet_prompt'].includes(type) || options?.quiet_prompt || options?.params?.quiet_prompt
+    );
+    if (suppressPromptSnapshot) return;
     ensureTableCallback();
     const jobs = [readConfig().then(cfg => { promptConfig = cfg; }).catch(error => {
       promptConfig = null;
@@ -671,7 +679,7 @@
     await Promise.all(jobs);
   }
   async function applyPromptSnapshot(scanResult = null) {
-    if (disposed) return;
+    if (disposed || suppressPromptSnapshot || modules['cryptLord.variableSettlementApi']?.isGenerating?.()) return;
     clearPromptSnapshot();
     if (!promptConfig) await preparePromptConfig();
     const target = latestVariables();
@@ -687,15 +695,15 @@
   }
   const events = after?.tavernEvents?.();
   const bindings = [
-    [events?.CHAT_CHANGED, () => { epoch++; promptConfig = null; cachedPresentNames = []; matcherCache = { key: '', matcher: null }; clearPromptSnapshot(); }],
+    [events?.CHAT_CHANGED, () => { epoch++; promptConfig = null; suppressPromptSnapshot = false; cachedPresentNames = []; matcherCache = { key: '', matcher: null }; clearPromptSnapshot(); }],
     [events?.GENERATION_AFTER_COMMANDS, preparePromptConfig],
     [events?.WORLDINFO_SCAN_DONE, applyPromptSnapshot],
     // Macros are substituted after PROMPT_READY; SETTINGS_READY is the last point before dispatch.
     [events?.CHAT_COMPLETION_SETTINGS_READY, clearPromptSnapshot],
     // Dry runs (token counting) stop after PROMPT_READY and never dispatch.
     [events?.CHAT_COMPLETION_PROMPT_READY, data => { if (data?.dryRun) clearPromptSnapshot(); }],
-    [events?.GENERATION_ENDED, () => { promptConfig = null; clearPromptSnapshot(); }],
-    [events?.GENERATION_STOPPED, () => { promptConfig = null; clearPromptSnapshot(); }],
+    [events?.GENERATION_ENDED, () => { promptConfig = null; suppressPromptSnapshot = false; clearPromptSnapshot(); }],
+    [events?.GENERATION_STOPPED, () => { promptConfig = null; suppressPromptSnapshot = false; clearPromptSnapshot(); }],
   ];
   for (const [name, handler] of bindings) {
     const subscription = name ? after.bindEvent(name, handler) : null;

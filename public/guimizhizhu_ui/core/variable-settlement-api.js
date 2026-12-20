@@ -479,6 +479,16 @@
       should_stream: settings.streamingEnabled,
       should_silence: true,
       max_chat_history: 0,
+      overrides: {
+        world_info_before: '',
+        world_info_after: '',
+        persona_description: '',
+        char_description: '',
+        char_personality: '',
+        scenario: '',
+        dialogue_examples: '',
+        chat_history: { with_depth_entries: false, author_note: '', prompts: [] },
+      },
       use_mes_examples: false,
       use_story_string: false,
       use_authors_note: false,
@@ -669,6 +679,7 @@
 
   const api = Object.freeze({
     status() { return Object.freeze({ key: KEY, ready: !disposed, settingsStorage: 'script-variables', dataTarget: 'native-assistant-floor', defaultApi: 'main' }); },
+    isGenerating: () => activeGenerations.size > 0,
     defaults: () => Object.freeze({ ...DEFAULTS }),
     readSettings,
     readSnapshot,
