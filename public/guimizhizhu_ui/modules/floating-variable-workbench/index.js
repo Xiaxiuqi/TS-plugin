@@ -86,6 +86,60 @@
     panelField('zoom').value = String(state.zoom); panelField('tree').style.zoom = String(state.zoom);
     panelField('tree').style.width = '100%'; layoutSave();
   }
+  function exportVariables() {
+    if (!state.loaded) { message('当前没有可导出的变量数据。'); return; }
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      messageId: state.targetId ?? state.loaded.floor?.message_id ?? null,
+      stat_data: clone(state.draft?.stat_data || {}),
+      npc_data: clone(state.draft?.npc_data || {}),
+      world_data: clone(state.draft?.world_data || {}),
+    };
+    const blob = new (view().Blob)([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = view().URL.createObjectURL(blob);
+    const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+    const link = doc().createElement('a');
+    link.href = url;
+    link.download = `诡秘变量备份-floor${payload.messageId ?? 'latest'}-${stamp}.json`;
+    doc().body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => view().URL.revokeObjectURL(url), 1000);
+    message(`已导出当前${dirty() ? '草稿' : '楼层'}变量备份。`);
+  }
+  function importVariables() {
+    if (blocked() || !state.loaded) return;
+    const input = doc().createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.hidden = true;
+    input.addEventListener('change', async () => {
+      const file = input.files?.[0];
+      input.remove();
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        const source = record(parsed?.data) && service().domains.some(d => record(parsed.data[d])) ? parsed.data : parsed;
+        if (!record(source) || !service().domains.some(d => record(source[d]))) {
+          throw new Error('JSON 中未找到有效的 stat_data / npc_data / world_data 对象');
+        }
+        if (!view().confirm(`确认从「${file.name}」导入变量到当前草稿？\n（导入后需点击右下角「应用」才会写入当前楼层）`)) return;
+        const next = clone(state.draft);
+        for (const domain of service().domains) {
+          if (record(source[domain])) next[domain] = clone(source[domain]);
+        }
+        state.draft = next;
+        state.variablePrepared = null;
+        state.rawEdited = false;
+        rawSync(); render();
+        message('已导入变量到草稿，请核对后点击「应用」写入当前楼层。');
+      } catch (error) {
+        message(`导入失败：${error?.message || error}`);
+      }
+    }, { once: true });
+    doc().body.append(input);
+    input.click();
+  }
   function applyRawPatch() {
     if (blocked()) return false;
     try {
@@ -344,6 +398,8 @@
     if (Number.isFinite(layout.ball?.x)) { ball.style.left = `${layout.ball.x}px`; ball.style.top = `${layout.ball.y}px`; }
     panelField('header-tools').append(
       button('重新结算本回合', 'rotate-right', () => void retryVariableSettlement(), true),
+      button('导出变量 JSON', 'download', exportVariables),
+      button('导入变量 JSON', 'upload', importVariables, true),
       button('变量可见性', 'eye', () => void modules['cryptLord.aiContextConfigUi']?.open()),
       button('系统设置', 'gear', () => view().dispatchEvent(new (view().CustomEvent)('cryptLord:open-variable-settlement-settings'))),
       button('关闭', 'xmark', close));
