@@ -302,6 +302,87 @@
     await verify(expected, guard, token);
     return commit(expected, result.data, valid, result.response, null, service.assertResult ? result : null);
   }
+  async function listRecentFloors(limit = 30) {
+    const host = await contract.waitGlobalInitialized('cryptLord.hostApi', { timeoutMs: 10000 });
+    const tail = await host.getChatMessages('{{lastMessageId}}');
+    const lastId = Number(tail?.[0]?.message_id ?? 0);
+    if (!Number.isInteger(lastId) || lastId <= 0) return [];
+    const start = Math.max(1, lastId - Math.max(10, limit * 2) + 1);
+    const rows = await host.getChatMessages(`${start}-${lastId}`);
+    const normalizer = modules['cryptLord.responseNormalizer'];
+    return (Array.isArray(rows) ? rows : [])
+      .filter(row => row?.role === 'assistant' && !row.is_hidden && Number(row.message_id) > 0)
+      .slice(-limit)
+      .reverse()
+      .map(row => {
+        const raw = String(row.message || '');
+        const cleanText = normalizer?.normalize?.(raw)?.message || raw;
+        return {
+          messageId: Number(row.message_id),
+          hasStat: Boolean(row.data?.stat_data && Object.keys(row.data.stat_data).length),
+          hasUpdate: /<UpdateVariable\b/i.test(raw),
+          preview: cleanText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 44),
+        };
+      });
+  }
+  function backfillFloors(messageIds, { guard, onProgress } = {}) {
+    const targets = [...new Set((messageIds || []).map(Number).filter(n => Number.isInteger(n) && n > 0))].sort((a, b) => a - b);
+    const token = epoch;
+    const valid = () => { check(guard, token); return true; };
+    const task = queue.then(async () => {
+      if (!targets.length) throw Error('请先勾选至少一个需要补算的楼层');
+      const [host, store, service, normalizer, patch] = await Promise.all([
+        contract.waitGlobalInitialized('cryptLord.hostApi', { timeoutMs: 10000 }),
+        contract.waitGlobalInitialized('cryptLord.stateStore', { timeoutMs: 10000 }),
+        contract.waitGlobalInitialized('cryptLord.variableSettlementApi', { timeoutMs: 10000 }),
+        contract.waitGlobalInitialized('cryptLord.responseNormalizer', { timeoutMs: 10000 }),
+        contract.waitGlobalInitialized('cryptLord.variablePatch', { timeoutMs: 10000 }),
+      ]);
+      const completed = [];
+      for (let i = 0; i < targets.length; i += 1) {
+        const targetId = targets[i];
+        valid();
+        onProgress?.({ index: i + 1, total: targets.length, messageId: targetId });
+        const start = Math.max(0, targetId - 4);
+        const contextRows = await host.getChatMessages(`${start}-${targetId}`);
+        valid();
+        const target = (Array.isArray(contextRows) ? contextRows : []).find(r => Number(r?.message_id) === targetId);
+        if (!target || target.role !== 'assistant' || target.is_hidden) {
+          throw Error(`楼层 #${targetId} 不存在、已隐藏或不是 AI 楼层`);
+        }
+        const user = [...(Array.isArray(contextRows) ? contextRows : [])].reverse()
+          .find(r => Number(r?.message_id) < targetId && r?.role === 'user');
+        const previousData = await store.readAssistantData(targetId);
+        valid();
+        const narrativeText = normalizer.normalize(target.message).message || String(target.message || '');
+        const result = await service.settle({
+          previousData,
+          userText: String(user?.message || '继续/顺其自然'),
+          narrativeText,
+          guard: valid,
+        });
+        valid();
+        const baseMessage = String(target.message || '');
+        const updatePayload = String(result.response || '');
+        const messageToSave = updatePayload ? patch.embedUpdate(baseMessage, updatePayload) : baseMessage;
+        const nextData = clone(result.data || previousData);
+        if (updatePayload) nextData.cryptLord = { ...(nextData.cryptLord || {}), lastUpdateVariable: updatePayload };
+        await store.writeAssistantMessage(targetId, messageToSave, nextData, {
+          allowExternalFormat: true,
+          progressionPrevious: previousData?.stat_data,
+          npcPrevious: previousData?.npc_data,
+          settlementPrevious: previousData,
+          settlementContext: { userText: String(user?.message || ''), narrativeText },
+          guard: valid,
+          variablePrepared: service.assertResult ? result : null,
+        });
+        completed.push({ messageId: targetId, skipped: Boolean(result.skipped) });
+      }
+      return { completed, total: targets.length };
+    });
+    queue = task.catch(() => {});
+    return task;
+  }
   const after = modules['cryptLord.afterNativeHost'], events = after?.tavernEvents() || {}, subscriptions = [];
   const bind = (event, fn) => { if (event) subscriptions.push(after.bindEvent(event, fn)); };
   bind(events.CHAT_CHANGED, () => { epoch++; generating = false; });
@@ -312,7 +393,7 @@
   bind(events.GENERATION_STOPPED, () => { generating = false; });
   const api = Object.freeze({
     status: () => ({ key: KEY, ready: !disposed }), domains: DOMAINS, pointer, at, mutate, changes, applyPatch, recovered,
-    load, prepareCommit, commit, repair, retry,
+    load, prepareCommit, commit, repair, retry, listRecentFloors, backfillFloors,
     dispose() { disposed = true; epoch++; subscriptions.forEach(subscription => subscription.stop()); contract.releaseGlobal(KEY, api); if (modules[KEY] === api) delete modules[KEY]; },
   });
   modules[KEY] = api; contract.initializeGlobal(KEY, api);

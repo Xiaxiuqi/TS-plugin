@@ -107,6 +107,76 @@
     setTimeout(() => view().URL.revokeObjectURL(url), 1000);
     message(`已导出当前${dirty() ? '草稿' : '楼层'}变量备份。`);
   }
+  async function toggleBackfill() {
+    if (state.disposed || !state.panel) return;
+    const box = panelField('backfill');
+    if (!box.hidden) {
+      box.hidden = true;
+      tab(state.activeTab);
+      return;
+    }
+    if (state.busy) return;
+    box.hidden = false;
+    panelField('deep').hidden = true;
+    panelField('raw').hidden = true;
+    const listEl = panelField('backfill-list');
+    listEl.replaceChildren(element('p', '', '正在读取最近楼层...'));
+    try {
+      const floors = await service().listRecentFloors(30);
+      listEl.replaceChildren();
+      if (!floors.length) {
+        listEl.append(element('p', '', '当前没有可补算的历史 AI 楼层。'));
+        return;
+      }
+      for (const row of floors) {
+        const label = element('label');
+        Object.assign(label.style, { display: 'flex', alignItems: 'center', gap: '8px', padding: '5px 4px', borderBottom: '1px solid rgba(128,128,128,0.18)', cursor: 'pointer' });
+        const cb = element('input');
+        cb.type = 'checkbox';
+        cb.value = String(row.messageId);
+        cb.dataset.missing = String(!row.hasStat || !row.hasUpdate);
+        if (!row.hasStat || !row.hasUpdate) cb.checked = true;
+        const badge = !row.hasStat ? '缺变量' : !row.hasUpdate ? '无UpdateVariable' : '已结算';
+        const info = element('span', '', `#${row.messageId} [${badge}] ${row.preview}`);
+        Object.assign(info.style, { fontSize: '12px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
+        label.append(cb, info);
+        listEl.append(label);
+      }
+      message(`已列出最近 ${floors.length} 层 AI 楼层，默认勾选缺变量或未嵌入标签的楼层。`);
+    } catch (error) {
+      listEl.replaceChildren(element('p', '', `读取楼层失败：${error?.message || error}`));
+    }
+  }
+  async function runBackfill() {
+    if (state.busy || state.disposed) return false;
+    const ids = [...panelField('backfill-list').querySelectorAll('input[type="checkbox"]:checked')]
+      .map(cb => Number(cb.value))
+      .filter(n => Number.isInteger(n) && n > 0)
+      .sort((a, b) => a - b);
+    if (!ids.length) { message('请至少勾选一个楼层。'); return false; }
+    if (!view().confirm(`确定按从早到晚顺序补算以下 ${ids.length} 个楼层？\n#${ids.join(', #')}\n\n每层都会调用变量副模型并将 <UpdateVariable> 写入对应楼层正文。`)) return false;
+    return operation(
+      guard => service().backfillFloors(ids, {
+        guard,
+        onProgress: ({ index, total, messageId }) => {
+          message(`正在按序补算 (${index}/${total})：#${messageId}...`);
+        },
+      }),
+      result => {
+        panelField('backfill').hidden = true;
+        tab(state.activeTab);
+        state.stale = false;
+        void reload().then(() => {
+          view().dispatchEvent(new (view().CustomEvent)('cryptLord:variables-updated', {
+            detail: { messageId: ids.at(-1), source: 'manual' },
+          }));
+          void modules['cryptLord.gameShell']?.refresh?.();
+          message(`已完成 ${result.completed.length}/${result.total} 个楼层的链式补算并写入正文。`);
+        });
+      },
+      { allowClosed: true },
+    );
+  }
   function importVariables() {
     if (blocked() || !state.loaded) return;
     const input = doc().createElement('input');
@@ -367,7 +437,7 @@
   }
   function close() {
     state.token++; state.busy = false;
-    if (state.panel) { state.panel.dataset.open = 'false'; panelField('addition').hidden = true; controls(); }
+    if (state.panel) { state.panel.dataset.open = 'false'; panelField('addition').hidden = true; panelField('backfill').hidden = true; controls(); }
     layoutSave(); if (state.focus?.isConnected) state.focus.focus();
   }
   async function open(messageId) {
@@ -386,7 +456,7 @@
     if (!doc().body) return false;
     const panel = element('section', 'crypt-lord-variable-workbench');
     panel.dataset.open = 'false'; panel.tabIndex = -1; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', '变量修改器');
-    panel.innerHTML = '<header><strong>变量修改器</strong><span data-variable-target></span><div data-variable-header-tools></div></header><div class="crypt-lord-variable-workbench__tabs" role="tablist"></div><main><section data-variable-deep><div class="crypt-lord-variable-workbench__tools"><input type="search" data-variable-search aria-label="搜索变量" placeholder="搜索变量路径或键名"><label>缩放<input type="range" data-variable-zoom aria-label="树形缩放" min="0.5" max="2" step="0.1" value="1"></label></div><form data-variable-addition hidden><input aria-label="新变量名" placeholder="变量名"><select aria-label="新变量类型"><option value="string">文本</option><option value="number">数字</option><option value="boolean">开关</option><option value="object">对象</option><option value="array">列表</option><option value="null">空值</option></select><button type="submit">新增</button><button type="button" data-variable-cancel-add>取消</button></form><div data-variable-tree></div></section><section data-variable-raw hidden><label>JSON Patch<textarea data-variable-patch aria-label="原始补丁" spellcheck="false" data-variable-mutation></textarea></label><div data-variable-patch-tools></div><label>变量修改要求<textarea data-variable-instruction aria-label="变量修改要求" data-variable-mutation></textarea></label><div data-variable-ai-tools></div></section></main><footer><span data-variable-status role="status"></span><span data-variable-dirty></span><div data-variable-footer-tools></div></footer>';
+    panel.innerHTML = '<header><strong>变量修改器</strong><span data-variable-target></span><div data-variable-header-tools></div></header><div class="crypt-lord-variable-workbench__tabs" role="tablist"></div><main><section data-variable-backfill hidden><div class="crypt-lord-variable-workbench__tools" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;"><strong style="font-size:12px;">勾选要按序补算的楼层</strong><button type="button" data-variable-backfill-missing>仅选漏更新</button><button type="button" data-variable-backfill-all>全选</button><button type="button" data-variable-backfill-none>清空</button><button type="button" data-variable-backfill-run class="is-primary">开始按序补算</button><button type="button" data-variable-backfill-close>返回</button></div><div data-variable-backfill-list style="max-height:420px;overflow:auto;"></div></section><section data-variable-deep><div class="crypt-lord-variable-workbench__tools"><input type="search" data-variable-search aria-label="搜索变量" placeholder="搜索变量路径或键名"><label>缩放<input type="range" data-variable-zoom aria-label="树形缩放" min="0.5" max="2" step="0.1" value="1"></label></div><form data-variable-addition hidden><input aria-label="新变量名" placeholder="变量名"><select aria-label="新变量类型"><option value="string">文本</option><option value="number">数字</option><option value="boolean">开关</option><option value="object">对象</option><option value="array">列表</option><option value="null">空值</option></select><button type="submit">新增</button><button type="button" data-variable-cancel-add>取消</button></form><div data-variable-tree></div></section><section data-variable-raw hidden><label>JSON Patch<textarea data-variable-patch aria-label="原始补丁" spellcheck="false" data-variable-mutation></textarea></label><div data-variable-patch-tools></div><label>变量修改要求<textarea data-variable-instruction aria-label="变量修改要求" data-variable-mutation></textarea></label><div data-variable-ai-tools></div></section></main><footer><span data-variable-status role="status"></span><span data-variable-dirty></span><div data-variable-footer-tools></div></footer>';
     state.panel = panel;
     const ball = button('变量修改器', 'sliders', () => void open()), retryBall = button('重新请求变量结算', 'rotate-right', () => void retryVariableSettlement());
     ball.className = 'crypt-lord-variable-workbench__ball'; ball.append(element('b', '', '')); ball.querySelector('b').hidden = true;
@@ -398,6 +468,7 @@
     if (Number.isFinite(layout.ball?.x)) { ball.style.left = `${layout.ball.x}px`; ball.style.top = `${layout.ball.y}px`; }
     panelField('header-tools').append(
       button('重新结算本回合', 'rotate-right', () => void retryVariableSettlement(), true),
+      button('补算历史漏层', 'clock-rotate-left', () => void toggleBackfill(), true),
       button('导出变量 JSON', 'download', exportVariables),
       button('导入变量 JSON', 'upload', importVariables, true),
       button('变量可见性', 'eye', () => void modules['cryptLord.aiContextConfigUi']?.open()),
@@ -423,6 +494,11 @@
     doc().body.append(ball, retryBall, panel);
     panelField('addition').querySelectorAll('input,select,button').forEach(control => { control.dataset.variableMutation = ''; });
     panelField('cancel-add').onclick = () => { panelField('addition').hidden = true; };
+    panelField('backfill-missing').onclick = () => panelField('backfill-list').querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = cb.dataset.missing === 'true'; });
+    panelField('backfill-all').onclick = () => panelField('backfill-list').querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = true; });
+    panelField('backfill-none').onclick = () => panelField('backfill-list').querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = false; });
+    panelField('backfill-run').onclick = () => void runBackfill();
+    panelField('backfill-close').onclick = () => { panelField('backfill').hidden = true; tab(state.activeTab); };
     panelField('search').oninput = render; panelField('zoom').oninput = event => zoom(event.target.value);
     panelField('patch').oninput = () => { state.rawStale = false; state.rawEdited = true; controls(); };
     const attachDrag = (node, target) => {

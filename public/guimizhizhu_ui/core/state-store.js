@@ -284,41 +284,49 @@
   async function findLatestAssistant(beforeMessageId = Infinity) {
     await ensureOpeningState();
     const hostApi = await getHostApi();
+    const hasStateData = row => Boolean(row?.data?.stat_data && typeof row.data.stat_data === 'object' && Object.keys(row.data.stat_data).length);
+    const format = row => {
+      const latest = clone(row);
+      latest.data = cleanData(latest.data);
+      return latest;
+    };
+    let fallback = null;
     if (beforeMessageId === Infinity) {
       const tail = await hostApi.getChatMessages('{{lastMessageId}}');
       const last = Array.isArray(tail) ? tail[0] : null;
       if (last?.role === 'assistant') {
-        const latest = clone(last);
-        latest.data = cleanData(latest.data);
-        return latest;
+        if (hasStateData(last)) return format(last);
+        fallback = last;
       }
     }
-    if (Number.isInteger(beforeMessageId) && beforeMessageId > 0) {
-      for (const windowSize of [6, 36]) {
-        const start = Math.max(0, beforeMessageId - windowSize);
-        try {
-          const recent = await hostApi.getChatMessages(`${start}-${beforeMessageId - 1}`);
-          for (let index = (Array.isArray(recent) ? recent.length : 0) - 1; index >= 0; index -= 1) {
-            const message = recent[index];
-            if (message?.role === 'assistant' && message.message_id < beforeMessageId) {
-              const latest = clone(message);
-              latest.data = cleanData(latest.data);
-              return latest;
+    const upperBound = Number.isInteger(beforeMessageId) && beforeMessageId > 0 ? beforeMessageId - 1 : null;
+    if (upperBound !== null || fallback) {
+      const anchor = upperBound ?? Number(fallback?.message_id ?? 0);
+      if (anchor >= 0) {
+        for (const windowSize of [6, 36]) {
+          const start = Math.max(0, anchor - windowSize);
+          try {
+            const recent = await hostApi.getChatMessages(`${start}-${anchor}`);
+            for (let index = (Array.isArray(recent) ? recent.length : 0) - 1; index >= 0; index -= 1) {
+              const message = recent[index];
+              if (message?.role === 'assistant' && message.message_id < beforeMessageId) {
+                if (hasStateData(message)) return format(message);
+                if (!fallback) fallback = message;
+              }
             }
-          }
-        } catch {}
+          } catch {}
+        }
       }
     }
     const list = await hostApi.getChatMessages('0-{{lastMessageId}}');
     for (let index = (Array.isArray(list) ? list.length : 0) - 1; index >= 0; index -= 1) {
       const message = list[index];
       if (message?.role === 'assistant' && message.message_id < beforeMessageId) {
-        const latest = clone(message);
-        latest.data = cleanData(latest.data);
-        return latest;
+        if (hasStateData(message)) return format(message);
+        if (!fallback) fallback = message;
       }
     }
-    return null;
+    return fallback ? format(fallback) : null;
   }
 
   async function readAssistantData(beforeMessageId = Infinity) {
