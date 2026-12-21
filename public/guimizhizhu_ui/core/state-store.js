@@ -44,6 +44,7 @@
       delete data.stat_data['契灵'];
     }
     if (data?.npc_data && typeof data.npc_data === 'object' && !Array.isArray(data.npc_data)) {
+      delete data.npc_data['人物关系列表'];
       for (const npc of Object.values(data.npc_data)) {
         if (npc && typeof npc === 'object' && !Array.isArray(npc)) delete npc['契灵'];
       }
