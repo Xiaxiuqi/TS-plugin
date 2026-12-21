@@ -97,8 +97,17 @@
     if (changedSequence) stat.消化进度 = 0;
     if (stat.消化进度 !== undefined && stat.消化进度 !== null && !numeric(stat.消化进度))
       throw Error('消化进度须为0至100的有限数值');
+    const sourceEntry = record(stat.能力来源) && record(stat.能力来源[stat.当前序列]) ? stat.能力来源[stat.当前序列] : null;
     let digestion = Number(stat.消化进度 ?? 0);
     if (!Number.isFinite(digestion) || digestion < 0 || digestion > 100) throw Error('消化进度须为0至100的有限数值');
+    if (sourceEntry && numeric(sourceEntry.消化进度)) {
+      const sourceDigestion = Number(sourceEntry.消化进度);
+      if (sourceDigestion >= 0 && sourceDigestion <= 100 &&
+        (prior._lastDigestion === undefined || prior._lastDigestion === null || digestion === Number(prior._lastDigestion)) &&
+        sourceDigestion > digestion) {
+        digestion = sourceDigestion;
+      }
+    }
     if (digestion !== 0 && prior._lastDigestion !== undefined && prior._lastDigestion !== null) {
       if (!numeric(prior._lastDigestion) || Number(prior._lastDigestion) < 0 || Number(prior._lastDigestion) > 100)
         throw Error('上次消化进度无效，未覆盖成长数据');
@@ -106,6 +115,7 @@
       digestion = Math.max(old, Math.min(digestion, old + settings.maxDigestionDelta));
     }
     stat.消化进度 = digestion;
+    if (sourceEntry) sourceEntry.消化进度 = digestion;
     const sequenceRank = rank(stat.当前序列);
     const divinity = rules.divinityConfig.find(row => sequenceRank >= row.min && sequenceRank <= row.max)?.val ?? 1;
     const sequenceBase = Object.hasOwn(rules.sequenceBase, String(sequenceRank)) ? rules.sequenceBase[String(sequenceRank)] : 0;
