@@ -70,13 +70,24 @@
     }
     return null;
   }
-  function recentHistoryEntries(primary, fallback = null, limit = 5) {
+  function recentHistoryEntries(sources, limit = 5) {
     const merged = new Map();
-    for (const [k, v] of entries(fallback)) merged.set(k, v);
-    for (const [k, v] of entries(primary)) merged.set(k, v);
+    for (const source of Array.isArray(sources) ? sources : [sources]) {
+      for (const [k, v] of entries(source)) merged.set(k, v);
+    }
     const list = [...merged.entries()].map(([time, value], idx) => ({ time, value, ts: parseHistoryTime(time), idx }));
     list.sort((a, b) => (a.ts !== null && b.ts !== null ? a.ts - b.ts || a.idx - b.idx : a.idx - b.idx));
     return list.slice(-limit).map(({ time, value }) => [time, value]);
+  }
+  function walletHistorySources(stat, wallet) {
+    const list = [stat?.货币变动记录];
+    if (record(wallet)) {
+      for (const country of [...Object.keys(RULES), '其他']) {
+        if (record(wallet[country]?.货币变动记录)) list.push(wallet[country].货币变动记录);
+      }
+      list.push(wallet.货币变动记录);
+    }
+    return list;
   }
   function normalize(data) {
     const wallet = data?.stat_data?.货币; if (!record(wallet)) return false;
@@ -90,8 +101,15 @@
     }
     const history = wallet.货币变动记录;
     if (history !== undefined) {
-      const recent = Object.fromEntries(recentHistoryEntries(history));
+      const recent = Object.fromEntries(recentHistoryEntries([history]));
       if (JSON.stringify(history) !== JSON.stringify(recent)) { wallet.货币变动记录 = recent; changed = true; }
+    }
+    for (const country of [...Object.keys(RULES), '其他']) {
+      const subHistory = wallet[country]?.货币变动记录;
+      if (subHistory !== undefined && record(subHistory)) {
+        const recent = Object.fromEntries(recentHistoryEntries([subHistory]));
+        if (JSON.stringify(subHistory) !== JSON.stringify(recent)) { wallet[country].货币变动记录 = recent; changed = true; }
+      }
     }
     return changed;
   }
@@ -127,6 +145,7 @@
       const group = wallet?.[country]; if (group === undefined) continue;
       if (!record(group)) { warnings.push(`${country}钱袋格式异常`); continue; }
       const coins = entries(group).flatMap(([name, raw]) => {
+        if (name === '货币变动记录') return [];
         if (!['number', 'string'].includes(typeof raw)) { warnings.push(`${country} · ${name}金额无效`); return []; }
         const value = Number(raw);
         if (!Number.isFinite(value)) { warnings.push(`${country} · ${name}金额无效`); return []; }
@@ -137,7 +156,7 @@
     for (const key of ['稳定长期收入', '稳定长期支出'])
       if (stat[key] !== undefined && !record(stat[key])) warnings.push(`${key}格式异常`);
     return { messageId: floor.message_id, countries, income: collect(stat.稳定长期收入), expense: collect(stat.稳定长期支出),
-      history: recentHistoryEntries(wallet?.货币变动记录, stat.货币变动记录).map(([time, value]) => ({ time,
+      history: recentHistoryEntries(walletHistorySources(stat, wallet)).map(([time, value]) => ({ time,
         text: typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value ?? '') })), warnings };
   }
   function settle(data, nowMinutes, settledTime, toMinutes) {
