@@ -1813,6 +1813,7 @@
 }
 
 .acu-settings-overlay .acu-slider-row input[type='range']::-webkit-slider-runnable-track {
+  height: 6px !important;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -1821,8 +1822,10 @@
 .acu-settings-overlay .acu-slider-row input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none !important;
   appearance: none !important;
+  box-sizing: border-box !important;
   width: 16px !important;
   height: 16px !important;
+  margin-top: -5px !important;
   border-radius: 50% !important;
   background: var(--acu-slider-fill) !important;
   border: 2px solid var(--acu-chat-bg) !important;
