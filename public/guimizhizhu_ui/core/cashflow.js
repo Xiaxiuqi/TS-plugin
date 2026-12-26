@@ -58,6 +58,26 @@
     });
     return result;
   }
+  function parseHistoryTime(label) {
+    const text = String(label || '').trim();
+    const era = text.match(/(\d+)\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日(?:\s*星期[一二三四五六日天])?(?:\s*(\d{1,2})\s*[:：]\s*(\d{1,2}))?/);
+    if (era) {
+      return Number(era[1]) * 1e8 + Number(era[2]) * 1e6 + Number(era[3]) * 1e4 + Number(era[4] || 0) * 100 + Number(era[5] || 0);
+    }
+    const iso = text.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:\s*(\d{1,2})\s*[:：]\s*(\d{1,2}))?/);
+    if (iso) {
+      return Number(iso[1]) * 1e8 + Number(iso[2]) * 1e6 + Number(iso[3]) * 1e4 + Number(iso[4] || 0) * 100 + Number(iso[5] || 0);
+    }
+    return null;
+  }
+  function recentHistoryEntries(primary, fallback = null, limit = 5) {
+    const merged = new Map();
+    for (const [k, v] of entries(fallback)) merged.set(k, v);
+    for (const [k, v] of entries(primary)) merged.set(k, v);
+    const list = [...merged.entries()].map(([time, value], idx) => ({ time, value, ts: parseHistoryTime(time), idx }));
+    list.sort((a, b) => (a.ts !== null && b.ts !== null ? a.ts - b.ts || a.idx - b.idx : a.idx - b.idx));
+    return list.slice(-limit).map(({ time, value }) => [time, value]);
+  }
   function normalize(data) {
     const wallet = data?.stat_data?.货币; if (!record(wallet)) return false;
     let changed = false;
@@ -70,7 +90,7 @@
     }
     const history = wallet.货币变动记录;
     if (history !== undefined) {
-      const recent = Object.fromEntries(entries(history).slice(-5));
+      const recent = Object.fromEntries(recentHistoryEntries(history));
       if (JSON.stringify(history) !== JSON.stringify(recent)) { wallet.货币变动记录 = recent; changed = true; }
     }
     return changed;
@@ -117,7 +137,7 @@
     for (const key of ['稳定长期收入', '稳定长期支出'])
       if (stat[key] !== undefined && !record(stat[key])) warnings.push(`${key}格式异常`);
     return { messageId: floor.message_id, countries, income: collect(stat.稳定长期收入), expense: collect(stat.稳定长期支出),
-      history: entries(wallet?.货币变动记录).slice(-5).map(([time, value]) => ({ time,
+      history: recentHistoryEntries(wallet?.货币变动记录, stat.货币变动记录).map(([time, value]) => ({ time,
         text: typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value ?? '') })), warnings };
   }
   function settle(data, nowMinutes, settledTime, toMinutes) {

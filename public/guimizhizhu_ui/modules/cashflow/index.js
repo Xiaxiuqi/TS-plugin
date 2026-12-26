@@ -59,7 +59,7 @@
     }
     const history = node('section'); history.append(node('h3', '', '最近货币变动'));
     if (!report.history.length) history.append(node('p', '', '暂无变动记录'));
-    for (const line of report.history) {
+    for (const line of [...report.history].reverse()) {
       const row = node('article'); row.append(node('h4', '', line.time), node('p', '', line.text)); history.append(row);
     }
     state.main.append(history);
