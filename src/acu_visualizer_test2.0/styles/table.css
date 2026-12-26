@@ -150,6 +150,7 @@
 .acu-table-container {
   position: relative;
   width: 100%;
+  flex-shrink: 0;
   margin: 12px 0;
   color: var(--acu-text);
   transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
