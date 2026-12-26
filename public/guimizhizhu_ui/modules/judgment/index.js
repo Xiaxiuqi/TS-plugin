@@ -141,7 +141,18 @@
     for (const source of mesText.querySelectorAll('blockquote,pre')) {
       if (source.parentElement.closest('blockquote,pre')) continue;
       if (source.querySelector('img,video,audio,iframe')) continue;
-      const raw = textOf(source).trim().replace(/^>\s*/gm, '');
+      let raw = textOf(source).trim().replace(/^>\s*/gm, '');
+      let headerEl = null;
+      if (!/^(?:【判定请求\s*\||判定请求\s*\|)/.test(raw)) {
+        const prev = source.previousElementSibling;
+        if (prev && !prev.querySelector('blockquote,pre,img,video,audio,iframe')) {
+          const prevText = textOf(prev).trim().replace(/^>\s*/gm, '');
+          if (/^(?:【判定请求\s*\||判定请求\s*\|)[^\n]*$/.test(prevText)) {
+            raw = `${prevText}\n${raw}`;
+            headerEl = prev;
+          }
+        }
+      }
       if (!/^(?:【判定请求\s*\||判定请求\s*\|)/.test(raw)) continue;
       const last = raw.split('\n').map(line => line.trim()).filter(Boolean).at(-1);
       if (!/^(?:【(?:对抗)?判定结果[：:][^】]+】|.*<[^<>]+[：:]\s*[+-]?\d+>)$/.test(last)) continue;
@@ -155,6 +166,7 @@
       if (!rendered.length) continue;
       const localMount = createMountNode(doc, messageId, rendered, engine);
       mounts.push({ anchor: source, where: 'afterend', mount: localMount });
+      if (headerEl) hidden.push(headerEl);
       hidden.push(source);
       for (const row of rendered) {
         cards.set(row.identity, row.block);
