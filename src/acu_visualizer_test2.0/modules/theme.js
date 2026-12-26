@@ -100,6 +100,14 @@ export function isDarkCssColor(colorStr) {
 export function readResolvedHostTheme() {
   const { hostWin, hostDoc } = getHostWindowAndDocument();
   const rootStyle = hostWin.getComputedStyle(hostDoc.documentElement);
+  const bubbleMesEl =
+    hostDoc.querySelector('body.bubblechat #chat > .mes') ||
+    hostDoc.querySelector('body.bubblechat .mes') ||
+    hostDoc.querySelector('#chat > .mes');
+  const mesBgComputed = bubbleMesEl ? hostWin.getComputedStyle(bubbleMesEl).backgroundColor : '';
+  const mesParsed = parseCssColor(mesBgComputed);
+  const hasVisibleMesBg = Boolean(mesParsed && mesParsed.a > 0.05);
+
   const chatEl = hostDoc.getElementById('chat');
   const chatBgComputed = chatEl ? hostWin.getComputedStyle(chatEl).backgroundColor : '';
 
@@ -109,12 +117,17 @@ export function readResolvedHostTheme() {
   const smartEm = rootStyle.getPropertyValue('--SmartThemeEmColor').trim();
 
   const chatParsed = parseCssColor(smartChat) || parseCssColor(chatBgComputed);
-  const resolvedChatColor =
-    chatParsed && chatParsed.a > 0.05 ? smartChat || chatBgComputed : chatBgComputed || '#f7f3ea';
+  const resolvedChatColor = hasVisibleMesBg
+    ? mesBgComputed
+    : chatParsed && chatParsed.a > 0.05
+      ? smartChat || chatBgComputed
+      : chatBgComputed || '#f7f3ea';
 
   const blurParsed = parseCssColor(smartBlur);
   const resolvedPanelColor =
-    blurParsed && blurParsed.a >= 0.45 ? smartBlur : 'color-mix(in srgb, var(--acu-chat-bg) 94%, var(--acu-text) 6%)';
+    !hasVisibleMesBg && blurParsed && blurParsed.a >= 0.45
+      ? smartBlur
+      : 'color-mix(in srgb, var(--acu-chat-bg) 94%, var(--acu-text) 6%)';
 
   const isDarkHost = isDarkCssColor(resolvedChatColor);
   return {
