@@ -760,29 +760,29 @@
 }
 
 .acu-table-container .data-table tbody tr:nth-child(even) td {
-  background: var(--acu-zebra);
+  background-color: var(--acu-zebra);
 }
 
 .acu-table-container .data-table tbody tr:hover td {
-  background: var(--acu-hover);
+  background-image: linear-gradient(var(--acu-hover), var(--acu-hover));
 }
 
-/* 语义高亮：用户编辑=柔和绿，DB更新=主题强调色，待删除=柔和红+删除线（无括号边框；压过偶数行与悬浮态） */
+/* 语义高亮：用户编辑=柔和绿，DB更新=主题强调色，待删除=柔和红+删除线（使用 background-color 保留背景色，悬浮时由 background-image 叠加 hover  tint） */
 .acu-table-container .data-table tbody tr td.acu-highlight-user-edit,
 .acu-table-container .data-table tbody tr:hover td.acu-highlight-user-edit {
-  background: var(--acu-green-soft) !important;
+  background-color: var(--acu-green-soft) !important;
 }
 
 .acu-table-container .data-table tbody tr td.acu-highlight-changed,
 .acu-table-container .data-table tbody tr:hover td.acu-highlight-changed {
-  background: var(--acu-accent-soft) !important;
+  background-color: var(--acu-accent-soft) !important;
 }
 
 .acu-table-container .data-table tbody tr.pending-deletion td,
 .acu-table-container .data-table tbody tr.pending-deletion:hover td,
 .acu-table-container .data-table tbody tr td.pending-deletion-cell,
 .acu-table-container .data-table tbody tr:hover td.pending-deletion-cell {
-  background: var(--acu-red-soft) !important;
+  background-color: var(--acu-red-soft) !important;
   text-decoration: line-through;
   opacity: 0.72;
 }
