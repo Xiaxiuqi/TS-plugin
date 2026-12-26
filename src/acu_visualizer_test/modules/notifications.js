@@ -2,7 +2,7 @@
 // 来源：public/acu_visualizer/acu_visualizer-test.js 中 showNotification()、updateNotificationPositions()、removeNotification()。
 // 迁移原则：保留原 DOM class、队列行为、动画时间与间距，不夹带优化。
 
-import { getCore } from '../core/bridge.js';
+import { getCore, getParentWindow } from '../core/bridge.js';
 import { acuButtonIconLabel } from '../core/constants.js';
 
 export const NOTIFICATION_SPACING = 10;
@@ -71,7 +71,7 @@ export function clearNotifications(core = getCore()) {
 
 export function showLoadSuccessNotification() {
   const now = Date.now();
-  const hostWindow = window.parent || window;
+  const hostWindow = getParentWindow();
   if (
     hostWindow.__ACU_VISUALIZER_TEST_LAST_LOAD_NOTIFICATION_AT__ &&
     now - hostWindow.__ACU_VISUALIZER_TEST_LAST_LOAD_NOTIFICATION_AT__ < 5000

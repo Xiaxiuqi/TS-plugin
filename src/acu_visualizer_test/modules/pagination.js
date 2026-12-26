@@ -73,6 +73,48 @@ export function generatePaginationHTML(tableName, totalRows, currentPage) {
   return html;
 }
 
+export function refreshTableSection(
+  $section,
+  tableName,
+  tableData,
+  {
+    getTableViewState,
+    renderDataTable,
+    bindCellEventsForSection,
+    bindPaginationEvents: bindPaginationFn = bindPaginationEvents,
+    bindRowDragEvents,
+    core = getCore(),
+    getSafeTableId,
+  } = {},
+) {
+  if (!$section?.length || !tableData || typeof renderDataTable !== 'function') return;
+
+  const tableViewState = typeof getTableViewState === 'function'
+    ? getTableViewState(tableData, tableName)
+    : { filteredTotalCount: tableData.rows ? tableData.rows.length : 0, currentPage: getCurrentPageForTable(tableName) };
+  const paginationHtml = generatePaginationHTML(tableName, tableViewState.filteredTotalCount, tableViewState.currentPage);
+  const newTableHtml = renderDataTable(tableData, tableName, { tableViewState });
+
+  $section.find('.acu-pagination-container').remove();
+  $section.find('.section-title').after(paginationHtml);
+  replaceTableBodyHTML($section, newTableHtml);
+
+  if (typeof bindCellEventsForSection === 'function') {
+    bindCellEventsForSection($section, tableName);
+  } else if (typeof bindRowDragEvents === 'function') {
+    bindRowDragEvents($section, tableName);
+  }
+
+  bindPaginationFn($section, tableName, tableData, {
+    getSafeTableId,
+    getTableViewState,
+    renderDataTable,
+    bindCellEventsForSection,
+    bindRowDragEvents,
+    core,
+  });
+}
+
 export function bindPaginationEvents(
   $section,
   tableName,
@@ -101,32 +143,14 @@ export function bindPaginationEvents(
       }
 
       const $tableSection = $(`#acu-table-${getSafeTableId(tableName)}`);
-      if ($tableSection.length) {
-        const tableViewState = typeof getTableViewState === 'function'
-          ? getTableViewState(tableData, tableName)
-          : { filteredTotalCount: tableData.rows ? tableData.rows.length : 0, currentPage: getCurrentPageForTable(tableName) };
-        const paginationHtml = generatePaginationHTML(tableName, tableViewState.filteredTotalCount, tableViewState.currentPage);
-        const newTableHtml = renderDataTable(tableData, tableName, { tableViewState });
-
-        $tableSection.find('.acu-pagination-container').remove();
-        $tableSection.find('.section-title').after(paginationHtml);
-        replaceTableBodyHTML($tableSection, newTableHtml);
-
-        if (typeof bindCellEventsForSection === 'function') {
-          bindCellEventsForSection($tableSection);
-        }
-        bindPaginationEvents($section, tableName, tableData, {
-          getSafeTableId,
-          getTableViewState,
-          renderDataTable,
-          bindCellEventsForSection,
-          bindRowDragEvents,
-          core,
-        });
-        if (typeof bindRowDragEvents === 'function') {
-          bindRowDragEvents($tableSection, tableName);
-        }
-      }
+      refreshTableSection($tableSection, tableName, tableData, {
+        getSafeTableId,
+        getTableViewState,
+        renderDataTable,
+        bindCellEventsForSection,
+        bindRowDragEvents,
+        core,
+      });
     });
 }
 

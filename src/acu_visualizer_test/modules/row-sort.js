@@ -4,7 +4,8 @@
 
 import { getCore } from '../core/bridge.js';
 import { state } from '../core/state.js';
-import { generatePaginationHTML, replaceTableBodyHTML } from './pagination.js';
+import { readJSON, writeJSON } from '../core/storage.js';
+import { refreshTableSection } from './pagination.js';
 import { getActiveTabState } from './tabs.js';
 
 export const ROW_MAPPING_KEY_PREFIX = 'acu_row_position_mapping_';
@@ -41,12 +42,6 @@ export function getOriginalRowIndex(tableName, displayIndex, rowPositionMapping 
   return rowPositionMapping[tableName][displayIndex];
 }
 
-export function getDisplayRowIndex(tableName, originalIndex, rowPositionMapping = state.rowPositionMapping) {
-  if (!rowPositionMapping[tableName]) return originalIndex;
-  const displayIndex = rowPositionMapping[tableName].indexOf(originalIndex);
-  return displayIndex !== -1 ? displayIndex : originalIndex;
-}
-
 export function moveRow(tableName, fromIndex, insertIndex, rowPositionMapping = state.rowPositionMapping) {
   if (!rowPositionMapping[tableName]) return false;
   const mapping = rowPositionMapping[tableName];
@@ -70,46 +65,35 @@ export function moveRow(tableName, fromIndex, insertIndex, rowPositionMapping = 
     return true;
   }
 
-  try {
-    localStorage.setItem(`${ROW_MAPPING_KEY_PREFIX}${tableName}`, JSON.stringify(mapping));
-  } catch (e) {
-    console.warn('[ACU] 无法保存行位置映射:', e);
-  }
+  writeJSON(`${ROW_MAPPING_KEY_PREFIX}${tableName}`, mapping);
   return true;
 }
 
 export function loadRowMapping(tableName, rowPositionMapping = state.rowPositionMapping) {
-  try {
-    const saved = localStorage.getItem(`${ROW_MAPPING_KEY_PREFIX}${tableName}`);
-    if (saved) {
-      rowPositionMapping[tableName] = JSON.parse(saved);
-    }
-  } catch (e) {
-    console.warn('[ACU] 无法加载行位置映射:', e);
-    rowPositionMapping[tableName] = [];
+  const saved = readJSON(`${ROW_MAPPING_KEY_PREFIX}${tableName}`, null);
+  if (Array.isArray(saved)) {
+    rowPositionMapping[tableName] = saved;
   }
 }
 
 function refreshTableSectionAfterRowMove($section, tableName, deps = {}) {
-  const { $ } = deps.core || getCore();
+  const core = deps.core || getCore();
+  const { $ } = core;
   const rawData = deps.getTableData?.();
   const tables = deps.processJsonData?.(rawData);
   if (!tables || !tables[tableName] || typeof deps.renderDataTable !== 'function') return;
 
   const $tableSection = $(`#acu-table-${deps.getSafeTableId?.(tableName)}`);
   const $targetSection = $tableSection.length ? $tableSection : $section;
-  if (!$targetSection.length) return;
-
-  const tableViewState = deps.getTableViewState?.(tables[tableName], tableName)
-    || { filteredTotalCount: tables[tableName].rows.length, currentPage: deps.getCurrentPageForTable?.(tableName) || 0 };
-  const paginationHtml = generatePaginationHTML(tableName, tableViewState.filteredTotalCount, tableViewState.currentPage);
-  const newTableHtml = deps.renderDataTable(tables[tableName], tableName, { tableViewState });
-  $targetSection.find('.acu-pagination-container').remove();
-  $targetSection.find('.section-title').after(paginationHtml);
-  replaceTableBodyHTML($targetSection, newTableHtml);
-  deps.bindCellEventsForSection?.($targetSection);
-  deps.bindPaginationEvents?.($targetSection, tableName, tables[tableName]);
-  bindRowDragEvents($targetSection, tableName, deps);
+  refreshTableSection($targetSection, tableName, tables[tableName], {
+    getSafeTableId: deps.getSafeTableId,
+    getTableViewState: deps.getTableViewState,
+    renderDataTable: deps.renderDataTable,
+    bindCellEventsForSection: deps.bindCellEventsForSection,
+    bindPaginationEvents: deps.bindPaginationEvents,
+    bindRowDragEvents: ($sec, name) => bindRowDragEvents($sec, name, deps),
+    core,
+  });
 }
 
 function clearHorizontalColumnDragState($section) {

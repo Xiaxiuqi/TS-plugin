@@ -16,14 +16,6 @@ export function getParentWindow() {
   return window.parent || window;
 }
 
-export function getTopWindow() {
-  try {
-    return window.top || window;
-  } catch (e) {
-    return window;
-  }
-}
-
 export function getPreferredStorage(settingsKeys = DATABASE_SETTINGS_KEYS) {
   let storage = window.localStorage;
 

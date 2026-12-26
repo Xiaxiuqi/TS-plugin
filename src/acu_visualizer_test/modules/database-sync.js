@@ -3,7 +3,7 @@
 // 迁移原则：保留精准 API 优先、全量保存后备、删除倒序、保存后状态清理语义，不夹带优化。
 
 import { getCore } from '../core/bridge.js';
-import { UpdateController, getPendingDeletions, savePendingDeletions, state } from '../core/state.js';
+import { UpdateController, getPendingDeletions, state } from '../core/state.js';
 import { generateDataHash, generateDiffMap } from './diff-highlighting.js';
 import { cleanupRuntimeState } from './state-cleanup.js';
 
@@ -191,7 +191,6 @@ export async function saveDataToDatabase(tableData, updateContext = null, deps =
         }
 
         state.pendingDeletes.clear();
-        savePendingDeletions({}, state.pendingDeletes);
         state.hashes.lastTableDataHash = generateDataHash(tableData);
         deps.showNotification?.(`保存成功！(${usedMethod})`, 'success');
 

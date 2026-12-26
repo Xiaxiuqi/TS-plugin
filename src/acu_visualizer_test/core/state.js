@@ -10,7 +10,6 @@ export const createInitialState = () => ({
     isEditingRowOrder: false,
     isFirstRender: true,
     isCellEditing: false,
-    isRefreshing: false,
     isSearchVisible: false,
     tablePositionUpdateQueued: false,
   },
@@ -35,7 +34,6 @@ export const createInitialState = () => ({
     isDragging: false,
   },
 
-  currentPagination: {},
   currentDiffMap: new Set(),
   currentUserEditMap: new Set(),
   pendingDeletes: new Set(),
@@ -85,13 +83,4 @@ export const getPendingDeletions = (pendingDeletesSet = state.pendingDeletes) =>
     }
   });
   return deletions;
-};
-
-export const savePendingDeletions = (deletions, pendingDeletesSet = state.pendingDeletes) => {
-  pendingDeletesSet.clear();
-  Object.keys(deletions || {}).forEach(tableName => {
-    deletions[tableName].forEach(rowIndex => {
-      pendingDeletesSet.add(`${tableName}-row-${rowIndex}`);
-    });
-  });
 };

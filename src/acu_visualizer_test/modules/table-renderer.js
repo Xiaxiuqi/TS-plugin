@@ -23,7 +23,6 @@ import {
   generateDiffMap,
   isCellDBUpdated,
   isCellUserEdited,
-  shouldShowBadge,
 } from './diff-highlighting.js';
 import { generatePaginationHTML, PAGE_SIZE } from './pagination.js';
 import { getOriginalRowIndex, initializeRowMapping } from './row-sort.js';
@@ -31,7 +30,7 @@ import { escapeCellHtml, filterRowDisplayIndices, generateSearchToolbarHTML, hig
 import { cleanupRuntimeState } from './state-cleanup.js';
 import { getSafeTableId, getTableData, processJsonData } from './table-data.js';
 import { getOrderedTableNames } from './table-sort.js';
-import { getActiveTabState } from './tabs.js';
+import { generateTabButtonHTML, getActiveTabState } from './tabs.js';
 
 function generateEditableCellHTML(tableData, tableName, originalIndex, colIndex, cell, extraClass = '', extraAttrs = '') {
   const formattedContent = highlightSearchMatches(cell || '', state.search.currentSearchTerm);
@@ -199,11 +198,7 @@ export function generateTableHTML(deps = {}) {
       const tableData = tables[tableName];
       const safeId = deps.getSafeTableId ? deps.getSafeTableId(tableName) : getSafeTableId(tableName);
       const rowCount = tableData.rows ? tableData.rows.length : 0;
-      const isActive = validActiveTab === tableName ? 'active' : '';
-      const hasUpdateClass = shouldShowBadge(tableName) ? 'has-updates' : '';
-      const escapedSafeId = escapeCellHtml(safeId);
-      const escapedTableName = escapeCellHtml(tableName);
-      html += `<button class="acu-tab-btn ${isActive} ${hasUpdateClass}" data-table-id="${escapedSafeId}" data-table-name="${escapedTableName}">${escapedTableName}<span style="font-size: 10px; margin-left: 5px; opacity: 0.7;">(${rowCount})</span>${shouldShowBadge(tableName) ? '<span class="acu-update-badge"></span>' : ''}</button>`;
+      html += generateTabButtonHTML(tableName, { safeId, rowCount, activeTab: validActiveTab });
     });
     html += `</div><div class="table-content-area acu-scroll-container">`;
     orderedTableNames.forEach(tableName => {
@@ -323,13 +318,11 @@ export function bindTableEvents(deps = {}) {
 }
 
 export function performRefreshTable(deps = {}) {
-  state.flags.isRefreshing = true;
   deps.resetScrollPositionToTop?.();
   state.hashes.lastTableDataHash = '';
   state.flags.isFirstRender = true;
   deps.clearAllTabUpdates?.();
   deps.insertTableAfterLatestAIMessage?.();
-  state.flags.isRefreshing = false;
   deps.showNotification?.('表格已刷新', 'info');
 }
 

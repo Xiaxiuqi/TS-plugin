@@ -2,11 +2,11 @@
 // 来源：public/acu_visualizer/acu_visualizer-test.js 中 showCellMenu()、handleCellAction() 的编辑/插入/删除/恢复/发送输入框逻辑。
 // 迁移原则：保留原菜单 class、data-action、插入占位符、pending delete 语义，不夹带优化。
 
-import { getCore } from '../core/bridge.js';
+import { getCore, getParentWindow, getSillyTavern } from '../core/bridge.js';
 import { acuMenuItemContent } from '../core/constants.js';
-import { removeWithEvents } from '../core/dom-cleanup.js';
+import { bindOutsideClickClose, positionPopupMenu, removeWithEvents } from '../core/dom-cleanup.js';
 import { recordCellPreviousValue } from './cell-history.js';
-import { formatCellHtml } from './search.js';
+import { escapeCellHtml, formatCellHtml } from './search.js';
 
 export function createEmptyRow(colCount) {
   const newRow = [];
@@ -18,15 +18,6 @@ export function createEmptyRow(colCount) {
     }
   }
   return newRow;
-}
-
-function escapeTextareaValue(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 }
 
 function setRowPendingDeletionState($, cell, rowIndex, isPending) {
@@ -66,7 +57,7 @@ export function generateCellMenuHTML({ config, isNightMode, isPendingDelete, sho
 }
 
 export function generateEditDialogHTML({ tableName, cellContent, isNightMode }) {
-  const escapedTableName = escapeTextareaValue(tableName);
+  const escapedTableName = escapeCellHtml(tableName);
   const dialogStyle = `
             <style>
                 .acu-edit-dialog { background: var(--acu-background, #fff); color: var(--acu-text, #333); }
@@ -97,7 +88,7 @@ export function generateEditDialogHTML({ tableName, cellContent, isNightMode }) 
                         <div class="acu-edit-dialog">
                             <div class="acu-edit-header">编辑单元格内容 - ${escapedTableName}</div>
                             <div class="acu-edit-content">
-                                <textarea class="acu-edit-textarea" placeholder="请输入内容...">${escapeTextareaValue(cellContent)}</textarea>
+                                <textarea class="acu-edit-textarea" placeholder="请输入内容...">${escapeCellHtml(cellContent)}</textarea>
                                 <div class="acu-edit-buttons">
                                     <button class="acu-cancel-btn">取消</button>
                                     <button class="acu-save-btn">保存</button>
@@ -109,14 +100,14 @@ export function generateEditDialogHTML({ tableName, cellContent, isNightMode }) 
 }
 
 export function generateRowEditDialogHTML({ tableName, rowFields, isNightMode }) {
-  const escapedTableName = escapeTextareaValue(tableName);
+  const escapedTableName = escapeCellHtml(tableName);
   const baseDialog = generateEditDialogHTML({ tableName, cellContent: '', isNightMode });
   const fieldHtml = rowFields
     .map(
       field => `
         <div class="acu-row-edit-field">
-          <label class="acu-row-edit-label" for="acu-row-edit-${field.colIndex}">${escapeTextareaValue(field.label)}</label>
-          <textarea id="acu-row-edit-${field.colIndex}" class="acu-edit-textarea acu-row-edit-textarea" data-col-index="${field.colIndex}" placeholder="请输入内容...">${escapeTextareaValue(field.value)}</textarea>
+          <label class="acu-row-edit-label" for="acu-row-edit-${field.colIndex}">${escapeCellHtml(field.label)}</label>
+          <textarea id="acu-row-edit-${field.colIndex}" class="acu-edit-textarea acu-row-edit-textarea" data-col-index="${field.colIndex}" placeholder="请输入内容...">${escapeCellHtml(field.value)}</textarea>
         </div>
       `,
     )
@@ -145,19 +136,23 @@ function bindEditOverlayCloseHandlers($editOverlay, $, saveEdit, cancelEdit) {
     });
 }
 
+function bindEditKeyboardShortcuts($inputs, saveEdit, cancelEdit) {
+  $inputs.on('keydown.acu', e => {
+    if (e.key === 'Enter' && e.ctrlKey) {
+      e.preventDefault();
+      saveEdit();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      cancelEdit();
+    }
+  });
+}
+
 export function showCellMenu(event, cell, deps = {}) {
   const { $ } = deps.core || getCore();
   $('.acu-cell-menu, .acu-edit-overlay').each(function () {
     removeWithEvents($(this));
   });
-
-  // 兼容清理迁移前可能残留的全局关闭监听。
-  if (window.acuCellMenuCloseHandler) {
-    document.removeEventListener('click', window.acuCellMenuCloseHandler);
-    if (window.parent && window.parent.document) {
-      window.parent.document.removeEventListener('click', window.acuCellMenuCloseHandler);
-    }
-  }
 
   const tableKey = $(cell).data('table-key');
   const tableName = $(cell).data('table-name');
@@ -176,35 +171,18 @@ export function showCellMenu(event, cell, deps = {}) {
 
   const clickX = event.clientX;
   const clickY = event.clientY;
-  const menuWidth = $menu.outerWidth();
-  const menuHeight = $menu.outerHeight();
-  const viewportWidth = window.innerWidth;
-  const viewportHeight = window.innerHeight;
-
-  let menuX = clickX + 10;
-  let menuY = clickY + 10;
-  if (menuX + menuWidth > viewportWidth) menuX = clickX - menuWidth - 10;
-  if (menuY + menuHeight > viewportHeight) menuY = clickY - menuHeight - 10;
-  menuX = Math.max(10, menuX);
-  menuY = Math.max(10, menuY);
-  $menu.css({ left: `${menuX}px`, top: `${menuY}px` });
+  positionPopupMenu($menu, clickX, clickY, { fixed: false });
   $menu.data('clickX', clickX);
   $menu.data('clickY', clickY);
 
-  const closeRecords = [];
-  const removeCloseListeners = () => {
-    closeRecords.splice(0).forEach(record => deps.schedulerRegistry?.removeEventListener?.(record));
-    if (window.acuCellMenuCloseHandler) {
-      document.removeEventListener('click', window.acuCellMenuCloseHandler);
-      if (window.parent && window.parent.document) {
-        window.parent.document.removeEventListener('click', window.acuCellMenuCloseHandler);
-      }
-    }
-  };
+  const removeCloseListeners = bindOutsideClickClose(
+    $menu,
+    () => removeWithEvents($menu),
+    deps.schedulerRegistry,
+  );
 
   $menu.find('.acu-cell-menu-item').on('click.acu', function () {
     const action = $(this).data('action');
-    const shouldCloseMenu = true;
     if (action === 'history') {
       const simulatedEvent = {
         clientX: $menu.data('clickX'),
@@ -216,42 +194,9 @@ export function showCellMenu(event, cell, deps = {}) {
     } else {
       handleCellAction(action, tableKey, tableName, rowIndex, colIndex, cell, cellContent, null, deps);
     }
-    if (shouldCloseMenu) {
-      removeCloseListeners();
-      removeWithEvents($menu);
-    }
+    removeCloseListeners();
+    removeWithEvents($menu);
   });
-
-  const closeMenu = e => {
-    if (!$menu.is(e.target) && $menu.has(e.target).length === 0) {
-      removeCloseListeners();
-      removeWithEvents($menu);
-    }
-  };
-
-  window.acuCellMenuCloseHandler = closeMenu;
-  setTimeout(() => {
-    const listenerOptions = { once: false };
-    const iframeRecord = deps.schedulerRegistry?.addEventListener?.(document, 'click', closeMenu, listenerOptions);
-    if (iframeRecord) {
-      closeRecords.push(iframeRecord);
-    } else {
-      document.addEventListener('click', closeMenu, listenerOptions);
-    }
-    if (window.parent && window.parent.document && window.parent.document !== document) {
-      const parentRecord = deps.schedulerRegistry?.addEventListener?.(
-        window.parent.document,
-        'click',
-        closeMenu,
-        listenerOptions,
-      );
-      if (parentRecord) {
-        closeRecords.push(parentRecord);
-      } else {
-        window.parent.document.addEventListener('click', closeMenu, listenerOptions);
-      }
-    }
-  }, 100);
 
   event.stopPropagation();
   event.preventDefault();
@@ -341,15 +286,7 @@ export async function handleCellAction(
       };
 
       bindEditOverlayCloseHandlers($editOverlay, $, saveEdit, cancelEdit);
-      $textarea.on('keydown.acu', function (e) {
-        if (e.key === 'Enter' && e.ctrlKey) {
-          e.preventDefault();
-          saveEdit();
-        } else if (e.key === 'Escape') {
-          e.preventDefault();
-          cancelEdit();
-        }
-      });
+      bindEditKeyboardShortcuts($textarea, saveEdit, cancelEdit);
       break;
     }
 
@@ -463,15 +400,7 @@ export async function handleCellAction(
       };
 
       bindEditOverlayCloseHandlers($editOverlay, $, saveEdit, cancelEdit);
-      $textareas.on('keydown.acu', function (e) {
-        if (e.key === 'Enter' && e.ctrlKey) {
-          e.preventDefault();
-          saveEdit();
-        } else if (e.key === 'Escape') {
-          e.preventDefault();
-          cancelEdit();
-        }
-      });
+      bindEditKeyboardShortcuts($textareas, saveEdit, cancelEdit);
       break;
     }
 
@@ -527,23 +456,24 @@ export async function handleCellAction(
     case 'sendToInput':
       try {
         const textToSend = cellContent || '';
-        const input = parent.document.getElementById('send_textarea');
+        const hostWindow = getParentWindow();
+        const input = hostWindow.document.getElementById('send_textarea');
         if (input) {
           const currentValue = input.value || '';
           const finalValue = currentValue ? `${currentValue}\n${textToSend}` : textToSend;
           input.value = finalValue;
 
-          const host$ = parent.jQuery || window.jQuery;
+          const host$ = hostWindow.jQuery || window.jQuery;
           if (host$) {
             host$(input).trigger('input').trigger('change');
           } else {
-            const HostEvent = parent.Event || Event;
+            const HostEvent = hostWindow.Event || Event;
             input.dispatchEvent(new HostEvent('input', { bubbles: true }));
             input.dispatchEvent(new HostEvent('change', { bubbles: true }));
           }
 
           try {
-            const context = parent.SillyTavern?.getContext?.();
+            const context = getSillyTavern()?.getContext?.();
             if (context) {
               context.input = finalValue;
             }

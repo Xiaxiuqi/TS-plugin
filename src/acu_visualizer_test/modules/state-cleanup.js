@@ -4,7 +4,6 @@
 
 const CELL_KEY_RE = /^(.+)-(\d+)-(\d+)$/;
 const ROW_KEY_RE = /^(.+)-row-(\d+)$/;
-const PAGE_SIZE = 20;
 
 export function parseRuntimeStateKey(key) {
   const text = String(key || '');
@@ -121,37 +120,8 @@ export function cleanupRowPositionMapping(rowPositionMapping, liveIndex) {
   return { before: tableNames.length, after: Object.keys(mapping).length, removedTables, trimmedEntries };
 }
 
-export function cleanupCurrentPagination(currentPagination, liveIndex) {
-  const pagination = currentPagination || {};
-  const tableNames = Object.keys(pagination);
-  let removedTables = 0;
-  let clampedPages = 0;
-
-  tableNames.forEach(tableName => {
-    if (!liveIndex.tableNames.has(tableName)) {
-      delete pagination[tableName];
-      removedTables += 1;
-      return;
-    }
-
-    const rowCount = liveIndex.tableNameToRowCount.get(tableName) ?? 0;
-    const maxPage = Math.max(0, Math.ceil(rowCount / PAGE_SIZE) - 1);
-    const currentPage = Number.parseInt(String(pagination[tableName] || 0), 10);
-    if (!Number.isFinite(currentPage) || currentPage < 0) {
-      pagination[tableName] = 0;
-      clampedPages += 1;
-    } else if (currentPage > maxPage) {
-      pagination[tableName] = maxPage;
-      clampedPages += 1;
-    }
-  });
-
-  return { before: tableNames.length, after: Object.keys(pagination).length, removedTables, clampedPages };
-}
-
 export function getRuntimeStateStats(runtimeState) {
   const rowPositionMapping = runtimeState?.rowPositionMapping || {};
-  const currentPagination = runtimeState?.currentPagination || {};
 
   return {
     currentDiffMapSize: runtimeState?.currentDiffMap?.size ?? 0,
@@ -162,7 +132,6 @@ export function getRuntimeStateStats(runtimeState) {
       (sum, value) => sum + (Array.isArray(value) ? value.length : 0),
       0,
     ),
-    currentPaginationTables: Object.keys(currentPagination).length,
   };
 }
 
@@ -176,7 +145,6 @@ export function cleanupRuntimeState(tableData, runtimeState, options = {}) {
     currentUserEditMap: cleanupRuntimeKeySet(runtimeState?.currentUserEditMap, liveIndex, options),
     pendingDeletes: cleanupRuntimeKeySet(runtimeState?.pendingDeletes, liveIndex, options),
     rowPositionMapping: cleanupRowPositionMapping(runtimeState?.rowPositionMapping, liveIndex),
-    currentPagination: cleanupCurrentPagination(runtimeState?.currentPagination, liveIndex),
   };
 
   result.after = getRuntimeStateStats(runtimeState);
@@ -185,8 +153,7 @@ export function cleanupRuntimeState(tableData, runtimeState, options = {}) {
     result.currentUserEditMap.removed +
     result.pendingDeletes.removed +
     result.rowPositionMapping.removedTables +
-    result.rowPositionMapping.trimmedEntries +
-    result.currentPagination.removedTables;
+    result.rowPositionMapping.trimmedEntries;
 
   return result;
 }

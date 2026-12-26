@@ -9,16 +9,6 @@ export function getSearchTerm(searchState = state.search) {
   return searchState.currentSearchTerm || '';
 }
 
-export function setSearchTerm(term, searchState = state.search) {
-  searchState.currentSearchTerm = term || '';
-  return searchState.currentSearchTerm;
-}
-
-export function setSearchVisible(visible, flags = state.flags) {
-  flags.isSearchVisible = !!visible;
-  return flags.isSearchVisible;
-}
-
 export function filterRowDisplayIndices(
   tableData,
   tableName,
@@ -41,21 +31,6 @@ export function filterRowDisplayIndices(
         .includes(term);
     });
   });
-}
-
-export function countFilteredRows(tableData, searchTerm = getSearchTerm()) {
-  const rowCount = tableData?.rows ? tableData.rows.length : 0;
-  if (!searchTerm) return rowCount;
-  const term = searchTerm.toLowerCase();
-  return tableData.rows.filter(row =>
-    row.some(
-      (cell, idx) =>
-        idx > 0 &&
-        String(cell || '')
-          .toLowerCase()
-          .includes(term),
-    ),
-  ).length;
 }
 
 export function escapeCellHtml(value) {

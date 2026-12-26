@@ -140,7 +140,11 @@ export function getStorageSize() {
   return (total / 1024 / 1024).toFixed(2);
 }
 
-export function cleanupStorage({ showNotification, getCellHistoryAll, saveCellHistoryAll } = {}) {
+export function cleanupStorage({
+  showNotification,
+  getCellHistoryAll: getHistoryFn = getCellHistoryAll,
+  saveCellHistoryAll: saveHistoryFn = saveCellHistoryAll,
+} = {}) {
   try {
     const size = parseFloat(getStorageSize());
 
@@ -155,14 +159,10 @@ export function cleanupStorage({ showNotification, getCellHistoryAll, saveCellHi
         localStorage.removeItem(snapshotKey);
       }
 
-      const history = typeof getCellHistoryAll === 'function' ? getCellHistoryAll() : getCellHistoryAllDefault();
+      const history = getHistoryFn();
       if (history && Object.keys(history).length > 0) {
         const historyCount = Object.keys(history).length;
-        if (typeof saveCellHistoryAll === 'function') {
-          saveCellHistoryAll({});
-        } else {
-          saveCellHistoryAllDefault({});
-        }
+        saveHistoryFn({});
         console.log(`[ACU] 已清空所有历史记录 (${historyCount} 条)`);
       }
 
@@ -266,10 +266,10 @@ export function manualCleanupStorage(
     }
 
     if (settings.clearHistory) {
-      const history = getCellHistoryAllDefault();
+      const history = getCellHistoryAll();
       if (history && Object.keys(history).length > 0) {
         const historyCount = Object.keys(history).length;
-        saveCellHistoryAllDefault({});
+        saveCellHistoryAll({});
         localStorage.removeItem(STORAGE_KEYS.CELL_HISTORY);
         cleanedItems.push(`历史记录 (已清空${historyCount}条)`);
 
@@ -400,23 +400,12 @@ export function getStorageItemDescription(key) {
   return descriptions[key] || key;
 }
 
-export function getCellHistoryAllDefault() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEYS.CELL_HISTORY);
-    return saved ? JSON.parse(saved) : {};
-  } catch (e) {
-    console.error('[ACU] 读取历史失败:', e);
-    return {};
-  }
+export function getCellHistoryAll() {
+  return readJSON(STORAGE_KEYS.CELL_HISTORY, {});
 }
 
-export function saveCellHistoryAllDefault(history) {
-  try {
-    const json = JSON.stringify(history);
-    safeLocalStorageSet(STORAGE_KEYS.CELL_HISTORY, json);
-  } catch (e) {
-    console.error('[ACU] 保存历史失败:', e);
-  }
+export function saveCellHistoryAll(history) {
+  writeJSON(STORAGE_KEYS.CELL_HISTORY, history);
 }
 
 export function readJSON(key, fallback = null) {
@@ -424,7 +413,7 @@ export function readJSON(key, fallback = null) {
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
   } catch (error) {
-    console.warn('[ACU-Test] localStorage JSON 读取失败:', key, error);
+    console.warn('[ACU] localStorage JSON 读取失败:', key, error);
     return fallback;
   }
 }

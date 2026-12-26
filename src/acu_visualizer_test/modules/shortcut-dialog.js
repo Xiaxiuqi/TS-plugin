@@ -2,7 +2,7 @@
 // 来源：public/acu_visualizer/acu_visualizer-test.js 中 openShortcutDialog()。
 // 迁移原则：保留原 class、id、API 调用顺序与回退 localStorage 行为，不修改 CSS，不夹带优化。
 
-import { getCore } from '../core/bridge.js';
+import { getCore, getSillyTavern } from '../core/bridge.js';
 import { THEMES } from '../core/constants.js';
 import { removeWithEvents } from '../core/dom-cleanup.js';
 
@@ -41,8 +41,7 @@ export function getShortcutSettings(api, readDbSettings) {
 
 export function getAiLayerCountFromSillyTavern() {
   try {
-    let ST = window.SillyTavern || (window.parent ? window.parent.SillyTavern : null);
-    if (!ST && window.top && window.top.SillyTavern) ST = window.top.SillyTavern;
+    const ST = getSillyTavern();
     const chat = ST && ST.chat ? ST.chat : [];
     return chat.filter(m => m && !m.is_user).length;
   } catch (e) {

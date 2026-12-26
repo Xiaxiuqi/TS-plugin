@@ -3,29 +3,11 @@
 // 迁移原则：保留原 key、隔离逻辑、历史条数上限、DOM class 与恢复流程，不夹带优化。
 
 import { getCore, getIsolationKey } from '../core/bridge.js';
-import { STORAGE_KEYS } from '../core/constants.js';
 import { removeWithEvents } from '../core/dom-cleanup.js';
-import { safeLocalStorageSet } from '../core/storage.js';
-import { formatCellHtml } from './search.js';
+import { getCellHistoryAll, saveCellHistoryAll } from '../core/storage.js';
+import { escapeCellHtml, formatCellHtml } from './search.js';
 
-export function getCellHistoryAll() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEYS.CELL_HISTORY);
-    return saved ? JSON.parse(saved) : {};
-  } catch (e) {
-    console.error('[ACU] 读取历史失败:', e);
-    return {};
-  }
-}
-
-export function saveCellHistoryAll(history) {
-  try {
-    const json = JSON.stringify(history);
-    safeLocalStorageSet(STORAGE_KEYS.CELL_HISTORY, json);
-  } catch (e) {
-    console.error('[ACU] 保存历史失败:', e);
-  }
-}
+export { getCellHistoryAll, saveCellHistoryAll };
 
 export function getCellHistory(tableName, rowIndex, colIndex) {
   const allHistory = getCellHistoryAll();
@@ -71,44 +53,8 @@ export function recordCellPreviousValue(tableName, rowIndex, colIndex, previousV
   return addCellHistory(tableName, rowIndex, colIndex, previousValue);
 }
 
-export function migrateCurrentValueHistoryToPreviousValue(tableName, rowIndex, colIndex, currentValue, previousValue) {
-  const allHistory = getCellHistoryAll();
-  const key = `${tableName}-${rowIndex}-${colIndex}`;
-  const currentIsolationKey = getIsolationKey();
-  const history = allHistory[key] || [];
-  const currentValueText = String(currentValue ?? '');
-  const previousValueText = String(previousValue ?? '');
-
-  allHistory[key] = history.map(item =>
-    (item.isolationKey || '') === currentIsolationKey && String(item.value) === currentValueText
-      ? { ...item, value: previousValueText, timestamp: item.timestamp || Date.now() }
-      : item,
-  );
-  saveCellHistoryAll(allHistory);
-  return getCellHistory(tableName, rowIndex, colIndex);
-}
-
-export function escapeHistoryValue(value) {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;')
-    .replace(/\n/g, '<br>');
-}
-
-function escapeHistoryAttribute(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
-
 export function generateHistoryDialogHTML(history, tableName, { isNightMode = false, theme = 'retro' } = {}) {
-  const escapedTableName = escapeHistoryValue(tableName).replace(/<br>/g, ' ');
+  const escapedTableName = escapeCellHtml(tableName).replace(/\n/g, ' ');
   let dialogHtml = `
       <div class="acu-history-overlay ${isNightMode ? 'night-mode' : ''} acu-theme-${theme}">
         <div class="acu-history-dialog">
@@ -133,8 +79,8 @@ export function generateHistoryDialogHTML(history, tableName, { isNightMode = fa
       minute: '2-digit',
       second: '2-digit',
     });
-    const escapedValue = escapeHistoryValue(item.value);
-    const escapedAttributeValue = escapeHistoryAttribute(item.value);
+    const escapedValue = formatCellHtml(item.value);
+    const escapedAttributeValue = escapeCellHtml(item.value);
     dialogHtml += `
             <div class="acu-history-item" data-value="${escapedAttributeValue}" data-index="${idx}">
                 <div class="acu-history-item-header">

@@ -4,26 +4,20 @@
 
 import { getCore } from '../core/bridge.js';
 import { acuMenuItemContent, STORAGE_KEYS } from '../core/constants.js';
-import { removeWithEvents } from '../core/dom-cleanup.js';
+import { bindOutsideClickClose, removeWithEvents } from '../core/dom-cleanup.js';
 import { state } from '../core/state.js';
+import { readJSON, writeJSON } from '../core/storage.js';
 import { startRowOrderEditing, stopRowOrderEditing } from './row-sort.js';
-import { activateSavedOrFirstTab, bindTabClickEvents, getActiveTabState } from './tabs.js';
+import { activateSavedOrFirstTab, bindTabClickEvents } from './tabs.js';
+
+let savedOriginalOrder = null;
 
 export function getSavedTableOrder() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEYS.TABLE_ORDER);
-    return saved ? JSON.parse(saved) : null;
-  } catch (e) {
-    return null;
-  }
+  return readJSON(STORAGE_KEYS.TABLE_ORDER, null);
 }
 
 export function saveTableOrder(tableNames) {
-  try {
-    localStorage.setItem(STORAGE_KEYS.TABLE_ORDER, JSON.stringify(tableNames));
-  } catch (e) {
-    console.error('保存表格顺序失败:', e);
-  }
+  writeJSON(STORAGE_KEYS.TABLE_ORDER, tableNames);
 }
 
 export function getOrderedTableNames(tables) {
@@ -140,14 +134,11 @@ export function showOrderMenu(event, deps = {}) {
   $('body').append($menu);
   $menu.css({ left: `${event.clientX}px`, top: `${event.clientY}px`, position: 'fixed' });
 
-  const closeRecords = [];
-  const removeCloseListeners = () => {
-    closeRecords.splice(0).forEach(record => deps.schedulerRegistry?.removeEventListener?.(record));
-    document.removeEventListener('click', closeOrderMenu);
-    if (window.parent && window.parent.document) {
-      window.parent.document.removeEventListener('click', closeOrderMenu);
-    }
-  };
+  const removeCloseListeners = bindOutsideClickClose(
+    $menu,
+    () => removeWithEvents($menu),
+    deps.schedulerRegistry,
+  );
 
   $menu.find('.acu-cell-menu-item').on('click.acu', function () {
     const action = $(this).data('action');
@@ -164,32 +155,6 @@ export function showOrderMenu(event, deps = {}) {
     removeWithEvents($menu);
   });
 
-  const closeOrderMenu = e => {
-    if (!$menu.is(e.target) && $menu.has(e.target).length === 0) {
-      removeCloseListeners();
-      removeWithEvents($menu);
-    }
-  };
-  setTimeout(() => {
-    const iframeRecord = deps.schedulerRegistry?.addEventListener?.(document, 'click', closeOrderMenu);
-    if (iframeRecord) {
-      closeRecords.push(iframeRecord);
-    } else {
-      document.addEventListener('click', closeOrderMenu);
-    }
-    if (window.parent && window.parent.document && window.parent.document !== document) {
-      const parentRecord = deps.schedulerRegistry?.addEventListener?.(
-        window.parent.document,
-        'click',
-        closeOrderMenu,
-      );
-      if (parentRecord) {
-        closeRecords.push(parentRecord);
-      } else {
-        window.parent.document.addEventListener('click', closeOrderMenu);
-      }
-    }
-  }, 100);
   event.stopPropagation();
 }
 
@@ -199,7 +164,7 @@ export function startOrderEditing(deps = {}) {
   $('.acu-table-container').addClass('editing-order');
   $('#acu-order-controls').addClass('visible');
   $('.acu-order-edit-btn').css({ opacity: '0.3', 'pointer-events': 'none' });
-  window.acuOriginalOrder = initDragSort(deps);
+  savedOriginalOrder = initDragSort(deps);
 }
 
 export function saveTableOrderFromUI(deps = {}) {
@@ -215,7 +180,8 @@ export function saveTableOrderFromUI(deps = {}) {
   $('.acu-table-container').removeClass('editing-order');
   $('#acu-order-controls').removeClass('visible');
   $('.acu-order-edit-btn').css({ opacity: '1', 'pointer-events': 'auto' });
-  $('.acu-tab-btn').removeAttr('draggable').off('dragstart.acu dragend.acu dragover.acu drop.acu');
+  $('.acu-tab-btn').removeAttr('draggable').off('.acu-drag');
+  savedOriginalOrder = null;
   deps.showNotification?.('表格顺序已保存', 'success');
 }
 
@@ -226,38 +192,22 @@ export function cancelOrderEditing(deps = {}) {
     return;
   }
 
-  if (window.acuOriginalOrder && window.acuOriginalOrder.length > 0) {
+  if (savedOriginalOrder && savedOriginalOrder.length > 0) {
     const $tabsContainer = $('#acu-tabs-sortable');
     $tabsContainer.empty();
-    window.acuOriginalOrder.forEach($tabClone => {
+    savedOriginalOrder.forEach($tabClone => {
       $tabsContainer.append($tabClone);
     });
     bindTabClickEvents(deps);
     $('.acu-table-container').removeClass('editing-order');
-    activateSavedTab(deps);
+    activateSavedOrFirstTab(deps.core || getCore());
   }
 
   state.flags.isEditingOrder = false;
   $('.acu-table-container').removeClass('editing-order');
   $('#acu-order-controls').removeClass('visible');
   $('.acu-order-edit-btn').css({ opacity: '1', 'pointer-events': 'auto' });
-  $('.acu-tab-btn').removeAttr('draggable').off('dragstart.acu dragend.acu dragover.acu drop.acu');
+  $('.acu-tab-btn').removeAttr('draggable').off('.acu-drag');
+  savedOriginalOrder = null;
   deps.showNotification?.('已取消顺序编辑', 'info');
 }
-
-export function activateSavedTab(deps = {}) {
-  const { $ } = deps.core || getCore();
-  const savedActiveTab = getActiveTabState();
-  if (savedActiveTab) {
-    const $savedTab = $('.acu-tab-btn').filter((_, tab) => $(tab).data('table-name') === savedActiveTab);
-    if ($savedTab.length) {
-      $savedTab.trigger('click.acu');
-      return;
-    }
-  }
-  if ($('.acu-tab-btn').length > 0 && $('.acu-tab-btn.active').length === 0) {
-    $('.acu-tab-btn').first().trigger('click.acu');
-  }
-}
-
-export { activateSavedOrFirstTab };

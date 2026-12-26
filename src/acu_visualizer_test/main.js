@@ -3,7 +3,7 @@
 // 迁移原则：仅组装测试版生命周期入口，不接入正式插件，不夹带优化。
 
 import { getCore, getParentWindow } from './core/bridge.js';
-import { removeTransientUi, removeWithEvents } from './core/dom-cleanup.js';
+import { bindOutsideClickClose, positionPopupMenu, removeWithEvents } from './core/dom-cleanup.js';
 import { initAcuVisualizerTest } from './core/lifecycle.js';
 import { state } from './core/state.js';
 import { getConfig, getCurrentPageForTable, savePaginationState } from './core/storage.js';
@@ -12,7 +12,7 @@ import { showHistoryMenu } from './modules/cell-history.js';
 import { saveDataToDatabase } from './modules/database-sync.js';
 import { clearAllTabUpdates } from './modules/diff-highlighting.js';
 import { clearNotifications, showLoadSuccessNotification, showNotification } from './modules/notifications.js';
-import { bindPaginationEvents, generatePaginationHTML, replaceTableBodyHTML } from './modules/pagination.js';
+import { bindPaginationEvents, refreshTableSection } from './modules/pagination.js';
 import { bindRowDragEvents } from './modules/row-sort.js';
 import { bindSearchEvents } from './modules/search.js';
 import { showSettingsDialog } from './modules/settings-dialog.js';
@@ -63,40 +63,20 @@ export function bootstrapAcuVisualizerTest() {
 
   const deps = {};
 
-  const STYLE_FILES = Object.freeze(['table.css', 'search.css']);
-  const STYLE_VERSION = new URL(import.meta.url).searchParams.get('v') || 'dev';
-
-  const injectStyles = async () => {
+  const injectStyles = () => {
     hostDocument.getElementById('acu-visualizer-test-style-loader')?.remove();
+
+    const bundledCss = window.__ACU_VISUALIZER_TEST_BUNDLED_CSS__ || hostWindow.__ACU_VISUALIZER_TEST_BUNDLED_CSS__;
+    if (typeof bundledCss !== 'string') {
+      console.warn('[ACU TEST] 未检测到内联 CSS，跳过样式注入');
+      return null;
+    }
 
     const style = hostDocument.createElement('style');
     style.id = 'acu-visualizer-test-style-loader';
-    style.dataset.source = 'acu_visualizer_test/styles';
-
-    const bundledCss = window.__ACU_VISUALIZER_TEST_BUNDLED_CSS__ || hostWindow.__ACU_VISUALIZER_TEST_BUNDLED_CSS__;
-    if (typeof bundledCss === 'string') {
-      style.textContent = bundledCss;
-      style.dataset.source = 'acu_visualizer_test/bundled';
-      style.dataset.version = 'bundled';
-      hostDocument.head.appendChild(style);
-      return style;
-    }
-
-    const cssTexts = [];
-    for (const fileName of STYLE_FILES) {
-      const cssUrl = `./styles/${fileName}`;
-      const versionedCssUrl = `${cssUrl}${cssUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(STYLE_VERSION)}`;
-      try {
-        const response = await fetch(versionedCssUrl, { cache: 'no-store' });
-        if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-        cssTexts.push(`/* ${fileName} */\n${await response.text()}`);
-      } catch (error) {
-        console.error(`[ACU TEST] 加载 CSS 失败: ${versionedCssUrl}`, error);
-      }
-    }
-
-    style.textContent = cssTexts.join('\n\n');
-    style.dataset.version = STYLE_VERSION;
+    style.dataset.source = 'acu_visualizer_test/bundled';
+    style.dataset.version = 'bundled';
+    style.textContent = bundledCss;
     hostDocument.head.appendChild(style);
     return style;
   };
@@ -110,18 +90,8 @@ export function bootstrapAcuVisualizerTest() {
     }
 
     Object.keys(tables).forEach(tableName => {
-      const tableData = tables[tableName];
       const $tableSection = $(`#acu-table-${getSafeTableId(tableName)}`);
-      if (!$tableSection.length) return;
-      const tableViewState = getTableViewState(tableData, tableName, deps);
-      const paginationHtml = generatePaginationHTML(tableName, tableViewState.filteredTotalCount, tableViewState.currentPage);
-      const newTableHtml = renderDataTable(tableData, tableName, { ...deps, tableViewState });
-      $tableSection.find('.acu-pagination-container').remove();
-      $tableSection.find('.section-title').after(paginationHtml);
-      replaceTableBodyHTML($tableSection, newTableHtml);
-      bindCellEventsForSection($tableSection, tableName);
-      bindPaginationEvents($tableSection, tableName, tableData, deps);
-      bindRowDragEvents($tableSection, tableName, deps);
+      refreshTableSection($tableSection, tableName, tables[tableName], deps);
     });
   };
 
@@ -146,7 +116,6 @@ export function bootstrapAcuVisualizerTest() {
       if (!$section.length) return;
       bindCellEventsForSection($section, tableName);
       bindPaginationEvents($section, tableName, tables[tableName], deps);
-      bindRowDragEvents($section, tableName, deps);
     });
   };
 
@@ -197,10 +166,6 @@ export function bootstrapAcuVisualizerTest() {
       return;
     }
 
-    $('.acu-refresh-menu').each(function () {
-      removeWithEvents($(this));
-    });
-
     const config = getConfig();
     const isNightMode = $('.acu-table-container').hasClass('night-mode');
     const menuHtml = `
@@ -213,59 +178,21 @@ export function bootstrapAcuVisualizerTest() {
 
     const $menu = $(menuHtml);
     $('body').append($menu);
+    positionPopupMenu($menu, event?.clientX ?? 0, event?.clientY ?? 0);
 
-    const clickX = event?.clientX ?? 0;
-    const clickY = event?.clientY ?? 0;
-    const menuWidth = $menu.outerWidth();
-    const menuHeight = $menu.outerHeight();
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-
-    let menuX = clickX + 10;
-    let menuY = clickY + 10;
-    if (menuX + menuWidth > viewportWidth) menuX = clickX - menuWidth - 10;
-    if (menuY + menuHeight > viewportHeight) menuY = clickY - menuHeight - 10;
-    menuX = Math.max(10, menuX);
-    menuY = Math.max(10, menuY);
-    $menu.css({ left: `${menuX}px`, top: `${menuY}px`, position: 'fixed' });
-
-    const closeRecords = [];
-    const removeCloseListeners = () => {
-      closeRecords.splice(0).forEach(record => deps.schedulerRegistry?.removeEventListener?.(record));
-    };
-    const closeMenu = () => {
-      removeCloseListeners();
-      removeWithEvents($menu);
-    };
+    const removeCloseListeners = bindOutsideClickClose(
+      $menu,
+      () => removeWithEvents($menu),
+      deps.schedulerRegistry,
+    );
 
     $menu.find('.acu-cell-menu-item').on('click.acu', async function () {
       const action = $(this).data('action');
-      closeMenu();
+      removeCloseListeners();
+      removeWithEvents($menu);
       if (action === 'refresh') performRefreshTable(deps);
       if (action === 'shortcut') await openShortcutDialog(deps);
     });
-
-    const outsideClickHandler = e => {
-      if (!$menu.is(e.target) && $menu.has(e.target).length === 0) {
-        closeMenu();
-      }
-    };
-
-    setTimeout(() => {
-      const iframeRecord = deps.schedulerRegistry?.addEventListener?.(document, 'click', outsideClickHandler);
-      if (iframeRecord) closeRecords.push(iframeRecord);
-      else document.addEventListener('click', outsideClickHandler);
-
-      if (window.parent?.document && window.parent.document !== document) {
-        const parentRecord = deps.schedulerRegistry?.addEventListener?.(
-          window.parent.document,
-          'click',
-          outsideClickHandler,
-        );
-        if (parentRecord) closeRecords.push(parentRecord);
-        else window.parent.document.addEventListener('click', outsideClickHandler);
-      }
-    }, 100);
   };
 
   const bindExpandCollapseEvents = () => {
@@ -302,8 +229,6 @@ export function bootstrapAcuVisualizerTest() {
     getSafeTableId,
     getTableViewState: (tableData, tableName) => getTableViewState(tableData, tableName, deps),
     renderDataTable: (tableData, tableName, extraDeps = {}) => renderDataTable(tableData, tableName, { ...deps, ...extraDeps }),
-    generatePaginationHTML,
-    replaceTableBodyHTML,
     bindCellEventsForSection,
     bindPaginationEvents: ($section, tableName, tableData) =>
       bindPaginationEvents($section, tableName, tableData, deps),
@@ -313,7 +238,6 @@ export function bootstrapAcuVisualizerTest() {
         ...deps,
         isEditingOrder: () => state.flags.isEditingOrder,
         resetScrollPositionToTop,
-        checkAndJumpToLastPageForSummary: () => {},
       }),
     bindExpandCollapseEvents,
     bindAllTableSectionEvents,
@@ -357,21 +281,8 @@ export function bootstrapAcuVisualizerTest() {
   const destroyRuntime = () => {
     lifecycle.destroy();
 
-    const selectors = [
-      '.acu-table-container',
-      '.acu-cell-menu',
-      '.acu-order-menu',
-      '.acu-edit-overlay',
-      '.acu-settings-overlay',
-      '.acu-history-overlay',
-      '.acu-shortcut-lite-overlay',
-      '.acu-notification',
-      '#acu-visualizer-test-style-loader',
-    ].join(', ');
-
     try {
-      removeTransientUi(core.$, hostDocument);
-      core.$?.(selectors)?.off?.('.acu')?.remove?.();
+      core.$?.('.acu-notification, #acu-visualizer-test-style-loader')?.off?.('.acu')?.remove?.();
       core.$?.(hostDocument)?.off?.('.acu');
       core.$?.(hostWindow)?.off?.('.acu');
       if (hostWindow !== window) {
@@ -388,14 +299,6 @@ export function bootstrapAcuVisualizerTest() {
       console.warn('[ACU TEST] destroy notification cleanup failed:', error);
     }
 
-    state.flags.isInitialized = false;
-    state.flags.isCellEditing = false;
-    state.flags.isEditingOrder = false;
-    state.flags.isEditingRowOrder = false;
-    state.drag.dragStartIndex = -1;
-    state.drag.dragEndIndex = -1;
-    state.drag.dragInsertIndex = -1;
-    state.drag.isDragging = false;
     try {
       cleanupRuntimeState(getTableData(core), state);
     } catch (error) {

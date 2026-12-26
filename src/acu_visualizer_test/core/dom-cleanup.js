@@ -34,3 +34,60 @@ export function removeTransientUi($, root = document) {
       removeWithEvents($(this));
     });
 }
+
+export function positionPopupMenu($menu, clientX = 0, clientY = 0, { fixed = true } = {}) {
+  const menuWidth = $menu.outerWidth() || 0;
+  const menuHeight = $menu.outerHeight() || 0;
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
+
+  let menuX = clientX + 10;
+  let menuY = clientY + 10;
+  if (menuX + menuWidth > viewportWidth) menuX = clientX - menuWidth - 10;
+  if (menuY + menuHeight > viewportHeight) menuY = clientY - menuHeight - 10;
+  menuX = Math.max(10, menuX);
+  menuY = Math.max(10, menuY);
+
+  const css = { left: `${menuX}px`, top: `${menuY}px` };
+  if (fixed) css.position = 'fixed';
+  $menu.css(css);
+}
+
+export function bindOutsideClickClose($menu, onClose, schedulerRegistry) {
+  const closeRecords = [];
+  const rawListeners = [];
+
+  const removeListeners = () => {
+    closeRecords.splice(0).forEach(record => schedulerRegistry?.removeEventListener?.(record));
+    rawListeners.splice(0).forEach(({ target, handler }) => {
+      target?.removeEventListener?.('click', handler);
+    });
+  };
+
+  const outsideClickHandler = e => {
+    if (!$menu.is(e.target) && $menu.has(e.target).length === 0) {
+      removeListeners();
+      onClose();
+    }
+  };
+
+  setTimeout(() => {
+    const addClickListener = target => {
+      if (!target) return;
+      const record = schedulerRegistry?.addEventListener?.(target, 'click', outsideClickHandler);
+      if (record) {
+        closeRecords.push(record);
+      } else {
+        target.addEventListener('click', outsideClickHandler);
+        rawListeners.push({ target, handler: outsideClickHandler });
+      }
+    };
+
+    addClickListener(document);
+    if (window.parent?.document && window.parent.document !== document) {
+      addClickListener(window.parent.document);
+    }
+  }, 100);
+
+  return removeListeners;
+}

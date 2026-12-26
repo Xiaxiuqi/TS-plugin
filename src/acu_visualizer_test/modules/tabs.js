@@ -4,25 +4,17 @@
 
 import { getCore } from '../core/bridge.js';
 import { STORAGE_KEYS } from '../core/constants.js';
+import { readJSON, writeJSON } from '../core/storage.js';
 import { markTabAsSeen, shouldShowBadge } from './diff-highlighting.js';
-import { replaceTableBodyHTML } from './pagination.js';
+import { refreshTableSection } from './pagination.js';
 import { escapeCellHtml } from './search.js';
 
 export function getActiveTabState() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEYS.ACTIVE_TAB);
-    return saved ? JSON.parse(saved) : null;
-  } catch (e) {
-    return null;
-  }
+  return readJSON(STORAGE_KEYS.ACTIVE_TAB, null);
 }
 
 export function saveActiveTabState(tableName) {
-  try {
-    localStorage.setItem(STORAGE_KEYS.ACTIVE_TAB, JSON.stringify(tableName));
-  } catch (e) {
-    console.error('保存激活标签页状态失败:', e);
-  }
+  writeJSON(STORAGE_KEYS.ACTIVE_TAB, tableName);
 }
 
 export function generateTabButtonHTML(tableName, { safeId, rowCount = 0, activeTab = null } = {}) {
@@ -92,14 +84,12 @@ export function bindTabClickEvents({
   resetScrollPositionToTop,
   getTableData,
   processJsonData,
-  getCurrentPageForTable,
-  generatePaginationHTML,
+  getSafeTableId,
   getTableViewState,
   renderDataTable,
   bindCellEventsForSection,
   bindPaginationEvents,
   bindRowDragEvents,
-  checkAndJumpToLastPageForSummary,
   core = getCore(),
 } = {}) {
   const { $ } = core;
@@ -124,41 +114,20 @@ export function bindTabClickEvents({
       saveActiveTabState(tableName);
       clearTabBadgeOnClick(tableName);
 
-      if (
-        typeof getTableData === 'function' &&
-        typeof processJsonData === 'function' &&
-        typeof getCurrentPageForTable === 'function' &&
-        typeof generatePaginationHTML === 'function' &&
-        typeof renderDataTable === 'function'
-      ) {
+      if (typeof getTableData === 'function' && typeof processJsonData === 'function' && typeof renderDataTable === 'function') {
         const rawData = getTableData();
         const tables = processJsonData(rawData);
         if (tables && tables[tableName]) {
-          const $section = $(`#acu-table-${tableId}`);
-          const tableViewState = typeof getTableViewState === 'function'
-            ? getTableViewState(tables[tableName], tableName)
-            : { filteredTotalCount: tables[tableName].rows ? tables[tableName].rows.length : 0, currentPage: getCurrentPageForTable(tableName) };
-          const paginationHtml = generatePaginationHTML(tableName, tableViewState.filteredTotalCount, tableViewState.currentPage);
-          const newTableHtml = renderDataTable(tables[tableName], tableName, { tableViewState });
-
-          $section.find('.acu-pagination-container').remove();
-          $section.find('.section-title').after(paginationHtml);
-          replaceTableBodyHTML($section, newTableHtml);
-
-          if (typeof bindCellEventsForSection === 'function') {
-            bindCellEventsForSection($section, tableName);
-          }
-          if (typeof bindPaginationEvents === 'function') {
-            bindPaginationEvents($section, tableName, tables[tableName]);
-          }
-          if (typeof bindRowDragEvents === 'function') {
-            bindRowDragEvents($section, tableName);
-          }
+          refreshTableSection($(`#acu-table-${tableId}`), tableName, tables[tableName], {
+            getSafeTableId,
+            getTableViewState,
+            renderDataTable,
+            bindCellEventsForSection,
+            bindPaginationEvents,
+            bindRowDragEvents,
+            core,
+          });
         }
-      }
-
-      if (typeof checkAndJumpToLastPageForSummary === 'function') {
-        setTimeout(() => checkAndJumpToLastPageForSummary(), 100);
       }
     });
 }

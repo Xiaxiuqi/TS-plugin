@@ -194,9 +194,6 @@ export function bindSettingsDialogEvents(deps = {}) {
     $('.acu-settings-tab-content').removeClass('active');
     $(`#${tabId}-tab`).addClass('active');
   });
-  $('#maxHistoryItems').on('input.acu', function () {
-    $('#historyCountValue').text($(this).val());
-  });
   $('.acu-font-size-control input[type="range"]').on('input.acu', function () {
     const value = Number($(this).val());
     $(`#${this.id}Value`).text(`${value}px`);
@@ -205,14 +202,6 @@ export function bindSettingsDialogEvents(deps = {}) {
       tabFontSize: Number($('#tabFontSize').val()),
       tableDataFontSize: Number($('#tableDataFontSize').val()),
     });
-  });
-  $('.acu-theme-option input').on('change.acu', function () {
-    const theme = $(this).val();
-    $('.acu-theme-option').removeClass('active');
-    $(this).closest('.acu-theme-option').addClass('active');
-    $('.acu-settings-dialog')
-      .removeClass((index, className) => (className.match(/acu-theme-\w+/g) || []).join(' '))
-      .addClass(`acu-theme-${theme}`);
   });
   $('#acu-analyze-storage').on('click.acu', function () {
     const analysis = getStorageAnalysis();
@@ -279,11 +268,6 @@ export function bindSettingsDialogEvents(deps = {}) {
     const config = getConfig();
     const newConfig = {
       ...config,
-      theme: $('input[name="theme"]:checked').val() || config.theme || 'retro',
-      highlightNew: $('#highlightNew').length ? $('#highlightNew').is(':checked') : config.highlightNew,
-      maxHistoryItems: $('#maxHistoryItems').length
-        ? parseInt($('#maxHistoryItems').val(), 10)
-        : config.maxHistoryItems,
       autoCleanup: $('#autoCleanup').is(':checked'),
       keepSnapshots: $('#keepSnapshots').is(':checked'),
       horizontalTables: collectHorizontalTables($),
@@ -292,14 +276,10 @@ export function bindSettingsDialogEvents(deps = {}) {
       tableDataFontSize: Number($('#tableDataFontSize').val()),
     };
     saveConfig(newConfig);
-    const nextNightMode = $('#autoNightMode').length
-      ? $('#autoNightMode').is(':checked')
-      : $('.acu-table-container').hasClass('night-mode');
+    const nextNightMode = $('.acu-table-container').hasClass('night-mode');
     saveNightModeState(nextNightMode);
     saveCleanupSettings(collectCleanupSettings($));
     applyThemeStyles(newConfig.theme);
-    if (nextNightMode) $('.acu-table-container').addClass('night-mode');
-    else $('.acu-table-container').removeClass('night-mode');
     if (typeof deps.updateTableContentOnly === 'function') {
       deps.updateTableContentOnly();
     } else if (typeof deps.insertTableAfterLatestAIMessage === 'function') {

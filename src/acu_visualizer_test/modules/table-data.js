@@ -58,53 +58,21 @@ export function getTableData(core = getCore()) {
   }
 }
 
-export function getSheetEntries(tableData) {
-  return Object.entries(tableData || {}).filter(([, sheet]) => sheet && sheet.name && Array.isArray(sheet.content));
-}
-
-export function getSheetByName(tableData, tableName) {
-  const entries = getSheetEntries(tableData);
-  const found = entries.find(([, sheet]) => sheet.name === tableName);
-  return found ? found[1] : null;
-}
-
-export function getSheetIdByName(tableData, tableName) {
-  const entries = getSheetEntries(tableData);
-  const found = entries.find(([, sheet]) => sheet.name === tableName);
-  return found ? found[0] : null;
-}
-
 export function processJsonData(json) {
   const tables = {};
   if (!json || typeof json !== 'object') return null;
 
-  const isNewFormat = json.mate && json.mate.type === 'chatSheets';
+  for (const sheetId in json) {
+    if (sheetId === 'mate') continue;
 
-  if (isNewFormat) {
-    for (const sheetId in json) {
-      if (sheetId === 'mate') continue;
-
-      const sheet = json[sheetId];
-      if (sheet?.name) {
-        tables[sheet.name] = {
-          key: sheetId,
-          headers: sheet.content[0] || [],
-          rows: sheet.content.slice(1),
-          rawContent: sheet.content,
-        };
-      }
-    }
-  } else {
-    for (const sheetId in json) {
-      if (json[sheetId]?.name) {
-        const sheet = json[sheetId];
-        tables[sheet.name] = {
-          key: sheetId,
-          headers: sheet.content[0] || [],
-          rows: sheet.content.slice(1),
-          rawContent: sheet.content,
-        };
-      }
+    const sheet = json[sheetId];
+    if (sheet?.name) {
+      tables[sheet.name] = {
+        key: sheetId,
+        headers: sheet.content[0] || [],
+        rows: sheet.content.slice(1),
+        rawContent: sheet.content,
+      };
     }
   }
 

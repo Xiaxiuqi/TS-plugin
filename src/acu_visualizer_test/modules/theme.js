@@ -4,7 +4,8 @@
 
 import { getCore } from '../core/bridge.js';
 import { STORAGE_KEYS, THEMES, acuMenuItemContent } from '../core/constants.js';
-import { getConfig, saveConfig } from '../core/storage.js';
+import { positionPopupMenu } from '../core/dom-cleanup.js';
+import { getConfig, readJSON, saveConfig, writeJSON } from '../core/storage.js';
 
 export function applyThemeStyles(theme, core = getCore()) {
   const { $ } = core;
@@ -38,54 +39,27 @@ export function toggleNightMode(core = getCore()) {
 }
 
 export function getNightModeState() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEYS.NIGHT_MODE);
-    return saved ? JSON.parse(saved) : false;
-  } catch (e) {
-    return false;
-  }
+  return readJSON(STORAGE_KEYS.NIGHT_MODE, false);
 }
 
 export function saveNightModeState(enabled) {
-  try {
-    localStorage.setItem(STORAGE_KEYS.NIGHT_MODE, JSON.stringify(enabled));
-  } catch (e) {
-    console.error('保存夜间模式状态失败:', e);
-  }
+  writeJSON(STORAGE_KEYS.NIGHT_MODE, enabled);
 }
 
 export function getTableExpandedState() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEYS.TABLE_EXPANDED);
-    return saved ? JSON.parse(saved) : false;
-  } catch (e) {
-    return false;
-  }
+  return readJSON(STORAGE_KEYS.TABLE_EXPANDED, false);
 }
 
 export function saveTableExpandedState(expanded) {
-  try {
-    localStorage.setItem(STORAGE_KEYS.TABLE_EXPANDED, JSON.stringify(expanded));
-  } catch (e) {
-    console.error('保存表格展开状态失败:', e);
-  }
+  writeJSON(STORAGE_KEYS.TABLE_EXPANDED, expanded);
 }
 
 export function getInnerScrollPositionState() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEYS.INNER_SCROLL_POSITION);
-    return saved ? JSON.parse(saved) : 0;
-  } catch (e) {
-    return 0;
-  }
+  return readJSON(STORAGE_KEYS.INNER_SCROLL_POSITION, 0);
 }
 
 export function saveInnerScrollPositionState(position) {
-  try {
-    localStorage.setItem(STORAGE_KEYS.INNER_SCROLL_POSITION, JSON.stringify(position));
-  } catch (e) {
-    console.error('保存内部滚动位置失败:', e);
-  }
+  writeJSON(STORAGE_KEYS.INNER_SCROLL_POSITION, position);
 }
 
 export function getThemeById(themeId) {
@@ -128,21 +102,7 @@ export function showThemeMenu(event, deps = {}) {
 
   const $menu = $(menuHtml);
   $('body').append($menu);
-
-  const clickX = event.clientX;
-  const clickY = event.clientY;
-  const menuWidth = $menu.outerWidth();
-  const menuHeight = $menu.outerHeight();
-  const viewportWidth = window.innerWidth;
-  const viewportHeight = window.innerHeight;
-
-  let menuX = clickX + 10;
-  let menuY = clickY + 10;
-  if (menuX + menuWidth > viewportWidth) menuX = clickX - menuWidth - 10;
-  if (menuY + menuHeight > viewportHeight) menuY = clickY - menuHeight - 10;
-  menuX = Math.max(10, menuX);
-  menuY = Math.max(10, menuY);
-  $menu.css({ left: `${menuX}px`, top: `${menuY}px`, position: 'fixed' });
+  positionPopupMenu($menu, event.clientX, event.clientY);
 
   $menu.find('.acu-cell-menu-item').on('click', function () {
     const action = $(this).data('action');

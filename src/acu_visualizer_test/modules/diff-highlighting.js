@@ -4,7 +4,7 @@
 
 import { DEFAULT_TAB_STATUS, STORAGE_KEYS } from '../core/constants.js';
 import { state } from '../core/state.js';
-import { loadSnapshot } from '../core/storage.js';
+import { loadSnapshot, readJSON, writeJSON } from '../core/storage.js';
 
 export function generateDataHash(data) {
   if (!data) return '';
@@ -22,20 +22,11 @@ export function generateDataHash(data) {
 }
 
 export function getTabStatus() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEYS.TAB_STATUS);
-    return saved ? JSON.parse(saved) : {};
-  } catch (e) {
-    return {};
-  }
+  return readJSON(STORAGE_KEYS.TAB_STATUS, {});
 }
 
 export function saveTabStatus(status) {
-  try {
-    localStorage.setItem(STORAGE_KEYS.TAB_STATUS, JSON.stringify(status));
-  } catch (e) {
-    console.error('保存标签状态失败:', e);
-  }
+  writeJSON(STORAGE_KEYS.TAB_STATUS, status);
 }
 
 export function getSingleTabStatus(tableName) {
@@ -64,10 +55,6 @@ export function markTabAsSeen(tableName) {
     userHasSeen: true,
     lastViewedHash: status.currentUpdateHash,
   });
-}
-
-export function resetAllTabsSeenStatus() {
-  // 与原脚本一致：此函数在 diff 之前调用，不再无脑重置 userHasSeen，由 setTabUpdateStatus 接管。
 }
 
 export function setTabUpdateStatus(tableName, hasUpdates, updateHash = '') {
@@ -139,6 +126,9 @@ export function generateDiffMap(
           const oldCell = oldRow[cIdx];
           if (String(cell) !== String(oldCell)) {
             diffSet.add(`${tableName}-${rIdx - 1}-${cIdx}`);
+            if (typeof addCellHistory === 'function') {
+              addCellHistory(tableName, rIdx - 1, cIdx, String(oldCell));
+            }
           }
         });
       }
@@ -149,32 +139,6 @@ export function generateDiffMap(
     const hasDiff = Array.from(diffSet).some(k => k.startsWith(`${name}-`));
     setTabUpdateStatusFn(name, hasDiff, hash);
   });
-
-  for (const sheetId in currentData) {
-    const newSheet = currentData[sheetId];
-    const oldSheet = lastData ? lastData[sheetId] : null;
-    if (!newSheet || !newSheet.name) continue;
-    const tableName = newSheet.name;
-
-    if (oldSheet) {
-      const newRows = newSheet.content || [];
-      const oldRows = oldSheet.content || [];
-
-      newRows.forEach((row, rIdx) => {
-        if (rIdx === 0) return;
-        const oldRow = oldRows[rIdx];
-        if (oldRow) {
-          row.forEach((cell, cIdx) => {
-            if (cIdx === 0) return;
-            const oldCell = oldRow[cIdx];
-            if (String(cell) !== String(oldCell) && typeof addCellHistory === 'function') {
-              addCellHistory(tableName, rIdx - 1, cIdx, String(oldCell));
-            }
-          });
-        }
-      });
-    }
-  }
 
   return diffSet;
 }

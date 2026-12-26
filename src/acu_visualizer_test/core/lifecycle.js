@@ -3,7 +3,7 @@
 // 迁移原则：保留初始化延迟、数据库就绪检查、快照初始化和回调注册语义，不夹带优化。
 
 import { generateDataHash } from '../modules/diff-highlighting.js';
-import { getTableData } from '../modules/table-data.js';
+import { removeTransientUi, removeWithEvents } from './dom-cleanup.js';
 import { getCore } from './bridge.js';
 import {
   createSchedulerRegistry,
@@ -94,20 +94,11 @@ export function createLifecycle(deps = {}) {
       state.drag.dragEndIndex = -1;
       state.drag.dragInsertIndex = -1;
       state.drag.isDragging = false;
-      deps.core
-        ?.$?.(
-          [
-            '.acu-table-container',
-            '.acu-cell-menu',
-            '.acu-order-menu',
-            '.acu-edit-overlay',
-            '.acu-settings-overlay',
-            '.acu-history-overlay',
-            '.acu-shortcut-lite-overlay',
-          ].join(', '),
-        )
-        ?.off?.('.acu')
-        ?.remove?.();
+      const $ = deps.core?.$;
+      if ($) {
+        removeTransientUi($, document);
+        removeWithEvents($('.acu-table-container'));
+      }
     },
     initializeScript,
     registry,
@@ -124,5 +115,3 @@ export function initAcuVisualizerTest(deps = {}) {
   }
   return lifecycle;
 }
-
-export { getTableData };
