@@ -81,7 +81,6 @@ export function generateSearchToolbarHTML({
       </div>
       <button type="button" class="acu-search-toggle-trigger" title="${isSearchVisible ? '取消并收起' : '展开搜索'}">
         ${acuSvgIcon(isSearchVisible ? 'close' : 'search')}
-        ${isSearchVisible ? '' : '<span class="acu-search-trigger-label">搜索...</span>'}
       </button>
     </div>`;
 }
@@ -109,7 +108,7 @@ export function bindSearchEvents(
     } else {
       $toolbar.removeClass('is-open');
       $searchBox.removeClass('is-open');
-      $btn.html(`${acuSvgIcon('search')}<span class="acu-search-trigger-label">搜索...</span>`).attr('title', '展开搜索');
+      $btn.html(acuSvgIcon('search')).attr('title', '展开搜索');
       if (searchState.currentSearchTerm) {
         searchState.currentSearchTerm = '';
         $searchInput.val('');

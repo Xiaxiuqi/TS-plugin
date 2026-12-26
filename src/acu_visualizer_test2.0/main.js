@@ -302,6 +302,9 @@ export function bootstrapAcuVisualizerTest() {
   const lifecycle = initAcuVisualizerTest(deps);
 
   observeHostThemeChanges(() => {
+    if ($('.acu-table-container').length === 0) {
+      checkAndUpdateTablePosition(deps);
+    }
     applyThemeState(core);
     refreshOpenThemeMenuSwatches(core);
   }, lifecycle.registry);

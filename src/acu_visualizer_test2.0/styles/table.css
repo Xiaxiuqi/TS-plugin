@@ -46,7 +46,7 @@
   --acu-info: var(--acu-accent-ink);
 
   color: var(--acu-text);
-  box-sizing: border-box;
+  box-sizing: border-box !important;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC',
     'HarmonyOS Sans SC', 'MiSans', 'Microsoft YaHei UI', sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -273,12 +273,23 @@
 .acu-table-container.acu-layout-borderless.acu-day-override {
   background: var(--acu-chat-bg);
   border: 1px solid var(--acu-border);
-  border-radius: 14px;
-  padding: 8px 14px 14px;
+  border-radius: 12px;
+  padding: 0;
+  overflow: hidden;
 }
 
 .acu-table-container.acu-layout-borderless details > summary {
   padding: 8px 2px;
+}
+
+.acu-table-container.acu-layout-borderless.acu-night-override details > summary,
+.acu-table-container.acu-layout-borderless.acu-day-override details > summary {
+  padding: 6px 12px;
+}
+
+.acu-table-container.acu-layout-borderless.acu-night-override .acu-content-wrapper,
+.acu-table-container.acu-layout-borderless.acu-day-override .acu-content-wrapper {
+  padding: 0 12px 10px;
 }
 
 .acu-table-container.acu-layout-borderless .acu-tabs-header {
@@ -680,12 +691,14 @@
   overflow-y: auto;
   overflow-x: hidden;
   max-height: 60vh;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
 }
 
 .acu-table-container .acu-table-scroll-body::-webkit-scrollbar {
-  display: none;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 .acu-table-container .data-table-wrapper {
@@ -709,12 +722,12 @@
   overflow-wrap: break-word;
   word-break: break-word;
   font-weight: 400;
-  border-right: 1px solid var(--acu-hairline);
+  border-right: 1px solid var(--acu-hairline) !important;
 }
 
 .acu-table-container .data-table th:last-child,
 .acu-table-container .data-table td:last-child {
-  border-right: none;
+  border-right: none !important;
 }
 
 .acu-table-container .data-table thead th {
@@ -726,12 +739,12 @@
   font-weight: 600;
   color: var(--acu-text);
   background: var(--acu-elev);
-  border-bottom: 1.5px solid var(--acu-border);
+  border-bottom: 1.5px solid var(--acu-border) !important;
 }
 
 .acu-table-container .data-table tbody td {
   text-align: left;
-  border-bottom: 1px solid var(--acu-hairline);
+  border-bottom: 1px solid var(--acu-hairline) !important;
   cursor: pointer;
   color: var(--acu-text);
   font-size: var(--acu-table-data-font-size, 12px);
@@ -747,18 +760,22 @@
   background: var(--acu-hover);
 }
 
-/* 语义高亮：用户编辑=柔和绿，DB更新=主题强调色，待删除=柔和红+删除线（无括号边框） */
-.acu-table-container .data-table tbody td.acu-highlight-user-edit {
-  background: var(--acu-green-soft);
+/* 语义高亮：用户编辑=柔和绿，DB更新=主题强调色，待删除=柔和红+删除线（无括号边框；压过偶数行与悬浮态） */
+.acu-table-container .data-table tbody tr td.acu-highlight-user-edit,
+.acu-table-container .data-table tbody tr:hover td.acu-highlight-user-edit {
+  background: var(--acu-green-soft) !important;
 }
 
-.acu-table-container .data-table tbody td.acu-highlight-changed {
-  background: var(--acu-accent-soft);
+.acu-table-container .data-table tbody tr td.acu-highlight-changed,
+.acu-table-container .data-table tbody tr:hover td.acu-highlight-changed {
+  background: var(--acu-accent-soft) !important;
 }
 
 .acu-table-container .data-table tbody tr.pending-deletion td,
-.acu-table-container .data-table tbody td.pending-deletion-cell {
-  background: var(--acu-red-soft);
+.acu-table-container .data-table tbody tr.pending-deletion:hover td,
+.acu-table-container .data-table tbody tr td.pending-deletion-cell,
+.acu-table-container .data-table tbody tr:hover td.pending-deletion-cell {
+  background: var(--acu-red-soft) !important;
   text-decoration: line-through;
   opacity: 0.72;
 }
@@ -776,12 +793,12 @@
 }
 
 .acu-table-container .data-table tbody tr.drag-over-before td {
-  border-top: 2px solid var(--acu-accent-ink);
+  border-top: 2px solid var(--acu-accent-ink) !important;
   background: var(--acu-accent-soft);
 }
 
 .acu-table-container .data-table tbody tr.drag-over-after td {
-  border-bottom: 2px solid var(--acu-accent-ink);
+  border-bottom: 2px solid var(--acu-accent-ink) !important;
   background: var(--acu-accent-soft);
 }
 
@@ -789,12 +806,14 @@
 .acu-table-container .acu-horizontal-table-wrapper {
   max-width: 100%;
   overflow-x: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
 }
 
 .acu-table-container .acu-horizontal-table-wrapper::-webkit-scrollbar {
-  display: none;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 .acu-table-container .acu-horizontal-data-table {
@@ -813,8 +832,8 @@
   font-weight: 600;
   color: var(--acu-text);
   background: var(--acu-elev);
-  border-right: 1.5px solid var(--acu-border);
-  border-bottom: 1px solid var(--acu-hairline);
+  border-right: 1.5px solid var(--acu-border) !important;
+  border-bottom: 1px solid var(--acu-hairline) !important;
 }
 
 .acu-table-container .acu-horizontal-data-table td {
@@ -834,12 +853,12 @@
 }
 
 .acu-table-container .acu-horizontal-data-cell.drag-over-before {
-  border-left: 2px solid var(--acu-accent-ink);
+  border-left: 2px solid var(--acu-accent-ink) !important;
   background: var(--acu-accent-soft);
 }
 
 .acu-table-container .acu-horizontal-data-cell.drag-over-after {
-  border-right: 2px solid var(--acu-accent-ink);
+  border-right: 2px solid var(--acu-accent-ink) !important;
   background: var(--acu-accent-soft);
 }
 
@@ -1213,8 +1232,8 @@
   flex-direction: column;
   gap: 14px;
   overscroll-behavior: contain;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
 }
 
 .acu-modal-body::-webkit-scrollbar,
@@ -1223,14 +1242,16 @@
 .acu-row-edit-scroll::-webkit-scrollbar,
 .acu-history-list::-webkit-scrollbar,
 .acu-table-direction-list::-webkit-scrollbar {
-  display: none;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 .acu-row-edit-scroll,
 .acu-history-list,
 .acu-table-direction-list {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
   overscroll-behavior: contain;
 }
 

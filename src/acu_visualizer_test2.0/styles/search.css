@@ -73,37 +73,24 @@
 }
 
 .acu-plugin-scope .acu-search-toggle-trigger {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--acu-muted);
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 9px;
-  border-radius: 6px;
-  border: 1px solid var(--acu-border);
-  background: var(--acu-hover);
-  color: var(--acu-muted);
-  font-size: 12px;
-  cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
-}
-
-.acu-plugin-scope .acu-search-toolbar.is-open .acu-search-toggle-trigger {
-  width: 26px;
-  padding: 0;
   justify-content: center;
-  border-color: transparent;
-  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease;
 }
 
 .acu-plugin-scope .acu-search-toggle-trigger:hover {
   background: var(--acu-accent-soft);
   color: var(--acu-accent-ink);
-  border-color: var(--acu-accent-border);
-}
-
-.acu-plugin-scope .acu-search-trigger-label {
-  font-size: 12px;
-  line-height: 1;
 }
 
 .acu-plugin-scope mark.acu-search-match-text {
