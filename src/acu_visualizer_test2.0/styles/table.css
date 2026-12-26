@@ -1791,7 +1791,10 @@
   font-size: 12.5px;
 }
 
-.acu-settings-overlay .acu-slider-row input[type='range'] {
+.acu-settings-overlay .acu-slider-row input[type='range'],
+.acu-settings-overlay .acu-slider-row input[type='range']:hover,
+.acu-settings-overlay .acu-slider-row input[type='range']:focus,
+.acu-settings-overlay .acu-slider-row input[type='range']:active {
   -webkit-appearance: none !important;
   appearance: none !important;
   width: 100% !important;
@@ -1801,6 +1804,9 @@
   border: none !important;
   border-radius: 999px !important;
   box-shadow: none !important;
+  opacity: 1 !important;
+  filter: none !important;
+  mix-blend-mode: normal !important;
   background: linear-gradient(
     to right,
     var(--acu-slider-fill) 0%,
@@ -1817,6 +1823,8 @@
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
+  opacity: 1 !important;
+  filter: none !important;
 }
 
 .acu-settings-overlay .acu-slider-row input[type='range']::-webkit-slider-thumb {
@@ -1830,6 +1838,8 @@
   background: var(--acu-slider-fill) !important;
   border: 2px solid var(--acu-chat-bg) !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25) !important;
+  opacity: 1 !important;
+  filter: none !important;
   cursor: grab;
   transition: transform 0.12s ease;
 }
