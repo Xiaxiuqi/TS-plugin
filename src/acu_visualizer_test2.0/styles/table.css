@@ -1745,14 +1745,15 @@
 .acu-settings-overlay .acu-check-row input[type='checkbox']:checked::after {
   content: '' !important;
   display: block !important;
+  box-sizing: border-box !important;
   position: absolute !important;
-  left: 4.5px !important;
-  top: 1.5px !important;
-  width: 4px !important;
-  height: 8px !important;
+  left: 50% !important;
+  top: 50% !important;
+  width: 4.5px !important;
+  height: 8.5px !important;
   border: solid var(--acu-on-accent) !important;
   border-width: 0 2px 2px 0 !important;
-  transform: rotate(42deg) !important;
+  transform: translate(-50%, -58%) rotate(45deg) !important;
   background: transparent !important;
 }
 
