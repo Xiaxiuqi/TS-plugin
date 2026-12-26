@@ -710,7 +710,8 @@
 .acu-table-container .data-table {
   width: 100%;
   table-layout: auto;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: var(--acu-table-data-font-size, 12px);
   line-height: 1.5;
   color: var(--acu-text);
@@ -740,13 +741,7 @@
   font-weight: 600;
   color: var(--acu-text);
   background: var(--acu-elev);
-  border-right: none !important;
-  border-bottom: none !important;
-  box-shadow: inset -1px 0 0 var(--acu-hairline), inset 0 -1px 0 var(--acu-border);
-}
-
-.acu-table-container .data-table thead th:last-child {
-  box-shadow: inset 0 -1px 0 var(--acu-border);
+  border-bottom: 1px solid var(--acu-border) !important;
 }
 
 .acu-table-container .data-table tbody td {
