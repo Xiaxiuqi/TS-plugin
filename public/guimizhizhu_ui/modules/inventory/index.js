@@ -101,11 +101,20 @@
     if (count) count.textContent = `已选 ${state.selected.size} 项`;
     const remove = state.fieldset.querySelector('[aria-label="删除选中"]');
     if (remove) remove.disabled = !state.selected.size || state.stale;
+    const aiMerge = state.fieldset.querySelector('[aria-label="AI 合并整理"]');
+    if (aiMerge) aiMerge.disabled = state.selected.size < 2 || state.stale;
     const selectAll = state.fieldset.querySelector('[aria-label="全选"]');
     const checkboxes = [...state.fieldset.querySelectorAll('[data-select-item]:not(:disabled)')];
     if (selectAll) {
       selectAll.checked = checkboxes.length > 0 && checkboxes.every(node => node.checked);
       selectAll.indeterminate = checkboxes.some(node => node.checked) && !selectAll.checked;
+    }
+    for (const catBox of state.fieldset.querySelectorAll('[data-select-category]')) {
+      const section = catBox.closest('.crypt-lord-inventory__category');
+      const groupBoxes = section ? [...section.querySelectorAll('[data-select-item]:not(:disabled)')] : [];
+      catBox.disabled = !groupBoxes.length;
+      catBox.checked = groupBoxes.length > 0 && groupBoxes.every(node => node.checked);
+      catBox.indeterminate = groupBoxes.some(node => node.checked) && !catBox.checked;
     }
   }
   function render() {
@@ -178,13 +187,37 @@
       });
       allLabel.append(all, element('span', '', '全选'));
       const count = element('span', '', `已选 ${state.selected.size} 项`); count.dataset.selectionCount = '';
+      const aiMerge = button('AI 合并整理', 'fa-wand-magic-sparkles', () => void aiMergeSelected());
+      aiMerge.disabled = state.selected.size < 2 || state.stale;
       const remove = button('删除选中', 'fa-trash-can', () => void mutate({ type: 'remove', selections: [...state.selected.values()] }));
-      remove.classList.add('is-danger'); toolbar.append(allLabel, count, remove);
+      remove.classList.add('is-danger'); toolbar.append(allLabel, count, aiMerge, remove);
     }
     state.fieldset.append(toolbar);
     for (const group of state.loaded.groups) {
       const section = element('details', 'crypt-lord-inventory__category'); section.open = true;
-      section.append(element('summary', '', `${group.label} · ${group.entries.length}`));
+      const summary = element('summary', '', `${group.label} · ${group.entries.length}`);
+      if (state.batch) {
+        const catLabel = element('label', 'crypt-lord-inventory__category-select');
+        catLabel.style.marginLeft = '10px';
+        catLabel.style.fontWeight = 'normal';
+        catLabel.style.cursor = 'pointer';
+        const catBox = element('input');
+        catBox.type = 'checkbox';
+        catBox.dataset.selectCategory = group.key;
+        catBox.setAttribute('aria-label', `全选 ${group.label}`);
+        catBox.addEventListener('change', () => {
+          const checked = catBox.checked;
+          for (const node of section.querySelectorAll('[data-select-item]:not(:disabled)')) {
+            node.checked = checked;
+            node.dispatchEvent(new (doc().defaultView.Event)('change'));
+          }
+          countSelection();
+        });
+        catLabel.addEventListener('click', event => event.stopPropagation());
+        catLabel.append(catBox, element('span', '', ' 本类全选'));
+        summary.append(catLabel);
+      }
+      section.append(summary);
       if (!group.entries.length) section.append(element('p', 'crypt-lord-inventory__empty', '空无一物'));
       const list = element('div', 'crypt-lord-inventory__list');
       for (const item of group.entries) {
@@ -331,6 +364,111 @@
       const result = await transaction.run(); if (guard()) await finish(result, guard);
     });
   }
+  function parseAiMergeResponse(rawText, selectedEntries) {
+    const cleaned = String(rawText || '').trim();
+    const fenced = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    const body = (fenced ? fenced[1] : cleaned).trim();
+    const start = body.indexOf('{'), end = body.lastIndexOf('}');
+    if (start < 0 || end <= start) throw new Error('AI 未返回有效 JSON 格式的合并结果。');
+    const parsed = JSON.parse(body.slice(start, end + 1).replace(/,\s*([}\]])/g, '$1'));
+    if (!Array.isArray(parsed?.merged) || !parsed.merged.length) throw new Error('AI 返回的合并列表为空。');
+    if (parsed.merged.length > selectedEntries.length) throw new Error('AI 返回条目数多于选中数量，请重试。');
+    const allowedLists = new Set(selectedEntries.map(entry => entry.listKey));
+    const seen = new Set();
+    const mergedItems = parsed.merged.map(entry => {
+      const listKey = String(entry?.listKey || '').trim();
+      const itemKey = String(entry?.itemKey || '').trim();
+      if (!allowedLists.has(listKey)) throw new Error(`AI 返回了未选中的分类：${listKey}`);
+      if (!itemKey) throw new Error('AI 返回了空条目名。');
+      const unique = `${listKey}\0${itemKey}`;
+      if (seen.has(unique)) throw new Error(`AI 返回了重复条目名：${itemKey}`);
+      seen.add(unique);
+      if (!entry?.value || typeof entry.value !== 'object' || Array.isArray(entry.value)) {
+        throw new Error(`条目「${itemKey}」的数据结构无效。`);
+      }
+      return { listKey, itemKey, value: { ...structuredClone(entry.value), 名称: itemKey } };
+    });
+    return { mergedItems, summary: String(parsed?.summary || '').trim() };
+  }
+
+  async function aiMergeSelected() {
+    if (state.busy || state.pending || !state.loaded?.editable || state.stale || state.selected.size < 2) return;
+    const baseline = state.loaded;
+    const selections = [...state.selected.values()].map(item => structuredClone(item));
+    const byIdentity = new Map();
+    for (const group of baseline.groups) {
+      for (const entry of group.entries) byIdentity.set(`${entry.listKey}\0${entry.itemKey}`, entry);
+    }
+    const selectedEntries = selections.map(sel => {
+      const entry = byIdentity.get(`${sel.listKey}\0${sel.itemKey}`);
+      return { listKey: sel.listKey, itemKey: sel.itemKey, value: entry?.raw || sel.snapshot || {} };
+    });
+    const systemPrompt = [
+      '你是《诡秘之主》跑团物品栏的智能整理助手，负责将玩家勾选的零散、重复或同源物品/见闻/情报条目合并精简。',
+      '【严格红线】',
+      '1. 仅处理【待整理条目】中提供的条目，严禁凭空编造未出现过的新物品、新数值、新剧情或新设定。',
+      '2. 【同源合并与去重】：',
+      '   - 属于同一事件链、同一线索、同一人物/地点的多条见闻或情报（尤其是其他列表中分段记录的见闻、占卜片段、连续观察），应合并为 1 条结构清晰、保留关键时间与事实的精简条目；已被新进展覆盖的旧状态只保留最新结论与核心前因。',
+      '   - 完全重复或高度重合的杂物、消耗品、灵性材料，合并为同一条目并累加 数量。',
+      '   - 仍有独立价值、互不关联的物品或核心线索应予保留，不要把毫不相干的内容强行混成一条。',
+      '3. 【字段规范】：',
+      '   - listKey 必须保留为输入中存在的原分类名，不得自创分类。',
+      '   - itemKey 为合并后条目的名称，需简明准确；value.名称 必须与 itemKey 完全一致。',
+      '   - value 保持原有字段结构（如 名称、类型、序列、描述、数量、单位 等）。',
+      '4. 【输出格式】：仅输出严格合法的 JSON 对象（可用 ```json ... ``` 包裹，不要输出任何额外解释）：',
+      '{"merged":[{"listKey":"其他列表","itemKey":"合并后条目名","value":{"名称":"合并后条目名","类型":"情报","序列":"无","描述":"精简合并后的完整描述"}}],"summary":"一句话概括合并了哪些内容"}',
+    ].join('\n');
+    const userPrompt = `【待整理条目（共 ${selectedEntries.length} 项）】\n${JSON.stringify(selectedEntries, null, 2)}`;
+
+    return operate(async guard => {
+      const settlementApi = modules['cryptLord.variableSettlementApi']
+        || await contract.waitGlobalInitialized('cryptLord.variableSettlementApi', { timeoutMs: 10000 });
+      if (!guard()) return;
+      state.status.textContent = `正在请求副模型合并整理 ${selections.length} 项...`;
+      const result = await settlementApi.askCustom({
+        systemPrompt,
+        userPrompt,
+        purpose: '物品栏 AI 合并整理',
+        guard,
+        parseResponse: raw => parseAiMergeResponse(raw, selectedEntries),
+      });
+      if (!guard()) return;
+      const previewList = result.mergedItems.slice(0, 12).map(item => `· [${item.listKey}] ${item.itemKey}`).join('\n');
+      const more = result.mergedItems.length > 12 ? `\n…等共 ${result.mergedItems.length} 项` : '';
+      const confirmMsg = [
+        `AI 合并整理建议：将选中的 ${selections.length} 项精简为 ${result.mergedItems.length} 项`,
+        result.summary ? `整理说明：${result.summary}` : '',
+        `合并后保留条目：\n${previewList}${more}`,
+        '确认写入当前楼层变量吗？',
+      ].filter(Boolean).join('\n\n');
+      if (!doc().defaultView.confirm(confirmMsg)) {
+        state.status.textContent = '已取消 AI 合并整理';
+        return;
+      }
+      const transaction = service.begin(baseline, { type: 'merge', selections, mergedItems: result.mergedItems }, sessionGuard());
+      const finish = async (txResult, txGuard) => {
+        state.pending = null;
+        state.loaded = txResult.loaded; state.selected.clear(); state.batch = false; state.gift = null;
+        state.status.textContent = txResult.warning || `AI 合并整理完成：${txResult.removed} 项精简为 ${txResult.merged} 项`;
+        try {
+          modules['cryptLord.variableWorkbench']?.notifyUpdate?.({
+            messageId: baseline.floor.message_id, beforeData: baseline.floor.data, afterData: txResult.data, source: 'inventory-merge',
+          });
+        } catch (error) { console.warn('物品已保存，变量面板通知失败', error); }
+        for (const refresh of [
+          () => modules['cryptLord.gameShell']?.refresh?.(),
+          () => modules['cryptLord.nativeFloorStatusBar']?.refresh?.(baseline.floor.message_id),
+        ]) {
+          try { await refresh(); } catch (error) { console.warn('物品已保存，面板刷新失败', error); }
+          if (!txGuard()) return;
+        }
+      };
+      state.pending = { transaction, finish }; render();
+      const txResult = await transaction.run();
+      if (guard()) await finish(txResult, guard);
+    });
+  }
+
   async function mutate(action) {
     if (state.busy || state.pending || !state.loaded?.editable || state.stale) return;
     const baseline = state.loaded, operation = structuredClone(action), token = state.token;
@@ -344,7 +482,9 @@
         state.pending = null;
         state.loaded = result.loaded; state.selected.clear(); state.batch = false; state.gift = null;
         state.status.textContent = result.warning || (action.type === 'gift' ? `已赠予 ${action.npcName} · +${result.gain} 经验 · Lv.${result.level}`
-          : action.type === 'remove' ? `已删除 ${result.removed} 项` : `已${action.type === 'equip' ? '装备' : '卸下'} ${action.selection.name}`);
+          : action.type === 'remove' ? `已删除 ${result.removed} 项`
+            : action.type === 'merge' ? `AI 合并整理完成：${result.removed} 项精简为 ${result.merged} 项`
+              : `已${action.type === 'equip' ? '装备' : '卸下'} ${action.selection.name}`);
         try {
           modules['cryptLord.variableWorkbench']?.notifyUpdate?.({
             messageId: baseline.floor.message_id, beforeData: baseline.floor.data, afterData: result.data, source: `inventory-${action.type}`,

@@ -476,6 +476,127 @@
     ].join('\n\n');
   }
 
+  function buildRawConfig(settings, promptMessages, userInput = '') {
+    const config = {
+      should_stream: settings.streamingEnabled,
+      should_silence: true,
+      max_chat_history: 0,
+      overrides: {
+        world_info_before: '',
+        world_info_after: '',
+        persona_description: '',
+        char_description: '',
+        char_personality: '',
+        scenario: '',
+        dialogue_examples: '',
+        chat_history: { with_depth_entries: false, author_note: '', prompts: [] },
+      },
+      use_mes_examples: false,
+      use_story_string: false,
+      use_authors_note: false,
+      use_persona: false,
+      user_input: userInput,
+      ordered_prompts: promptMessages.map(msg => (msg === 'user_input' ? 'user_input' : msg)),
+    };
+    if (settings.useCustomApi) {
+      config.custom_api = { apiurl: settings.apiUrl, key: settings.apiKey, model: settings.model, source: 'openai' };
+    }
+    return config;
+  }
+
+  async function sendPromptAttempt({ host, settings, promptMessages, config, generationId, runState, directFetchState }) {
+    if (directFetchState.allow) {
+      try {
+        return await requestCustomApiDirect(settings, promptMessages, runState.abortController?.signal);
+      } catch (fetchErr) {
+        if (runState.stopped || fetchErr?.name === 'AbortError') throw fetchErr;
+        // Fall back to TavernHelper.generateRaw if browser CORS blocks direct fetch.
+        if (fetchErr instanceof TypeError) {
+          directFetchState.allow = false;
+          return await host.generateRaw({ ...config, generation_id: generationId });
+        }
+        throw fetchErr;
+      }
+    }
+    return await host.generateRaw({ ...config, generation_id: generationId });
+  }
+
+  function sanitizeError(settings, error) {
+    let text = String(error?.message || error);
+    for (const secret of [settings.apiKey, settings.apiUrl].filter(Boolean)) text = text.split(secret).join('[已隐藏]');
+    return new Error(text);
+  }
+
+  async function askCustom({ systemPrompt, userPrompt, prefill = '', purpose = 'AI 处理', guard, parseResponse }) {
+    guard = scopedGuard(guard);
+    const generationId = `cryptLord-custom-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const runState = { stopped: false, abortController: typeof AbortController === 'function' ? new AbortController() : null };
+    activeGenerations.set(generationId, runState);
+    syncSendButton();
+    let lastError = null;
+    try {
+      const captured = await readSnapshot(guard);
+      const settings = captured.settings;
+      validateCustom(settings);
+      const host = await hostApi(), capturedSource = settingsProofs.get(captured.revision).source;
+      const options = scriptOptions(host), token = epoch;
+      const current = () => {
+        check(guard);
+        if (token !== epoch || modules[KEY] !== api) throw Error(`${purpose}请求已取消`);
+        checkSource(capturedSource, guard);
+        if (!same(options, scriptOptions(host))) throw new Error('独立 API 脚本身份已改变，请重新请求。');
+      };
+      current();
+      const promptMessages = [
+        { role: 'system', content: String(systemPrompt || '') },
+        { role: 'user', content: String(userPrompt || '') },
+      ];
+      if (prefill) {
+        promptMessages.push({ role: settings.gemini37fPrefill ? 'user' : 'assistant', content: String(prefill) });
+      }
+      const config = buildRawConfig(
+        settings,
+        prefill
+          ? [promptMessages[0], 'user_input', promptMessages[2]]
+          : [promptMessages[0], 'user_input'],
+        String(userPrompt || '')
+      );
+      const directFetchState = {
+        allow: Boolean(
+          settings.useCustomApi && settings.apiUrl && settings.model
+          && typeof globalThis.fetch === 'function' && typeof window.document?.createElement === 'function'
+        ),
+      };
+      for (let attempt = 0; attempt <= settings.retryLimit; attempt += 1) {
+        try {
+          if (runState.stopped) throw new DOMException(`${purpose}请求已终止`, 'AbortError');
+          current();
+          if (attempt > 0) {
+            const latest = await snapshot(host, guard);
+            if (!same(latest.revision, captured.revision)) throw Error('独立 API 配置已变化，未重试旧请求');
+          }
+          const rawReply = await sendPromptAttempt({ host, settings, promptMessages, config, generationId, runState, directFetchState });
+          const response = responseText(rawReply);
+          if (runState.stopped) throw new DOMException(`${purpose}请求已终止`, 'AbortError');
+          current();
+          if (!response.trim()) throw new Error(`${purpose}副 API 返回空内容。`);
+          return typeof parseResponse === 'function' ? parseResponse(response) : response;
+        } catch (error) {
+          if (runState.stopped || error?.name === 'AbortError') throw new DOMException(`${purpose}请求已终止`, 'AbortError');
+          current();
+          const latest = await snapshot(host, guard);
+          if (!same(latest.revision, captured.revision)) throw Error('独立 API 配置已变化，未重试旧请求');
+          lastError = sanitizeError(settings, error);
+          if (attempt < settings.retryLimit) await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 500));
+        }
+      }
+      throw lastError || new Error(`${purpose}失败。`);
+    } finally {
+      activeGenerations.delete(generationId);
+      syncSendButton();
+    }
+  }
+
   async function requestPatch({ previousData, input, purpose, policy: requestPolicy, policyService: requestedPolicyService,
     settings: capturedSettings, guard, assertInput, templateName = 'variable_template' }) {
     guard = scopedGuard(guard);
@@ -531,61 +652,26 @@
         { role: 'user', content: input },
         { role: settings.gemini37fPrefill ? 'user' : 'assistant', content: '<思考>\n核对本回合正文与前状态，只输出实际发生的变量变化；接下来按变量更新规则输出 JSONPatch。\n</思考>' },
       ];
-      const config = {
-        should_stream: settings.streamingEnabled,
-        should_silence: true,
-        max_chat_history: 0,
-        overrides: {
-          world_info_before: '',
-          world_info_after: '',
-          persona_description: '',
-          char_description: '',
-          char_personality: '',
-          scenario: '',
-          dialogue_examples: '',
-          chat_history: { with_depth_entries: false, author_note: '', prompts: [] },
-        },
-        use_mes_examples: false,
-        use_story_string: false,
-        use_authors_note: false,
-        use_persona: false,
-        user_input: input,
-        ordered_prompts: [
-          promptMessages[0],
-          promptMessages[1],
-          'user_input',
-          promptMessages[3],
-        ],
-      };
-      if (settings.useCustomApi) config.custom_api = { apiurl: settings.apiUrl, key: settings.apiKey, model: settings.model, source: 'openai' };
-      const canDirectFetch = Boolean(
-        settings.useCustomApi && settings.apiUrl && settings.model
-        && typeof globalThis.fetch === 'function' && typeof window.document?.createElement === 'function'
+      const config = buildRawConfig(
+        settings,
+        [promptMessages[0], promptMessages[1], 'user_input', promptMessages[3]],
+        input
       );
+      const directFetchState = {
+        allow: Boolean(
+          settings.useCustomApi && settings.apiUrl && settings.model
+          && typeof globalThis.fetch === 'function' && typeof window.document?.createElement === 'function'
+        ),
+      };
 
-      let allowDirectFetch = canDirectFetch;
       for (let attempt = 0; attempt <= settings.retryLimit; attempt += 1) {
         try {
           if (runState.stopped) throw new DOMException('变量请求已终止', 'AbortError');
           await beforeRequest(attempt);
           if (runState.stopped) throw new DOMException('变量请求已终止', 'AbortError');
-          let rawReply;
-          if (allowDirectFetch) {
-            try {
-              rawReply = await requestCustomApiDirect(settings, promptMessages, runState.abortController?.signal);
-            } catch (fetchErr) {
-              if (runState.stopped || fetchErr?.name === 'AbortError') throw fetchErr;
-              // Fall back to TavernHelper.generateRaw if browser CORS blocks direct fetch.
-              if (fetchErr instanceof TypeError) {
-                allowDirectFetch = false;
-                rawReply = await host.generateRaw({ ...config, generation_id: generationId });
-              } else {
-                throw fetchErr;
-              }
-            }
-          } else {
-            rawReply = await host.generateRaw({ ...config, generation_id: generationId });
-          }
+          const rawReply = await sendPromptAttempt({
+            host, settings, promptMessages, config, generationId, runState, directFetchState,
+          });
           const response = responseText(rawReply);
           if (runState.stopped) throw new DOMException('变量请求已终止', 'AbortError');
           current();
@@ -637,9 +723,7 @@
           if (modules[CONTEXT_CONFIG_KEY] !== policyService || !same(policySnapshot, await policyService.readConfig()))
             throw Error('变量可见性或锁定设置已变化，未重试旧请求');
           current();
-          let text = String(error?.message || error);
-          for (const secret of [settings.apiKey, settings.apiUrl].filter(Boolean)) text = text.split(secret).join('[已隐藏]');
-          lastError = new Error(text);
+          lastError = sanitizeError(settings, error);
           if (attempt < settings.retryLimit) await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 500));
         }
       }
@@ -760,6 +844,7 @@
     settle,
     repair,
     retryTurn,
+    askCustom,
     readFloorSource,
     assertFloorSource,
     assertResult,

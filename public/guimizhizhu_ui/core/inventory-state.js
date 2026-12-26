@@ -206,6 +206,60 @@ detailExcluded: [
     }
     return { data: next, removed: validated.length };
   }
+  function merge(data, selections, mergedItems) {
+    if (!record(data?.stat_data)) throw new Error('物品栏状态异常，请重新打开。');
+    if (!Array.isArray(selections) || selections.length < 2) throw new Error('请至少选择两项进行合并整理。');
+    if (!Array.isArray(mergedItems) || !mergedItems.length) throw new Error('合并结果不能为空。');
+    const keys = new Set();
+    const validated = selections.map(selection => {
+      const { listKey, itemKey, name, id } = selection || {};
+      if (!LISTS.includes(listKey) || typeof itemKey !== 'string' || !itemKey || RESERVED.has(itemKey)) throw new Error('物品分类或位置无效。');
+      const unique = `${listKey}\0${itemKey}`;
+      if (keys.has(unique)) throw new Error('同一物品不能重复选择。');
+      keys.add(unique);
+      const list = data.stat_data[listKey];
+      if (!record(list) && !Array.isArray(list)) throw new Error('物品列表已变化，请重新打开物品栏。');
+      const item = itemAt(list, itemKey);
+      if (!record(item) || String(item.名称 ?? item.name ?? '') !== name ||
+        (id !== undefined && item.id !== id)) throw new Error('物品列表已变化，请重新打开物品栏。');
+      if (item.$强化模块安装?.模块ID) throw new Error('已安装强化模块的装备不能参与合并，请先卸下模块。');
+      if (selection.snapshot && !same(item, selection.snapshot)) throw Error('物品内容已变化，请重新读取。');
+      return { listKey, itemKey };
+    });
+    const normalizedMerged = mergedItems.map(entry => {
+      const listKey = String(entry?.listKey || '').trim();
+      const itemKey = String(entry?.itemKey || '').trim();
+      if (!LISTS.includes(listKey)) throw new Error(`合并结果目标分类无效：${listKey}`);
+      if (!itemKey || RESERVED.has(itemKey)) throw new Error('合并结果条目名称无效。');
+      if (!record(entry?.value)) throw new Error(`合并结果「${itemKey}」内容格式无效。`);
+      return { listKey, itemKey, value: { ...structuredClone(entry.value), 名称: itemKey } };
+    });
+    const next = structuredClone(data);
+    validated.sort((left, right) => {
+      if (left.listKey !== right.listKey) return left.listKey < right.listKey ? -1 : 1;
+      return (Number(right.itemKey) - Number(left.itemKey)) || 0;
+    });
+    for (const { listKey, itemKey } of validated) {
+      const list = next.stat_data[listKey];
+      if (Array.isArray(list)) list.splice(Number(itemKey), 1);
+      else delete list[itemKey];
+    }
+    for (const { listKey, itemKey, value } of normalizedMerged) {
+      let list = next.stat_data[listKey];
+      if (!record(list) && !Array.isArray(list)) {
+        list = {};
+        next.stat_data[listKey] = list;
+      }
+      if (Array.isArray(list)) {
+        const existingIdx = list.findIndex(item => record(item) && String(item.名称 ?? item.name ?? '') === itemKey);
+        if (existingIdx >= 0) list[existingIdx] = value;
+        else list.push(value);
+      } else {
+        list[itemKey] = value;
+      }
+    }
+    return { data: next, removed: validated.length, merged: normalizedMerged.length };
+  }
   function gift(data, selection, npcName) {
     const { listKey, itemKey, name, id } = selection || {};
     if (!record(data?.stat_data) || !GIFT_LISTS.includes(listKey) ||
@@ -374,6 +428,7 @@ detailExcluded: [
         const equipment = dependencies['cryptLord.equipmentState'];
         let result;
         if (action.type === 'remove') result = remove(before, action.selections);
+        else if (action.type === 'merge') result = merge(before, action.selections, action.mergedItems);
         else if (action.type === 'gift') result = gift(before, action.selection, action.npcName);
         else if (action.type === 'equip' || action.type === 'unequip') {
           const { listKey, itemKey, name, snapshot } = action.selection || {};
@@ -405,7 +460,7 @@ detailExcluded: [
     bind(event, () => { generating = false; });
   const api = Object.freeze({
     status() { return Object.freeze({ key: KEY, ready: true }); },
-    lists: LISTS, giftLists: GIFT_LISTS, giftGain, remove, gift, view, details, load, commit, begin,
+    lists: LISTS, giftLists: GIFT_LISTS, giftGain, remove, merge, gift, view, details, load, commit, begin,
     dispose() {
       disposed = true; epoch++; subscriptions.forEach(item => item?.stop());
       try { contract.releaseGlobal(KEY, api); } catch { /* Loader owns final cleanup. */ }
