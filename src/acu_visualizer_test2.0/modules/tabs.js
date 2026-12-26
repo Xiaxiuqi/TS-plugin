@@ -25,9 +25,9 @@ export function generateTabButtonHTML(tableName, { safeId, rowCount = 0, activeT
   const escapedTableName = escapeCellHtml(tableName);
 
   let html = `
-                    <button class="acu-tab-btn ${isActive} ${hasUpdateClass}" data-table-id="${escapedSafeId}" data-table-name="${escapedTableName}">
-                        ${escapedTableName}
-                        <span style="font-size: 10px; margin-left: 5px; opacity: 0.7;">(${rowCount})</span>`;
+                    <button type="button" class="acu-tab-btn ${isActive} ${hasUpdateClass}" data-table-id="${escapedSafeId}" data-table-name="${escapedTableName}">
+                        <span class="acu-tab-name">${escapedTableName}</span>
+                        <span class="acu-tab-count">${rowCount}</span>`;
 
   if (shouldShowUpdateBadge) {
     html += `<span class="acu-update-badge"></span>`;

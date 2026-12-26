@@ -211,11 +211,11 @@ export async function saveDataToDatabase(tableData, updateContext = null, deps =
       }
 
       console.error('[ACU-SAVE] ✗ 所有保存方案均失败');
-      alert('保存失败：精准API和全量保存均失败。\n请检查控制台日志 (F12) 获取详细信息。');
+      deps.showNotification?.('保存失败：精准API和全量保存均失败，请检查控制台日志。', 'error');
       return false;
     } catch (e) {
       console.error('[ACU-SAVE] 保存全过程捕获异常:', e);
-      alert('保存出错：' + e.message);
+      deps.showNotification?.(`保存出错：${e?.message || e}`, 'error');
       return false;
     } finally {
       state.flags.isSaving = false;

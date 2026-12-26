@@ -2,9 +2,18 @@
 // 来源：public/acu_visualizer/acu_visualizer-test.js 中配置、分页、快照、存储清理、历史读写相关逻辑。
 // 迁移原则：只迁移原有 localStorage 读写行为，不改变 key，不改变数据格式，不夹带内存优化。
 
-import { DEFAULT_CLEANUP_SETTINGS, DEFAULT_CONFIG, STORAGE_KEYS, STORAGE_SIZE_LIMIT_MB, THEMES } from './constants.js';
+import {
+  DEFAULT_CLEANUP_SETTINGS,
+  DEFAULT_CONFIG,
+  LAYOUT_STYLES,
+  LEGACY_THEME_MAP,
+  STORAGE_KEYS,
+  STORAGE_SIZE_LIMIT_MB,
+  THEMES,
+} from './constants.js';
 
 const VALID_THEME_IDS = new Set(THEMES.map(theme => theme.id));
+const VALID_LAYOUT_STYLES = new Set(LAYOUT_STYLES);
 const MIN_TABLE_FONT_SIZE = 10;
 const MAX_TABLE_FONT_SIZE = 24;
 
@@ -20,8 +29,12 @@ function normalizeTableFontSize(value, fallback) {
 
 export function normalizeConfig(config = DEFAULT_CONFIG) {
   const merged = { ...DEFAULT_CONFIG, ...(config && typeof config === 'object' ? config : {}) };
-  const theme =
-    typeof merged.theme === 'string' && VALID_THEME_IDS.has(merged.theme) ? merged.theme : DEFAULT_CONFIG.theme;
+  const mappedTheme = typeof merged.theme === 'string' ? LEGACY_THEME_MAP[merged.theme] || merged.theme : '';
+  const theme = VALID_THEME_IDS.has(mappedTheme) ? mappedTheme : DEFAULT_CONFIG.theme;
+  const layoutStyle =
+    typeof merged.layoutStyle === 'string' && VALID_LAYOUT_STYLES.has(merged.layoutStyle)
+      ? merged.layoutStyle
+      : DEFAULT_CONFIG.layoutStyle;
   const horizontalTables = Array.isArray(merged.horizontalTables)
     ? Array.from(
         new Set(
@@ -32,6 +45,7 @@ export function normalizeConfig(config = DEFAULT_CONFIG) {
   return {
     ...merged,
     theme,
+    layoutStyle,
     horizontalTables,
     columnHeaderFontSize: normalizeTableFontSize(merged.columnHeaderFontSize, DEFAULT_CONFIG.columnHeaderFontSize),
     tabFontSize: normalizeTableFontSize(merged.tabFontSize, DEFAULT_CONFIG.tabFontSize),
@@ -61,7 +75,7 @@ export function saveConfig(newConfig, { applyThemeStyles } = {}) {
   try {
     const current = getConfig();
     const merged = normalizeConfig({ ...current, ...newConfig });
-    localStorage.setItem(STORAGE_KEYS.UI_CONFIG, JSON.stringify(merged));
+    safeLocalStorageSet(STORAGE_KEYS.UI_CONFIG, JSON.stringify(merged));
     if (typeof applyThemeStyles === 'function') {
       applyThemeStyles(merged.theme);
     }
@@ -81,7 +95,7 @@ export function getCleanupSettings() {
 
 export function saveCleanupSettings(settings) {
   try {
-    localStorage.setItem(STORAGE_KEYS.CLEANUP_SETTINGS, JSON.stringify(settings));
+    safeLocalStorageSet(STORAGE_KEYS.CLEANUP_SETTINGS, JSON.stringify(settings));
   } catch (e) {
     console.error('保存清理设置失败:', e);
   }
@@ -100,7 +114,7 @@ export function savePaginationState(tableName, page) {
   try {
     const state = getPaginationState();
     state[tableName] = page;
-    localStorage.setItem(STORAGE_KEYS.PAGINATION, JSON.stringify(state));
+    safeLocalStorageSet(STORAGE_KEYS.PAGINATION, JSON.stringify(state));
   } catch (e) {
     console.error('保存分页状态失败:', e);
   }
@@ -213,7 +227,11 @@ export function cleanupStorage({
       }
     } catch (e2) {
       console.error('[ACU] 紧急清理也失败了:', e2);
-      alert('存储空间严重不足，请手动清理浏览器缓存');
+      if (typeof showNotification === 'function') {
+        showNotification('存储空间严重不足，请手动清理浏览器缓存', 'error');
+      } else {
+        console.warn('[ACU] 存储空间严重不足，请手动清理浏览器缓存');
+      }
     }
   }
 }

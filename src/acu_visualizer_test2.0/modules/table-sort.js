@@ -4,11 +4,18 @@
 
 import { getCore } from '../core/bridge.js';
 import { acuMenuItemContent, STORAGE_KEYS } from '../core/constants.js';
-import { bindOutsideClickClose, removeWithEvents } from '../core/dom-cleanup.js';
+import {
+  bindOutsideClickClose,
+  isSamePopupTrigger,
+  positionPopupMenu,
+  removeWithEvents,
+  setPopupTrigger,
+} from '../core/dom-cleanup.js';
 import { state } from '../core/state.js';
 import { readJSON, writeJSON } from '../core/storage.js';
 import { startRowOrderEditing, stopRowOrderEditing } from './row-sort.js';
 import { activateSavedOrFirstTab, bindTabClickEvents } from './tabs.js';
+import { applyThemeState } from './theme.js';
 
 let savedOriginalOrder = null;
 
@@ -145,30 +152,41 @@ export function initDragSort(deps = {}) {
 }
 
 export function showOrderMenu(event, deps = {}) {
-  const { $ } = deps.core || getCore();
+  event?.stopPropagation?.();
+  event?.preventDefault?.();
+
+  const core = deps.core || getCore();
+  const { $ } = core;
+  const triggerEl = event?.currentTarget || event?.target || null;
+
   const $existingMenu = $('.acu-order-menu');
-  if ($existingMenu.length > 0) {
-    removeWithEvents($existingMenu);
+  const wasSameTrigger = $existingMenu.length > 0 && isSamePopupTrigger($existingMenu, triggerEl);
+
+  $('.acu-cell-menu, .acu-order-menu, .acu-theme-menu, .acu-refresh-menu').each(function () {
+    removeWithEvents($(this));
+  });
+
+  if (wasSameTrigger) {
     return;
   }
 
-  $('.acu-cell-menu, .acu-edit-overlay').each(function () {
-    removeWithEvents($(this));
-  });
   const isNightMode = $('.acu-table-container').hasClass('night-mode');
-  const config = deps.getConfig ? deps.getConfig() : { theme: 'retro' };
+  const config = deps.getConfig ? deps.getConfig() : { theme: 'dark' };
 
   const menuHtml = `
-      <div class="acu-cell-menu acu-order-menu acu-theme-${config.theme} ${isNightMode ? 'night-mode' : ''}" style="z-index: 10005;">
-          <div class="acu-cell-menu-item" data-action="tab-order">${acuMenuItemContent('tabs', `编辑标签顺序${state.flags.isEditingOrder ? ' (开启中)' : ''}`)}</div>
-          <div class="acu-cell-menu-item" data-action="row-order">${acuMenuItemContent('rows', `编辑行内容顺序${state.flags.isEditingRowOrder ? ' (开启中)' : ''}`)}</div>
+      <div class="acu-plugin-scope acu-cell-menu acu-order-menu acu-theme-${config.theme} ${isNightMode ? 'night-mode' : ''}">
+          <div class="acu-cell-menu-item" data-action="tab-order">${acuMenuItemContent('tabs', `编辑标签顺序${state.flags.isEditingOrder ? '（开启中）' : ''}`)}</div>
+          <div class="acu-cell-menu-item" data-action="row-order">${acuMenuItemContent('rows', `编辑行内容顺序${state.flags.isEditingRowOrder ? '（开启中）' : ''}`)}</div>
           <div class="acu-cell-menu-item" data-action="reset-order">${acuMenuItemContent('restore', '恢复数据库默认顺序')}</div>
+          <div class="acu-menu-sep"></div>
           <div class="acu-cell-menu-item close" data-action="close">${acuMenuItemContent('close', '关闭菜单')}</div>
       </div>`;
 
   const $menu = $(menuHtml);
   $('body').append($menu);
-  $menu.css({ left: `${event.clientX}px`, top: `${event.clientY}px`, position: 'fixed' });
+  applyThemeState(core);
+  setPopupTrigger($menu, triggerEl);
+  positionPopupMenu($menu, triggerEl || event?.clientX || 0, event?.clientY || 0, { minWidth: 188 });
 
   const removeCloseListeners = bindOutsideClickClose(
     $menu,
@@ -196,8 +214,6 @@ export function showOrderMenu(event, deps = {}) {
     removeCloseListeners();
     removeWithEvents($menu);
   });
-
-  event.stopPropagation();
 }
 
 export function startOrderEditing(deps = {}) {

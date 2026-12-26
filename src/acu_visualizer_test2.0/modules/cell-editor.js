@@ -1,12 +1,20 @@
-// ACU Visualizer 测试版单元格编辑模块
-// 来源：public/acu_visualizer/acu_visualizer-test.js 中 showCellMenu()、handleCellAction() 的编辑/插入/删除/恢复/发送输入框逻辑。
-// 迁移原则：保留原菜单 class、data-action、插入占位符、pending delete 语义，不夹带优化。
+// ACU Visualizer 2.0 单元格与整行编辑模块
 
 import { getCore, getParentWindow, getSillyTavern } from '../core/bridge.js';
-import { acuMenuItemContent } from '../core/constants.js';
-import { bindOutsideClickClose, positionPopupMenu, removeWithEvents } from '../core/dom-cleanup.js';
+import { acuMenuItemContent, acuSvgIcon } from '../core/constants.js';
+import {
+  attachModalScrollLock,
+  autoGrowAllTextareas,
+  autoGrowTextarea,
+  bindOutsideClickClose,
+  isSamePopupTrigger,
+  positionPopupMenu,
+  removeWithEvents,
+  setPopupTrigger,
+} from '../core/dom-cleanup.js';
 import { recordCellPreviousValue } from './cell-history.js';
 import { escapeCellHtml, formatCellHtml } from './search.js';
+import { applyThemeState } from './theme.js';
 
 export function createEmptyRow(colCount) {
   const newRow = [];
@@ -37,93 +45,95 @@ function setRowPendingDeletionState($, cell, rowIndex, isPending) {
 export function generateCellMenuHTML({ config, isNightMode, isPendingDelete, showSendToInput }) {
   return isPendingDelete
     ? `
-      <div class="acu-cell-menu acu-theme-${config.theme} ${isNightMode ? 'night-mode' : ''}">
+      <div class="acu-plugin-scope acu-cell-menu acu-theme-${config.theme} ${isNightMode ? 'night-mode' : ''}">
           <div class="acu-cell-menu-item restore" data-action="restore">${acuMenuItemContent('restore', '恢复整行')}</div>
+          <div class="acu-menu-sep"></div>
           <div class="acu-cell-menu-item close" data-action="close">${acuMenuItemContent('close', '关闭菜单')}</div>
       </div>
     `
     : `
-      <div class="acu-cell-menu acu-theme-${config.theme} ${isNightMode ? 'night-mode' : ''}">
+      <div class="acu-plugin-scope acu-cell-menu acu-theme-${config.theme} ${isNightMode ? 'night-mode' : ''}">
           <div class="acu-cell-menu-item edit" data-action="edit">${acuMenuItemContent('edit', '编辑')}</div>
-          <div class="acu-cell-menu-item edit" data-action="edit-row">${acuMenuItemContent('edit', '编辑整行')}</div>
+          <div class="acu-cell-menu-item edit" data-action="edit-row">${acuMenuItemContent('rowEdit', '编辑整行')}</div>
           <div class="acu-cell-menu-item history" data-action="history">${acuMenuItemContent('history', '历史记录')}</div>
           <div class="acu-cell-menu-item insert" data-action="insert-above">${acuMenuItemContent('plus', '在上方插入新行')}</div>
           <div class="acu-cell-menu-item insert" data-action="insert">${acuMenuItemContent('plus', '在下方插入新行')}</div>
-          <div class="acu-cell-menu-item delete" data-action="delete">${acuMenuItemContent('trash', '删除整行')}</div>
           ${showSendToInput ? `<div class="acu-cell-menu-item sendToInput" data-action="sendToInput">${acuMenuItemContent('send', '发送至输入框')}</div>` : ''}
+          <div class="acu-menu-sep"></div>
+          <div class="acu-cell-menu-item delete" data-action="delete">${acuMenuItemContent('trash', '删除整行')}</div>
           <div class="acu-cell-menu-item close" data-action="close">${acuMenuItemContent('close', '关闭菜单')}</div>
       </div>
     `;
 }
 
-export function generateEditDialogHTML({ tableName, cellContent, isNightMode }) {
+export function generateEditDialogHTML({ tableName, columnName = '', cellContent, isNightMode }) {
   const escapedTableName = escapeCellHtml(tableName);
-  const dialogStyle = `
-            <style>
-                .acu-edit-dialog { background: var(--acu-background, #fff); color: var(--acu-text, #333); }
-                .acu-edit-overlay.night-mode .acu-edit-dialog { background: #2d2d2d; color: #dbdbd6; }
-                .acu-edit-header { background: var(--acu-primary, #5c9dff); color: #fff; padding: 10px 14px; border-radius: 6px 6px 0 0; font-weight: 600; font-size: 14px; }
-                .acu-edit-overlay.night-mode .acu-edit-header { background: var(--acu-primary, #8479b8); }
-                .acu-edit-textarea { width: 100%; min-height: 120px; padding: 10px; box-sizing: border-box; border: 1px solid var(--acu-border, #ddd); border-radius: 4px; margin: 10px 0; resize: vertical; font-family: inherit; background: #ffffff; color: #333333; }
-                .acu-edit-overlay.night-mode .acu-edit-textarea { background: #3a3a3a; color: #dbdbd6; border-color: #555; }
-                .acu-edit-textarea:focus { outline: none; border-color: var(--acu-primary, #5c9dff); box-shadow: 0 0 0 2px rgba(92,157,255,0.2); }
-                .acu-row-edit-fields { max-height: min(65vh, 620px); overflow-y: auto; padding-right: 4px; }
-                .acu-row-edit-field { margin: 10px 0; }
-                .acu-row-edit-label { display: block; font-size: 12px; font-weight: 600; opacity: 0.82; margin-bottom: 4px; }
-                .acu-row-edit-field .acu-edit-textarea { min-height: 72px; margin: 0; }
-                .acu-edit-buttons { display: flex; justify-content: flex-end; gap: 8px; }
-                .acu-edit-buttons button { padding: 6px 14px; border-radius: 4px; cursor: pointer; font-size: 13px; border: 1px solid transparent; transition: all 0.2s; }
-                .acu-save-btn { background: var(--acu-primary, #5c9dff); color: #fff; }
-                .acu-save-btn:hover { filter: brightness(1.1); }
-                .acu-cancel-btn { background: var(--acu-secondary, #f0f4f8); color: var(--acu-text, #333); border-color: var(--acu-border, #ddd); }
-                .acu-edit-overlay.night-mode .acu-cancel-btn { background: #3a3a3a; color: #dbdbd6; border-color: #555; }
-                .acu-cancel-btn:hover { filter: brightness(0.95); }
-                .acu-edit-overlay.night-mode .acu-cancel-btn:hover { filter: brightness(1.2); }
-            </style>
-        `;
+  const escapedColName = escapeCellHtml(columnName);
+  const colLabelHtml = escapedColName
+    ? `<div class="acu-field-label"><span>列：${escapedColName}</span><span>Ctrl+Enter 保存</span></div>`
+    : `<div class="acu-field-label"><span>单元格内容</span><span>Ctrl+Enter 保存</span></div>`;
 
   return `
-                    <div class="acu-edit-overlay ${isNightMode ? 'night-mode' : ''}">
-                        ${dialogStyle}
-                        <div class="acu-edit-dialog">
-                            <div class="acu-edit-header">编辑单元格内容 - ${escapedTableName}</div>
-                            <div class="acu-edit-content">
-                                <textarea class="acu-edit-textarea" placeholder="请输入内容...">${escapeCellHtml(cellContent)}</textarea>
-                                <div class="acu-edit-buttons">
-                                    <button class="acu-cancel-btn">取消</button>
-                                    <button class="acu-save-btn">保存</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `;
+    <div class="acu-plugin-scope acu-edit-overlay ${isNightMode ? 'night-mode' : ''}">
+      <div class="acu-edit-dialog acu-modal-card is-modal is-narrow">
+        <div class="acu-modal-head acu-edit-header">
+          <h3 class="acu-modal-title">${acuSvgIcon('edit')}<span>编辑单元格内容 - ${escapedTableName}</span></h3>
+          <button type="button" class="acu-ico-btn acu-edit-close" title="关闭">${acuSvgIcon('close')}</button>
+        </div>
+        <div class="acu-modal-body acu-edit-content">
+          <div class="acu-field-group">
+            ${colLabelHtml}
+            <textarea class="acu-textarea auto-grow acu-edit-textarea" rows="2" placeholder="请输入内容...">${escapeCellHtml(cellContent)}</textarea>
+          </div>
+        </div>
+        <div class="acu-modal-foot acu-edit-buttons">
+          <div class="acu-modal-foot-btns">
+            <button type="button" class="acu-btn acu-cancel-btn">取消</button>
+            <button type="button" class="acu-btn acu-btn-primary acu-save-btn">保存</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 export function generateRowEditDialogHTML({ tableName, rowFields, isNightMode }) {
   const escapedTableName = escapeCellHtml(tableName);
-  const baseDialog = generateEditDialogHTML({ tableName, cellContent: '', isNightMode });
   const fieldHtml = rowFields
     .map(
       field => `
-        <div class="acu-row-edit-field">
-          <label class="acu-row-edit-label" for="acu-row-edit-${field.colIndex}">${escapeCellHtml(field.label)}</label>
-          <textarea id="acu-row-edit-${field.colIndex}" class="acu-edit-textarea acu-row-edit-textarea" data-col-index="${field.colIndex}" placeholder="请输入内容...">${escapeCellHtml(field.value)}</textarea>
+        <div class="acu-field-group acu-row-edit-field">
+          <label class="acu-field-label acu-row-edit-label" for="acu-row-edit-${field.colIndex}"><span>${escapeCellHtml(field.label)}</span></label>
+          <textarea id="acu-row-edit-${field.colIndex}" class="acu-textarea auto-grow acu-edit-textarea acu-row-edit-textarea" rows="1" data-col-index="${field.colIndex}" placeholder="请输入内容...">${escapeCellHtml(field.value)}</textarea>
         </div>
       `,
     )
     .join('');
 
-  return baseDialog
-    .replace(`编辑单元格内容 - ${escapedTableName}`, `编辑整行内容 - ${escapedTableName}`)
-    .replace(
-      /<textarea class="acu-edit-textarea" placeholder="请输入内容\.\.\."><\/textarea>/,
-      `<div class="acu-row-edit-fields">${fieldHtml}</div>`,
-    );
+  return `
+    <div class="acu-plugin-scope acu-edit-overlay ${isNightMode ? 'night-mode' : ''}">
+      <div class="acu-edit-dialog acu-row-edit-dialog acu-modal-card is-modal">
+        <div class="acu-modal-head acu-edit-header">
+          <h3 class="acu-modal-title">${acuSvgIcon('rowEdit')}<span>编辑整行 - ${escapedTableName}</span></h3>
+          <button type="button" class="acu-ico-btn acu-edit-close" title="关闭">${acuSvgIcon('close')}</button>
+        </div>
+        <div class="acu-modal-body acu-edit-content">
+          <div class="acu-row-edit-scroll acu-row-edit-fields">${fieldHtml}</div>
+        </div>
+        <div class="acu-modal-foot acu-edit-buttons">
+          <div class="acu-modal-foot-btns">
+            <button type="button" class="acu-btn acu-cancel-btn">取消</button>
+            <button type="button" class="acu-btn acu-btn-primary acu-save-btn">保存整行</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 function bindEditOverlayCloseHandlers($editOverlay, $, saveEdit, cancelEdit) {
   $editOverlay.find('.acu-save-btn').on('click.acu', saveEdit);
-  $editOverlay.find('.acu-cancel-btn').on('click.acu', cancelEdit);
+  $editOverlay.find('.acu-cancel-btn, .acu-edit-close').on('click.acu', cancelEdit);
 
   let editMouseDownOnBg = false;
   $editOverlay
@@ -134,9 +144,25 @@ function bindEditOverlayCloseHandlers($editOverlay, $, saveEdit, cancelEdit) {
       if (editMouseDownOnBg && $(e.target).hasClass('acu-edit-overlay')) cancelEdit();
       editMouseDownOnBg = false;
     });
+
+  const el = $editOverlay[0];
+  const ownerDoc = el?.ownerDocument || document;
+  const escHandler = e => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      cancelEdit();
+    }
+  };
+  ownerDoc.addEventListener('keydown', escHandler);
+  if (el) {
+    el.__acuKeydownCleanup = () => ownerDoc.removeEventListener('keydown', escHandler);
+  }
 }
 
 function bindEditKeyboardShortcuts($inputs, saveEdit, cancelEdit) {
+  $inputs.on('input.acu', function () {
+    autoGrowTextarea(this);
+  });
   $inputs.on('keydown.acu', e => {
     if (e.key === 'Enter' && e.ctrlKey) {
       e.preventDefault();
@@ -149,29 +175,42 @@ function bindEditKeyboardShortcuts($inputs, saveEdit, cancelEdit) {
 }
 
 export function showCellMenu(event, cell, deps = {}) {
-  const { $ } = deps.core || getCore();
-  $('.acu-cell-menu, .acu-edit-overlay').each(function () {
+  event?.stopPropagation?.();
+  event?.preventDefault?.();
+
+  const core = deps.core || getCore();
+  const { $ } = core;
+  const $existingCellMenu = $('.acu-cell-menu').not('.acu-order-menu, .acu-refresh-menu');
+  const wasSameCell = $existingCellMenu.length > 0 && isSamePopupTrigger($existingCellMenu, cell);
+
+  $('.acu-cell-menu, .acu-order-menu, .acu-theme-menu, .acu-refresh-menu').each(function () {
     removeWithEvents($(this));
   });
 
+  if (wasSameCell) {
+    return;
+  }
+
   const tableKey = $(cell).data('table-key');
   const tableName = $(cell).data('table-name');
-  const rowIndex = parseInt($(cell).data('row'));
-  const colIndex = parseInt($(cell).data('col'));
+  const rowIndex = parseInt($(cell).data('row'), 10);
+  const colIndex = parseInt($(cell).data('col'), 10);
   const columnName = $(cell).data('col-name') || '';
   const cellContent = $(cell).text().replace(/<br>/g, '\n');
   const isNightMode = $('.acu-table-container').hasClass('night-mode');
-  const config = deps.getConfig ? deps.getConfig() : { theme: 'retro' };
+  const config = deps.getConfig ? deps.getConfig() : { theme: 'dark' };
   const showSendToInput = columnName.includes('选项');
   const deleteKey = `${tableName}-row-${rowIndex}`;
   const isPendingDelete = deps.pendingDeletes?.has(deleteKey) || false;
 
   const $menu = $(generateCellMenuHTML({ config, isNightMode, isPendingDelete, showSendToInput }));
   $('body').append($menu);
+  applyThemeState(core);
+  setPopupTrigger($menu, cell);
 
-  const clickX = event.clientX;
-  const clickY = event.clientY;
-  positionPopupMenu($menu, clickX, clickY, { fixed: false });
+  const clickX = event?.clientX ?? 0;
+  const clickY = event?.clientY ?? 0;
+  positionPopupMenu($menu, clickX, clickY, { minWidth: 168 });
   $menu.data('clickX', clickX);
   $menu.data('clickY', clickY);
 
@@ -197,9 +236,6 @@ export function showCellMenu(event, cell, deps = {}) {
     removeCloseListeners();
     removeWithEvents($menu);
   });
-
-  event.stopPropagation();
-  event.preventDefault();
 }
 
 export async function handleCellAction(
@@ -213,7 +249,8 @@ export async function handleCellAction(
   event = null,
   deps = {},
 ) {
-  const { $ } = deps.core || getCore();
+  const core = deps.core || getCore();
+  const { $ } = core;
 
   switch (action) {
     case 'history':
@@ -223,13 +260,17 @@ export async function handleCellAction(
     case 'edit': {
       const rawData = deps.getTableData?.();
       if (!rawData?.[tableKey]) {
-        alert('无法获取数据库数据，编辑失败');
+        deps.showNotification?.('无法获取数据库数据，编辑失败', 'error');
         return;
       }
       const isNightMode = $('.acu-table-container').hasClass('night-mode');
-      const $editOverlay = $(generateEditDialogHTML({ tableName, cellContent, isNightMode }));
+      const columnName = $(cell).data('col-name') || '';
+      const $editOverlay = $(generateEditDialogHTML({ tableName, columnName, cellContent, isNightMode }));
       $('body').append($editOverlay);
+      applyThemeState(core);
+      attachModalScrollLock($editOverlay);
       const $textarea = $editOverlay.find('.acu-edit-textarea');
+      requestAnimationFrame(() => autoGrowAllTextareas($editOverlay));
       $textarea.focus().select();
       deps.setCellEditing?.(true);
 
@@ -293,7 +334,7 @@ export async function handleCellAction(
     case 'edit-row': {
       const rawData = deps.getTableData?.();
       if (!rawData?.[tableKey]?.content) {
-        alert('无法获取数据库数据，编辑整行失败');
+        deps.showNotification?.('无法获取数据库数据，编辑整行失败', 'error');
         return;
       }
 
@@ -301,7 +342,7 @@ export async function handleCellAction(
       const actualRowIndex = rowIndex + 1;
       const rowData = rawData[tableKey].content[actualRowIndex];
       if (!Array.isArray(rowData)) {
-        alert('无法获取行数据，编辑整行失败');
+        deps.showNotification?.('无法获取行数据，编辑整行失败', 'error');
         return;
       }
 
@@ -315,14 +356,17 @@ export async function handleCellAction(
         .filter(field => field.colIndex > 0);
 
       if (rowFields.length === 0) {
-        alert('当前行没有可编辑的可见列');
+        deps.showNotification?.('当前行没有可编辑的可见列', 'error');
         return;
       }
 
       const isNightMode = $('.acu-table-container').hasClass('night-mode');
       const $editOverlay = $(generateRowEditDialogHTML({ tableName, rowFields, isNightMode }));
       $('body').append($editOverlay);
+      applyThemeState(core);
+      attachModalScrollLock($editOverlay);
       const $textareas = $editOverlay.find('.acu-row-edit-textarea');
+      requestAnimationFrame(() => autoGrowAllTextareas($editOverlay));
       $textareas.first().focus().select();
       deps.setCellEditing?.(true);
 
@@ -409,7 +453,7 @@ export async function handleCellAction(
       try {
         const rawData = deps.getTableData?.();
         if (!rawData?.[tableKey]) {
-          alert('无法获取表格数据');
+          deps.showNotification?.('无法获取表格数据', 'error');
           return;
         }
         const headers = rawData[tableKey].content[0] || [];
@@ -430,7 +474,7 @@ export async function handleCellAction(
         }
       } catch (e) {
         console.error('添加新行失败:', e);
-        alert('添加新行失败：' + e.message);
+        deps.showNotification?.(`添加新行失败：${e?.message || e}`, 'error');
       }
       break;
     }

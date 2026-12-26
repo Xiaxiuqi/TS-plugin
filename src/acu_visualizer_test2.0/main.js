@@ -3,7 +3,14 @@
 // 迁移原则：仅组装测试版生命周期入口，不接入正式插件，不夹带优化。
 
 import { getCore, getParentWindow } from './core/bridge.js';
-import { bindOutsideClickClose, positionPopupMenu, removeWithEvents } from './core/dom-cleanup.js';
+import { acuMenuItemContent } from './core/constants.js';
+import {
+  bindOutsideClickClose,
+  isSamePopupTrigger,
+  positionPopupMenu,
+  removeWithEvents,
+  setPopupTrigger,
+} from './core/dom-cleanup.js';
 import { initAcuVisualizerTest } from './core/lifecycle.js';
 import { state } from './core/state.js';
 import { getConfig, getCurrentPageForTable, savePaginationState } from './core/storage.js';
@@ -31,7 +38,10 @@ import {
 import { cancelOrderEditing, saveTableOrderFromUI, showOrderMenu } from './modules/table-sort.js';
 import { bindTabClickEvents } from './modules/tabs.js';
 import {
+  applyThemeState,
   getInnerScrollPositionState,
+  observeHostThemeChanges,
+  refreshOpenThemeMenuSwatches,
   saveInnerScrollPositionState,
   saveTableExpandedState,
   showThemeMenu,
@@ -131,8 +141,14 @@ export function bootstrapAcuVisualizerTest() {
     return '';
   };
 
+  const getActiveScrollContainer = () => {
+    const $activeScrollBody = $('.acu-table-section.active .acu-table-scroll-body').first();
+    if ($activeScrollBody.length) return $activeScrollBody;
+    return $('.acu-scroll-container').first();
+  };
+
   const saveCurrentScrollPosition = () => {
-    const $contentArea = $('.acu-scroll-container');
+    const $contentArea = getActiveScrollContainer();
     if ($contentArea.length) {
       const scrollTop = $contentArea.scrollTop();
       saveInnerScrollPositionState(scrollTop);
@@ -141,7 +157,7 @@ export function bootstrapAcuVisualizerTest() {
   };
 
   const resetScrollPositionToTop = () => {
-    const $contentArea = $('.acu-scroll-container');
+    const $contentArea = getActiveScrollContainer();
     if ($contentArea.length) {
       $contentArea.scrollTop(0);
       state.scroll.currentTableScrollTop = 0;
@@ -150,7 +166,7 @@ export function bootstrapAcuVisualizerTest() {
   };
 
   const applySavedScrollPositionImmediately = () => {
-    const $contentArea = $('.acu-scroll-container');
+    const $contentArea = getActiveScrollContainer();
     if ($contentArea.length) $contentArea.scrollTop(state.scroll.currentTableScrollTop);
   };
 
@@ -158,27 +174,34 @@ export function bootstrapAcuVisualizerTest() {
     event?.stopPropagation?.();
     event?.preventDefault?.();
 
+    const triggerEl = event?.currentTarget || event?.target || null;
     const $existing = $('.acu-refresh-menu');
-    if ($existing.length) {
-      $existing.each(function () {
-        removeWithEvents($(this));
-      });
+    const wasSameTrigger = $existing.length > 0 && isSamePopupTrigger($existing, triggerEl);
+
+    $('.acu-refresh-menu, .acu-theme-menu, .acu-cell-menu, .acu-order-menu').each(function () {
+      removeWithEvents($(this));
+    });
+
+    if (wasSameTrigger) {
       return;
     }
 
     const config = getConfig();
     const isNightMode = $('.acu-table-container').hasClass('night-mode');
     const menuHtml = `
-      <div class="acu-cell-menu acu-refresh-menu acu-theme-${config.theme} ${isNightMode ? 'night-mode' : ''}" style="z-index: 10001;">
-        <div class="acu-cell-menu-item" data-action="refresh">刷新表格</div>
-        <div class="acu-cell-menu-item" data-action="shortcut">快捷选项</div>
-        <div class="acu-cell-menu-item close" data-action="close">关闭菜单</div>
+      <div class="acu-plugin-scope acu-cell-menu acu-refresh-menu acu-theme-${config.theme} ${isNightMode ? 'night-mode' : ''}">
+        <div class="acu-cell-menu-item" data-action="refresh">${acuMenuItemContent('refresh', '刷新表格')}</div>
+        <div class="acu-cell-menu-item" data-action="shortcut">${acuMenuItemContent('sliders', '快捷选项')}</div>
+        <div class="acu-menu-sep"></div>
+        <div class="acu-cell-menu-item close" data-action="close">${acuMenuItemContent('close', '关闭菜单')}</div>
       </div>
     `;
 
     const $menu = $(menuHtml);
     $('body').append($menu);
-    positionPopupMenu($menu, event?.clientX ?? 0, event?.clientY ?? 0);
+    applyThemeState(core);
+    setPopupTrigger($menu, triggerEl);
+    positionPopupMenu($menu, triggerEl || event?.clientX || 0, event?.clientY || 0, { minWidth: 168 });
 
     const removeCloseListeners = bindOutsideClickClose(
       $menu,
@@ -277,6 +300,11 @@ export function bootstrapAcuVisualizerTest() {
   });
 
   const lifecycle = initAcuVisualizerTest(deps);
+
+  observeHostThemeChanges(() => {
+    applyThemeState(core);
+    refreshOpenThemeMenuSwatches(core);
+  }, lifecycle.registry);
 
   const destroyRuntime = () => {
     lifecycle.destroy();

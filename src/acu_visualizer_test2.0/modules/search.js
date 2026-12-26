@@ -3,6 +3,7 @@
 // 迁移原则：保留原 class、按钮图标切换、Enter 搜索、清空恢复和 mark class，不夹带优化。
 
 import { getCore } from '../core/bridge.js';
+import { acuSvgIcon } from '../core/constants.js';
 import { state } from '../core/state.js';
 
 export function getSearchTerm(searchState = state.search) {
@@ -72,16 +73,17 @@ export function generateSearchToolbarHTML({
 } = {}) {
   const escapedSearchTerm = escapeCellHtml(currentSearchTerm);
   return `
-                            <div class="acu-search-toolbar" style="display:flex !important; flex-direction:row !important; flex-wrap:nowrap !important; align-items:center !important; gap:5px !important; margin-left:auto !important;">
-                                <div class="acu-search-input-box" style="display:${isSearchVisible ? 'flex' : 'none'}; align-items:center; background:none !important; border:none !important; border-bottom:1px solid var(--acu-primary, #5c9dff) !important; padding:0 4px; height:20px;">
-                                    <input type="text" class="acu-search-field-input" placeholder="搜索..." value="${escapedSearchTerm}" style="background:transparent !important; border:none !important; outline:none !important; color:var(--acu-text) !important; font-size:11px !important; width:100px !important; padding:0 !important; margin:0 !important;">
-                                    <i class="fas fa-times acu-search-clear-btn" style="font-size:10px; cursor:pointer; opacity:0.4; margin-left:8px; margin-right:12px; ${currentSearchTerm ? '' : 'display:none;'}"></i>
-                                    <i class="fas fa-search acu-search-execute-btn" title="点击搜索" style="color:var(--acu-primary); font-size:12px; cursor:pointer; opacity:0.6;"></i>
-                                </div>
-                                <i class="fas ${isSearchVisible ? 'fa-times' : 'fa-search'} acu-search-toggle-trigger"
-                                   title="${isSearchVisible ? '取消并收起' : '展开搜索'}"
-                                   style="color:var(--acu-primary); font-size:14px; cursor:pointer; opacity:0.6; padding:4px;"></i>
-                            </div>`;
+    <div class="acu-search-toolbar ${isSearchVisible ? 'is-open' : ''}">
+      <div class="acu-search-input-box ${isSearchVisible ? 'is-open' : ''}">
+        <input type="text" class="acu-search-field-input" placeholder="搜索..." value="${escapedSearchTerm}" />
+        <button type="button" class="acu-search-clear-btn ${currentSearchTerm ? '' : 'is-hidden'}" title="清空搜索">${acuSvgIcon('close')}</button>
+        <button type="button" class="acu-search-execute-btn" title="点击搜索">${acuSvgIcon('search')}</button>
+      </div>
+      <button type="button" class="acu-search-toggle-trigger" title="${isSearchVisible ? '取消并收起' : '展开搜索'}">
+        ${acuSvgIcon(isSearchVisible ? 'close' : 'search')}
+        ${isSearchVisible ? '' : '<span class="acu-search-trigger-label">搜索...</span>'}
+      </button>
+    </div>`;
 }
 
 export function bindSearchEvents(
@@ -89,6 +91,7 @@ export function bindSearchEvents(
   { updateTableContentOnly, core = getCore(), flags = state.flags, searchState = state.search } = {},
 ) {
   const { $ } = core;
+  const $toolbar = $section.find('.acu-search-toolbar');
   const $searchInput = $section.find('.acu-search-field-input');
   const $searchBox = $section.find('.acu-search-input-box');
   const $toggleBtn = $section.find('.acu-search-toggle-trigger');
@@ -97,20 +100,20 @@ export function bindSearchEvents(
 
   $toggleBtn.off('click.acu').on('click.acu', function () {
     flags.isSearchVisible = !flags.isSearchVisible;
-    const $icon = $(this);
+    const $btn = $(this);
     if (flags.isSearchVisible) {
-      $searchBox.css('display', 'flex');
-      $icon.removeClass('fa-search').addClass('fa-times');
-      $icon.attr('title', '取消并收起');
+      $toolbar.addClass('is-open');
+      $searchBox.addClass('is-open');
+      $btn.html(acuSvgIcon('close')).attr('title', '取消并收起');
       $searchInput.focus();
     } else {
-      $searchBox.css('display', 'none');
-      $icon.removeClass('fa-times').addClass('fa-search');
-      $icon.attr('title', '展开搜索');
+      $toolbar.removeClass('is-open');
+      $searchBox.removeClass('is-open');
+      $btn.html(`${acuSvgIcon('search')}<span class="acu-search-trigger-label">搜索...</span>`).attr('title', '展开搜索');
       if (searchState.currentSearchTerm) {
         searchState.currentSearchTerm = '';
         $searchInput.val('');
-        $clearBtn.hide();
+        $clearBtn.addClass('is-hidden');
         updateTableContentOnly?.();
       }
     }
@@ -131,12 +134,11 @@ export function bindSearchEvents(
   $clearBtn.off('click.acu').on('click.acu', function () {
     $searchInput.val('');
     searchState.currentSearchTerm = '';
-    $(this).hide();
+    $(this).addClass('is-hidden');
     updateTableContentOnly?.();
   });
 
-  $searchInput.on('input.acu', function () {
-    if ($(this).val()) $clearBtn.show();
-    else $clearBtn.hide();
+  $searchInput.off('input.acu').on('input.acu', function () {
+    $clearBtn.toggleClass('is-hidden', !$(this).val());
   });
 }

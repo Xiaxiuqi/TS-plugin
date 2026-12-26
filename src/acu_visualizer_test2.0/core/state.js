@@ -27,6 +27,10 @@ export const createInitialState = () => ({
     currentSearchTerm: '',
   },
 
+  theme: {
+    modeOverride: null, // null (跟随 #chat) | 'night' | 'day'
+  },
+
   drag: {
     dragStartIndex: -1,
     dragEndIndex: -1,

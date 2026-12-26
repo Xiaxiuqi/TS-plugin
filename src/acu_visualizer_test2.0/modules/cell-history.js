@@ -1,11 +1,11 @@
-// ACU Visualizer 测试版单元格历史模块
-// 来源：public/acu_visualizer/acu_visualizer-test.js 中 getCellHistory*、addCellHistory()、showHistoryMenu()。
-// 迁移原则：保留原 key、隔离逻辑、历史条数上限、DOM class 与恢复流程，不夹带优化。
+// ACU Visualizer 2.0 单元格历史记录弹窗模块
 
 import { getCore, getIsolationKey } from '../core/bridge.js';
-import { removeWithEvents } from '../core/dom-cleanup.js';
+import { acuSvgIcon } from '../core/constants.js';
+import { attachModalScrollLock, removeWithEvents } from '../core/dom-cleanup.js';
 import { getCellHistoryAll, saveCellHistoryAll } from '../core/storage.js';
 import { escapeCellHtml, formatCellHtml } from './search.js';
+import { applyThemeState } from './theme.js';
 
 export { getCellHistoryAll, saveCellHistoryAll };
 
@@ -53,22 +53,21 @@ export function recordCellPreviousValue(tableName, rowIndex, colIndex, previousV
   return addCellHistory(tableName, rowIndex, colIndex, previousValue);
 }
 
-export function generateHistoryDialogHTML(history, tableName, { isNightMode = false, theme = 'retro' } = {}) {
+export function generateHistoryDialogHTML(history, tableName, { isNightMode = false, theme = 'dark' } = {}) {
   const escapedTableName = escapeCellHtml(tableName).replace(/\n/g, ' ');
   let dialogHtml = `
-      <div class="acu-history-overlay ${isNightMode ? 'night-mode' : ''} acu-theme-${theme}">
-        <div class="acu-history-dialog">
-          <div class="acu-history-header">
-            <h3><i class="fas fa-history" style="margin-right: 8px;"></i>历史记录 - ${escapedTableName}</h3>
-            <button class="acu-history-close" title="关闭"><i class="fas fa-times"></i></button>
+      <div class="acu-plugin-scope acu-history-overlay ${isNightMode ? 'night-mode' : ''} acu-theme-${theme}">
+        <div class="acu-history-dialog acu-modal-card is-modal">
+          <div class="acu-modal-head acu-history-header">
+            <h3 class="acu-modal-title">${acuSvgIcon('history')}<span>历史记录 - ${escapedTableName}</span></h3>
+            <button type="button" class="acu-ico-btn acu-history-close" title="关闭">${acuSvgIcon('close')}</button>
           </div>
-                <div class="acu-history-content">
-                    <div class="acu-history-info">
-                        <span>共 ${history.length} 条记录</span>
-                        <span>最多保留 10 条</span>
-                    </div>
-
-                    <div class="acu-history-list">`;
+          <div class="acu-modal-body acu-history-content">
+            <div class="acu-field-label acu-history-info">
+              <span>共 ${history.length} 条记录 · 最多保留 10 条</span>
+              <span>点击任意一条即可恢复该值</span>
+            </div>
+            <div class="acu-history-list">`;
 
   history.forEach((item, idx) => {
     const date = new Date(item.timestamp).toLocaleString('zh-CN', {
@@ -92,21 +91,22 @@ export function generateHistoryDialogHTML(history, tableName, { isNightMode = fa
   });
 
   dialogHtml += `
-                    </div>
-                </div>
-
-                <div class="acu-history-footer">
-                    <div class="acu-history-hint">点击任一记录可恢复该值</div>
-                    <button class="acu-btn acu-btn-secondary acu-history-close-btn">关闭</button>
-                </div>
             </div>
-        </div>`;
+          </div>
+          <div class="acu-modal-foot acu-history-footer">
+            <div class="acu-modal-foot-btns">
+              <button type="button" class="acu-btn acu-history-close-btn">关闭</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
 
   return dialogHtml;
 }
 
 export function showHistoryMenu(event, cell, tableName, rowIndex, colIndex, deps = {}) {
-  const { $ } = deps.core || getCore();
+  const core = deps.core || getCore();
+  const { $ } = core;
   const history = getCellHistory(tableName, rowIndex, colIndex);
 
   if (!history || history.length === 0) {
@@ -114,12 +114,31 @@ export function showHistoryMenu(event, cell, tableName, rowIndex, colIndex, deps
     return;
   }
 
+  $('.acu-history-overlay').each(function () {
+    removeWithEvents($(this));
+  });
+
   const isNightMode = $('.acu-table-container').hasClass('night-mode');
-  const config = deps.getConfig ? deps.getConfig() : { theme: 'retro' };
+  const config = deps.getConfig ? deps.getConfig() : { theme: 'dark' };
   const $dialog = $(generateHistoryDialogHTML(history, tableName, { isNightMode, theme: config.theme }));
   $('body').append($dialog);
+  applyThemeState(core);
+  attachModalScrollLock($dialog);
 
   const closeDialog = () => removeWithEvents($dialog);
+
+  const el = $dialog[0];
+  const ownerDoc = el?.ownerDocument || document;
+  const escHandler = e => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeDialog();
+    }
+  };
+  ownerDoc.addEventListener('keydown', escHandler);
+  if (el) {
+    el.__acuKeydownCleanup = () => ownerDoc.removeEventListener('keydown', escHandler);
+  }
 
   let isSubmitting = false;
   $dialog.find('.acu-history-item').on('click.acu', async function () {
@@ -169,13 +188,20 @@ export function showHistoryMenu(event, cell, tableName, rowIndex, colIndex, deps
       addCellHistory(tableName, rowIndex, colIndex, currentValue);
     }
     closeDialog();
-    deps.showNotification?.('已恢复历史值,标记为用户编辑', 'success');
+    deps.showNotification?.('已恢复历史值，标记为用户编辑', 'success');
   });
 
   $dialog.find('.acu-history-close, .acu-history-close-btn').on('click.acu', closeDialog);
-  $dialog.on('click.acu', function (e) {
-    if ($(e.target).hasClass('acu-history-overlay')) {
-      closeDialog();
-    }
-  });
+
+  let mouseDownOnBackdrop = false;
+  $dialog
+    .on('mousedown.acu', e => {
+      mouseDownOnBackdrop = $(e.target).hasClass('acu-history-overlay');
+    })
+    .on('mouseup.acu', e => {
+      if (mouseDownOnBackdrop && $(e.target).hasClass('acu-history-overlay')) {
+        closeDialog();
+      }
+      mouseDownOnBackdrop = false;
+    });
 }

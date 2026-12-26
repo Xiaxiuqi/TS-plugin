@@ -1,69 +1,115 @@
-      .acu-table-section .section-title {
-        display: flex !important;
-        flex-direction: row !important;
-        align-items: center !important;
-        justify-content: space-between !important;
-        width: 100% !important;
-        box-sizing: border-box !important;
-        padding: 5px 12px !important;
-      }
-      .acu-search-toolbar {
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important; /* 绝不换行 */
-        align-items: center !important;
-        gap: 4px !important;
-        margin-left: 10px !important;
-      }
-      .acu-search-input-box {
-        display: none;
-        align-items: center;
-        background: transparent !important; /* 彻底去掉背景 */
-        border: none !important;
-        border-bottom: 1px solid var(--acu-primary, #5c9dff) !important; /* 极简下划线 */
-        padding: 0 4px;
-        height: 22px;
-        transition: width 0.3s ease;
-      }
-      .acu-search-field-input {
-        background: transparent !important;
-        border: none !important;
-        outline: none !important;
-        color: var(--acu-text) !important;
-        font-size: 12px !important;
-        width: 110px !important;
-        padding: 0 !important;
-      }
-      .night-mode .acu-search-field-input::placeholder {
-        color: #666 !important;
-      }
-      .acu-search-icon-btn {
-        background: transparent !important; /* 彻底去掉大白背景 */
-        border: none !important;
-        box-shadow: none !important;
-        color: var(--acu-primary, #5c9dff) !important;
-        cursor: pointer !important;
-        opacity: 0.7;
-        font-size: 14px !important;
-        padding: 4px !important;
-        display: flex !important;
-        align-items: center;
-        transition: all 0.2s !important;
-      }
-      .acu-search-icon-btn:hover {
-        opacity: 1;
-        background: rgba(var(--acu-primary-rgb, 92,157,255), 0.1) !important;
-        border-radius: 4px !important;
-      }
-      mark.acu-search-match-text {
-        background: #fff176 !important;
-        color: #000 !important;
-        border-radius: 2px !important;
-        padding: 0 !important;
-        box-shadow: 0 0 2px rgba(0,0,0,0.3) !important;
-        font-weight: inherit !important;
-      }
-      .night-mode mark.acu-search-match-text {
-        background: #fbc02d !important;
-        color: #000 !important;
-      }
+/* ACU Visualizer 2.0 搜索栏与搜索高亮样式 */
+
+.acu-plugin-scope .acu-search-toolbar {
+  margin-left: auto;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+
+.acu-plugin-scope .acu-search-input-box {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--acu-hover);
+  border: 1px solid var(--acu-border);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.acu-plugin-scope .acu-search-input-box.is-open {
+  display: inline-flex;
+}
+
+.acu-plugin-scope .acu-search-input-box:focus-within {
+  border-color: var(--acu-accent-ink);
+  background: var(--acu-chat-bg);
+}
+
+.acu-plugin-scope .acu-search-field-input {
+  width: 112px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--acu-text);
+  font-size: 12px;
+  font-family: inherit;
+}
+
+.acu-plugin-scope .acu-search-field-input::placeholder {
+  color: var(--acu-muted);
+}
+
+.acu-plugin-scope .acu-search-clear-btn,
+.acu-plugin-scope .acu-search-execute-btn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--acu-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.acu-plugin-scope .acu-search-clear-btn.is-hidden {
+  display: none;
+}
+
+.acu-plugin-scope .acu-search-clear-btn:hover,
+.acu-plugin-scope .acu-search-execute-btn:hover {
+  background: var(--acu-accent-soft);
+  color: var(--acu-accent-ink);
+}
+
+.acu-plugin-scope .acu-search-toggle-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--acu-border);
+  background: var(--acu-hover);
+  color: var(--acu-muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.acu-plugin-scope .acu-search-toolbar.is-open .acu-search-toggle-trigger {
+  width: 26px;
+  padding: 0;
+  justify-content: center;
+  border-color: transparent;
+  background: transparent;
+}
+
+.acu-plugin-scope .acu-search-toggle-trigger:hover {
+  background: var(--acu-accent-soft);
+  color: var(--acu-accent-ink);
+  border-color: var(--acu-accent-border);
+}
+
+.acu-plugin-scope .acu-search-trigger-label {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.acu-plugin-scope mark.acu-search-match-text {
+  background: var(--acu-accent-soft);
+  color: var(--acu-accent-ink);
+  padding: 0 3px;
+  border-radius: 4px;
+  font-weight: 600;
+}

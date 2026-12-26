@@ -3,7 +3,7 @@
 // 迁移原则：保留原 DOM class、data 属性、分页/搜索/高亮组合逻辑，不夹带优化。
 
 import { getCore } from '../core/bridge.js';
-import { acuButtonIconLabel } from '../core/constants.js';
+import { acuButtonIconLabel, acuSvgIcon } from '../core/constants.js';
 import { removeWithEvents } from '../core/dom-cleanup.js';
 import { state } from '../core/state.js';
 import {
@@ -13,8 +13,9 @@ import {
   normalizeConfig,
 } from '../core/storage.js';
 import {
+  applyThemeState,
   getInnerScrollPositionState,
-  getNightModeState,
+  getPluginEffectiveTheme,
   getTableExpandedState,
   saveInnerScrollPositionState,
 } from './theme.js';
@@ -53,12 +54,16 @@ function generateEditableCellHTML(tableData, tableName, originalIndex, colIndex,
 }
 
 function renderHorizontalDataTable(tableData, tableName, paginatedDisplayIndices) {
-  const visibleHeaderEntries = tableData.headers.map((header, index) => ({ header, index })).filter(item => item.index > 0 && item.header);
-  if (!visibleHeaderEntries.length) return '<div class="empty-message">暂无可显示列</div>';
+  const visibleHeaderEntries = tableData.headers
+    .map((header, index) => ({ header, index }))
+    .filter(item => item.index > 0 && item.header);
+  if (!visibleHeaderEntries.length) {
+    return `<div class="acu-empty-state empty-message">${acuSvgIcon('empty', 'acu-svg-icon acu-empty-icon')}<span>暂无可显示列</span></div>`;
+  }
 
   let html = '<div class="data-table-wrapper acu-horizontal-table-wrapper"><table class="data-table acu-horizontal-data-table"><tbody>';
   if (paginatedDisplayIndices.length === 0) {
-    html += `<tr><td colspan="2" style="text-align:center; padding: 20px; opacity: 0.6;">没有匹配的结果</td></tr>`;
+    html += `<tr><td colspan="2" class="acu-no-match-cell">没有匹配的结果</td></tr>`;
   } else {
     visibleHeaderEntries.forEach(({ header, index }) => {
       html += `<tr><th scope="row" class="acu-horizontal-row-header">${escapeCellHtml(header)}</th>`;
@@ -107,7 +112,7 @@ export function getTableViewState(tableData, tableName, deps = {}) {
 
 export function renderDataTable(tableData, tableName, deps = {}) {
   if (!tableData.rows || tableData.rows.length === 0) {
-    return '<div class="acu-table-body-container"><div class="empty-message">暂无数据</div></div>';
+    return `<div class="acu-table-body-container acu-table-scroll-body"><div class="acu-empty-state empty-message">${acuSvgIcon('empty', 'acu-svg-icon acu-empty-icon')}<span>暂无数据</span></div></div>`;
   }
 
   const viewState = deps.tableViewState || getTableViewState(tableData, tableName, deps);
@@ -115,17 +120,21 @@ export function renderDataTable(tableData, tableName, deps = {}) {
 
   const config = normalizeConfig(deps.getConfig ? deps.getConfig() : getConfig());
   if (config.horizontalTables.includes(tableName)) {
-    return `<div class="acu-table-body-container">${renderHorizontalDataTable(tableData, tableName, paginatedDisplayIndices)}</div>`;
+    return `<div class="acu-table-body-container acu-table-scroll-body">${renderHorizontalDataTable(tableData, tableName, paginatedDisplayIndices)}</div>`;
   }
 
+  const visibleHeaders = tableData.headers
+    .map((header, index) => ({ header, index }))
+    .filter(item => item.index > 0 && item.header);
+
   let html = '<div class="data-table-wrapper"><table class="data-table"><thead><tr>';
-  tableData.headers.forEach((header, index) => {
-    if (index > 0 && header) html += `<th>${escapeCellHtml(header)}</th>`;
+  visibleHeaders.forEach(({ header }) => {
+    html += `<th>${escapeCellHtml(header)}</th>`;
   });
   html += '</tr></thead><tbody>';
 
   if (paginatedDisplayIndices.length === 0) {
-    html += `<tr><td colspan="${tableData.headers.length}" style="text-align:center; padding: 20px; opacity: 0.6;">没有匹配的结果</td></tr>`;
+    html += `<tr><td colspan="${Math.max(1, visibleHeaders.length)}" class="acu-no-match-cell">没有匹配的结果</td></tr>`;
   }
 
   paginatedDisplayIndices.forEach(displayIndex => {
@@ -145,14 +154,15 @@ export function renderDataTable(tableData, tableName, deps = {}) {
   });
 
   html += '</tbody></table></div>';
-  return `<div class="acu-table-body-container">${html}</div>`;
+  return `<div class="acu-table-body-container acu-table-scroll-body">${html}</div>`;
 }
 
 export function generateTableHTML(deps = {}) {
   const rawData = deps.getTableData ? deps.getTableData() : getTableData();
   const tables = deps.processJsonData ? deps.processJsonData(rawData) : deps.tables || processJsonData(rawData);
   const isExpanded = deps.getTableExpandedState ? deps.getTableExpandedState() : getTableExpandedState();
-  const isNightMode = deps.getNightModeState ? deps.getNightModeState() : getNightModeState();
+  const effectiveTheme = getPluginEffectiveTheme();
+  const isNightMode = deps.getNightModeState ? deps.getNightModeState() : effectiveTheme.isDark;
   const activeTab = deps.getActiveTabState ? deps.getActiveTabState() : getActiveTabState();
   const config = normalizeConfig(deps.getConfig ? deps.getConfig() : getConfig());
 
@@ -161,35 +171,54 @@ export function generateTableHTML(deps = {}) {
   if (rawData) cleanupRuntimeState(rawData, state);
   const validActiveTab = activeTab && orderedTableNames.includes(activeTab) ? activeTab : null;
 
+  const overrideClass =
+    effectiveTheme.modeOverride === 'night'
+      ? 'acu-night-override'
+      : effectiveTheme.modeOverride === 'day'
+        ? 'acu-day-override'
+        : '';
+
   let html = `
-        <div class="acu-table-container acu-theme-${config.theme} ${isNightMode ? 'night-mode' : ''}" style="--acu-column-header-font-size: ${config.columnHeaderFontSize}px; --acu-tab-font-size: ${config.tabFontSize}px; --acu-table-data-font-size: ${config.tableDataFontSize}px;">
+        <div class="acu-table-container acu-plugin-scope acu-theme-${config.theme} acu-layout-${config.layoutStyle} ${isNightMode ? 'night-mode' : ''} ${overrideClass} ${state.flags.isEditingOrder ? 'editing-order' : ''} ${state.flags.isEditingRowOrder ? 'editing-row-order' : ''}" style="--acu-column-header-font-size: ${config.columnHeaderFontSize}px; --acu-tab-font-size: ${config.tabFontSize}px; --acu-table-data-font-size: ${config.tableDataFontSize}px;">
             <details ${isExpanded ? 'open' : ''}>
                 <summary>
-                    <span><i class="fas fa-table" style="margin-right: 8px; opacity: 0.8;"></i>数据表格 ${tables ? '(' + orderedTableNames.length + '个表格)' : ''} <span style="font-size: 0.8em;">v10.1</span></span>
-                    <div style="display: flex; align-items: center; gap: 12px; height: 24px; position: relative;">
-                        <span class="acu-expand-hint" style="font-size: 11px; opacity: 0.6; pointer-events: none;">${isExpanded ? '点击收起' : '点击展开'}</span>
-                        <button class="acu-mode-toggle acu-moon-box" title="切换昼夜模式" type="button">
-                            <div class="acu-moon-orb"></div>
-                            <div class="acu-moon-cloud"></div>
-                            <div class="acu-glow-particle acu-p1"></div>
-                            <div class="acu-glow-particle acu-p2"></div>
-                            <div class="acu-glow-particle acu-p3"></div>
-                            <div class="acu-glow-particle acu-p4"></div>
-                            <div class="acu-glow-particle acu-p5"></div>
-                            <div class="acu-glow-particle acu-p6"></div>
-                            <div class="acu-glow-particle acu-p7"></div>
-                            <div class="acu-glow-particle acu-p8"></div>
-                            <span class="acu-star-dust s1">✦</span>
-                            <span class="acu-star-dust s2">✦</span>
-                            <span class="acu-star-dust s3">✦</span>
-                            <span class="acu-star-dust s4">✦</span>
-                            <span class="acu-star-dust s5">✦</span>
-                        </button>
+                    <div class="acu-summary-title">
+                        ${acuSvgIcon('table', 'acu-svg-icon acu-title-icon')}
+                        <span>数据表格</span>
+                        <span class="acu-summary-meta">${tables ? `${orderedTableNames.length} 个表格 · ` : ''}v2.0</span>
+                    </div>
+                    <div class="acu-summary-right">
+                        <span class="acu-expand-hint">${isExpanded ? '点击收起' : '点击展开'}</span>
+                        <button class="acu-mode-toggle acu-ico-btn" title="切换表格昼夜模式" type="button">${acuSvgIcon('moon')}</button>
                     </div>
                 </summary>
                 <div class="acu-content-wrapper">
-                    <div class="acu-tabs-header"><div style="display: flex; align-items: center; gap: 8px;"><button class="acu-order-edit-btn"><i class="fas fa-edit" style="margin-right: 5px;"></i>顺序</button><button class="acu-theme-btn" id="acu-theme-btn" title="切换主题"><i class="fas fa-palette"></i></button></div><div style="display: flex; gap: 8px; align-items: center;"><button class="acu-settings-btn-header" id="acu-settings-btn-main" title="系统设置"><i class="fas fa-cog"></i></button><button class="acu-refresh-btn-header" id="acu-refresh-btn-main" title="刷新数据"><i class="fas fa-sync-alt"></i></button><button class="acu-save-db-btn-header" id="acu-save-db-btn-main" ${!tables ? 'disabled' : ''}><i class="fas fa-save" style="margin-right: 5px;"></i>保存</button></div></div>
-                    <div class="acu-order-controls" id="acu-order-controls" style="display:none;"><button class="acu-save-order-btn"><i class="fas fa-check" style="margin-right:5px;"></i>保存顺序</button><button class="acu-cancel-order-btn"><i class="fas fa-times" style="margin-right:5px;"></i>取消</button></div>`;
+                    <div class="acu-tabs-header">
+                        <div class="acu-toolbar-left">
+                            <button type="button" class="acu-order-edit-btn">${acuSvgIcon('edit')}<span>顺序</span></button>
+                            <button type="button" class="acu-theme-btn acu-ico-btn" id="acu-theme-btn" title="主题设置">${acuSvgIcon('palette')}</button>
+                        </div>
+                        <div class="acu-toolbar-right">
+                            <div class="acu-toolbar-right-icons">
+                                <button type="button" class="acu-settings-btn-header acu-ico-btn" id="acu-settings-btn-main" title="系统设置">${acuSvgIcon('cog')}</button>
+                                <button type="button" class="acu-refresh-btn-header acu-ico-btn" id="acu-refresh-btn-main" title="刷新菜单">${acuSvgIcon('refresh')}</button>
+                            </div>
+                            <button type="button" class="acu-save-db-btn-header" id="acu-save-db-btn-main" ${!tables ? 'disabled' : ''}>${acuSvgIcon('save')}<span>保存</span></button>
+                        </div>
+                    </div>
+                    <div class="acu-order-controls acu-order-bar ${state.flags.isEditingOrder ? 'visible' : ''}" id="acu-order-controls">
+                        <span class="acu-order-bar-info">${acuSvgIcon('tabs')}<span>标签排序编辑中 · 拖拽下方标签调整顺序</span></span>
+                        <div class="acu-order-bar-actions">
+                            <button type="button" class="acu-save-order-btn">${acuSvgIcon('check')}<span>保存顺序</span></button>
+                            <button type="button" class="acu-cancel-order-btn">${acuSvgIcon('close')}<span>取消</span></button>
+                        </div>
+                    </div>
+                    <div class="acu-order-controls acu-order-bar acu-row-order-controls ${state.flags.isEditingRowOrder ? 'visible' : ''}" id="acu-row-order-controls">
+                        <span class="acu-order-bar-info">${acuSvgIcon('rows')}<span>行内容排序编辑中 · 拖拽调整位置</span></span>
+                        <div class="acu-order-bar-actions">
+                            <button type="button" class="acu-save-order-btn acu-finish-row-order-btn">${acuSvgIcon('check')}<span>完成排序</span></button>
+                        </div>
+                    </div>`;
 
   if (tables) {
     html += `<div class="acu-tabs-container" id="acu-tabs-sortable">`;
@@ -208,12 +237,23 @@ export function generateTableHTML(deps = {}) {
       const paginationHtml = generatePaginationHTML(tableName, tableViewState.filteredTotalCount, tableViewState.currentPage);
       const escapedSafeId = escapeCellHtml(safeId);
       const escapedTableName = escapeCellHtml(tableName);
+      const rowCount = tableData.rows ? tableData.rows.length : 0;
       const tableHtml = renderDataTable(tableData, tableName, { ...deps, tableViewState });
-      html += `<section class="acu-table-section ${isActive}" id="acu-table-${escapedSafeId}"><div class="section-title" style="display:flex !important; flex-direction:row !important; align-items:center !important; justify-content:space-between !important; width:100% !important; box-sizing:border-box !important; position:relative !important;"><div class="acu-title-left-text" style="display:flex; align-items:center; flex-shrink:0;">${escapedTableName}<span style="font-size: 11px; margin-left: 8px; color: var(--acu-primary); opacity: 0.6;">(${tableData.rows ? tableData.rows.length : 0}行)</span></div>${generateSearchToolbarHTML()}</div>${paginationHtml}${tableHtml}</section>`;
+      html += `
+        <section class="acu-table-section ${isActive}" id="acu-table-${escapedSafeId}">
+          <div class="acu-table-box">
+            <div class="section-title acu-section-header-row">
+              <div class="acu-title-left-text acu-section-name-box">${escapedTableName} <span class="acu-row-count">(${rowCount}行)</span></div>
+              <div class="acu-section-pager-box">${paginationHtml}</div>
+              ${generateSearchToolbarHTML()}
+            </div>
+            ${tableHtml}
+          </div>
+        </section>`;
     });
     html += `</div>`;
   } else {
-    html += `<div class="table-content-area acu-scroll-container"><div class="empty-message">无数据，请先进行对话或检查数据库连接</div></div>`;
+    html += `<div class="table-content-area acu-scroll-container"><div class="acu-empty-state empty-message">${acuSvgIcon('empty', 'acu-svg-icon acu-empty-icon')}<span>无数据，请先进行对话或检查数据库连接</span></div></div>`;
   }
 
   html += `</div></details></div>`;
@@ -240,7 +280,8 @@ export function smartUpdateTable(forceFullUpdate = false, deps = {}) {
 }
 
 export function insertTableAfterLatestAIMessage(deps = {}) {
-  const { $ } = deps.core || getCore();
+  const core = deps.core || getCore();
+  const { $ } = core;
   const tableHtml = generateTableHTML(deps);
   $('.acu-table-container').each(function () {
     removeWithEvents($(this));
@@ -253,7 +294,9 @@ export function insertTableAfterLatestAIMessage(deps = {}) {
   } else {
     $latestAIMessage.after(tableHtml);
   }
+  applyThemeState(core);
   deps.bindTableEvents?.();
+  deps.updateSaveBtnState?.();
   state.hashes.lastAIMessageId = deps.getLatestAIMessageId?.() || state.hashes.lastAIMessageId;
   state.scroll.currentTableScrollTop = getInnerScrollPositionState();
   setTimeout(() => deps.applySavedScrollPositionImmediately?.(), 50);
@@ -267,6 +310,7 @@ export function bindTableEvents(deps = {}) {
   $('.acu-mode-toggle')
     .off('click.acu')
     .on('click.acu', e => {
+      e.preventDefault();
       e.stopPropagation();
       deps.toggleNightMode?.();
     });
@@ -283,8 +327,8 @@ export function bindTableEvents(deps = {}) {
       deps.showSettingsDialog?.();
     });
   $('.acu-order-edit-btn').off('click.acu').on('click.acu', deps.showOrderMenu);
-  $('.acu-save-order-btn').off('click.acu').on('click.acu', deps.saveTableOrderFromUI);
-  $('.acu-cancel-order-btn').off('click.acu').on('click.acu', deps.cancelOrderEditing);
+  $('.acu-save-order-btn').not('.acu-finish-row-order-btn').off('click.acu').on('click.acu', deps.saveTableOrderFromUI);
+  $('.acu-cancel-order-btn, .acu-finish-row-order-btn').off('click.acu').on('click.acu', deps.cancelOrderEditing);
   $('#acu-save-db-btn-main')
     .off('click.acu')
     .on('click.acu', async function () {
@@ -293,11 +337,11 @@ export function bindTableEvents(deps = {}) {
       const rawData = deps.getTableData ? deps.getTableData() : getTableData();
       if (rawData) {
         const saveSuccess = await deps.saveDataToDatabase?.(rawData);
-        $(this).prop('disabled', false).html(acuButtonIconLabel('save', '保存到数据库'));
+        $(this).prop('disabled', false).html(acuButtonIconLabel('save', '保存'));
         if (!saveSuccess) deps.showNotification?.('保存失败，请检查数据库连接！', 'error');
       } else {
-        $(this).prop('disabled', false).html(acuButtonIconLabel('save', '保存到数据库'));
-        alert('无法获取数据，保存失败！');
+        $(this).prop('disabled', false).html(acuButtonIconLabel('save', '保存'));
+        deps.showNotification?.('无法获取数据，保存失败！', 'error');
       }
     });
   $('#acu-refresh-btn-main')
@@ -308,7 +352,7 @@ export function bindTableEvents(deps = {}) {
     .on('click.acu', function (e) {
       deps.showCellMenu?.(e, this);
     });
-  $('.acu-scroll-container')
+  $('.acu-table-scroll-body, .acu-scroll-container')
     .off('scroll.acu')
     .on('scroll.acu', function () {
       state.scroll.currentTableScrollTop = $(this).scrollTop();

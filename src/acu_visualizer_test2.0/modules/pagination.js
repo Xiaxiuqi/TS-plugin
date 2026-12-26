@@ -7,7 +7,7 @@ import { getCurrentPageForTable, savePaginationState } from '../core/storage.js'
 import { escapeCellHtml } from './search.js';
 
 export const PAGE_SIZE = 20;
-export const MAX_DISPLAY_PAGES = 9;
+export const MAX_DISPLAY_PAGES = 5;
 
 export function replaceTableBodyHTML($section, newTableHtml) {
   const $bodyContainer = $section.find('.acu-table-body-container').first();
@@ -27,48 +27,48 @@ export function generatePaginationHTML(tableName, totalRows, currentPage) {
 
   if (totalPages <= 1) return '';
 
-  const maxDisplay = MAX_DISPLAY_PAGES;
   let startPage;
   let endPage;
 
-  if (totalPages <= maxDisplay) {
+  if (totalPages <= 7) {
     startPage = 0;
-    endPage = totalPages - 1;
-  } else if (currentPage <= Math.floor(maxDisplay / 2)) {
-    startPage = 0;
-    endPage = maxDisplay - 1;
-  } else if (currentPage >= totalPages - Math.floor(maxDisplay / 2) - 1) {
-    startPage = totalPages - maxDisplay;
     endPage = totalPages - 1;
   } else {
-    startPage = currentPage - Math.floor((maxDisplay - 1) / 2);
-    endPage = currentPage + Math.floor(maxDisplay / 2);
+    startPage = Math.max(0, currentPage - 1);
+    endPage = Math.min(totalPages - 1, currentPage + 1);
+    if (currentPage <= 2) {
+      startPage = 0;
+      endPage = 3;
+    } else if (currentPage >= totalPages - 3) {
+      startPage = totalPages - 4;
+      endPage = totalPages - 1;
+    }
   }
 
   const escapedTableName = escapeCellHtml(tableName);
   let html = `<div class="acu-pagination-container" data-table="${escapedTableName}">`;
 
-  html += `<button class="acu-page-btn prev ${currentPage === 0 ? 'disabled' : ''}" data-page="${currentPage - 1}" title="上一页"><i class="fas fa-chevron-left"></i></button>`;
+  html += `<button type="button" class="acu-page-btn prev ${currentPage === 0 ? 'disabled' : ''}" data-page="${currentPage - 1}" title="上一页">‹</button>`;
 
   if (startPage > 0) {
-    html += `<button class="acu-page-btn" data-page="0">1</button>`;
+    html += `<button type="button" class="acu-page-btn" data-page="0">1</button>`;
     if (startPage > 1) {
-      html += `<span style="padding: 0 5px; color: var(--acu-text); opacity: 0.5;">...</span>`;
+      html += `<span class="acu-page-ellipsis">...</span>`;
     }
   }
 
   for (let i = startPage; i <= endPage; i++) {
-    html += `<button class="acu-page-btn ${i === currentPage ? 'active' : ''}" data-page="${i}">${i + 1}</button>`;
+    html += `<button type="button" class="acu-page-btn ${i === currentPage ? 'active' : ''}" data-page="${i}">${i + 1}</button>`;
   }
 
   if (endPage < totalPages - 1) {
     if (endPage < totalPages - 2) {
-      html += `<span style="padding: 0 5px; color: var(--acu-text); opacity: 0.5;">...</span>`;
+      html += `<span class="acu-page-ellipsis">...</span>`;
     }
-    html += `<button class="acu-page-btn" data-page="${totalPages - 1}">${totalPages}</button>`;
+    html += `<button type="button" class="acu-page-btn" data-page="${totalPages - 1}">${totalPages}</button>`;
   }
 
-  html += `<button class="acu-page-btn next ${currentPage >= totalPages - 1 ? 'disabled' : ''}" data-page="${currentPage + 1}" title="下一页"><i class="fas fa-chevron-right"></i></button>`;
+  html += `<button type="button" class="acu-page-btn next ${currentPage >= totalPages - 1 ? 'disabled' : ''}" data-page="${currentPage + 1}" title="下一页">›</button>`;
   html += `</div>`;
   return html;
 }
@@ -89,14 +89,20 @@ export function refreshTableSection(
 ) {
   if (!$section?.length || !tableData || typeof renderDataTable !== 'function') return;
 
-  const tableViewState = typeof getTableViewState === 'function'
-    ? getTableViewState(tableData, tableName)
-    : { filteredTotalCount: tableData.rows ? tableData.rows.length : 0, currentPage: getCurrentPageForTable(tableName) };
+  const tableViewState =
+    typeof getTableViewState === 'function'
+      ? getTableViewState(tableData, tableName)
+      : { filteredTotalCount: tableData.rows ? tableData.rows.length : 0, currentPage: getCurrentPageForTable(tableName) };
   const paginationHtml = generatePaginationHTML(tableName, tableViewState.filteredTotalCount, tableViewState.currentPage);
   const newTableHtml = renderDataTable(tableData, tableName, { tableViewState });
 
-  $section.find('.acu-pagination-container').remove();
-  $section.find('.section-title').after(paginationHtml);
+  const $pagerBox = $section.find('.acu-section-pager-box').first();
+  if ($pagerBox.length) {
+    $pagerBox.html(paginationHtml);
+  } else {
+    $section.find('.acu-pagination-container').remove();
+    $section.find('.section-title').after(paginationHtml);
+  }
   replaceTableBodyHTML($section, newTableHtml);
 
   if (typeof bindCellEventsForSection === 'function') {

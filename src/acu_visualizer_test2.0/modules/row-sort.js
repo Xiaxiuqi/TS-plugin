@@ -3,6 +3,7 @@
 // 迁移原则：保留原 localStorage key 前缀、data-display-index/data-original-index、拖拽 class 与实时生效语义，不夹带优化。
 
 import { getCore } from '../core/bridge.js';
+import { acuSvgIcon } from '../core/constants.js';
 import { state } from '../core/state.js';
 import { readJSON, writeJSON } from '../core/storage.js';
 import { refreshTableSection } from './pagination.js';
@@ -347,17 +348,44 @@ export function bindRowDragEvents($section, tableName, deps = {}) {
   });
 }
 
+function ensureRowOrderControlBar($, deps) {
+  let $bar = $('#acu-row-order-controls');
+  if (!$bar.length) {
+    const barHtml = `
+      <div class="acu-order-controls acu-order-bar acu-row-order-controls" id="acu-row-order-controls">
+        <span class="acu-order-bar-info">${acuSvgIcon('rows')}<span>行内容排序编辑中 · 拖拽调整位置</span></span>
+        <div class="acu-order-bar-actions">
+          <button type="button" class="acu-save-order-btn acu-finish-row-order-btn">${acuSvgIcon('check')}<span>完成排序</span></button>
+        </div>
+      </div>
+    `;
+    const $orderControls = $('#acu-order-controls');
+    if ($orderControls.length) {
+      $orderControls.after(barHtml);
+    } else {
+      $('.acu-table-container .acu-content-wrapper').prepend(barHtml);
+    }
+    $bar = $('#acu-row-order-controls');
+  }
+  $bar
+    .find('.acu-finish-row-order-btn')
+    .off('click.acu')
+    .on('click.acu', () => stopRowOrderEditing(deps));
+  return $bar;
+}
+
 export function startRowOrderEditing(deps = {}) {
   const { $ } = deps.core || getCore();
   state.flags.isEditingRowOrder = true;
   $('.acu-table-container').addClass('editing-row-order');
   $('#acu-order-controls').removeClass('visible');
+  ensureRowOrderControlBar($, deps).addClass('visible');
   const activeTab = getActiveTabState();
   if (activeTab) {
     const $activeTabBtn = $('.acu-tab-btn').filter((_, tab) => $(tab).data('table-name') === activeTab);
     if ($activeTabBtn.length) $activeTabBtn.trigger('click.acu');
   }
-  deps.showNotification?.('已开启行排序模式（实时生效，文字选择已禁用）', 'info');
+  deps.showNotification?.('已开启行排序模式（实时生效，拖拽调整位置）', 'info');
 }
 
 export function stopRowOrderEditing(deps = {}) {
@@ -365,6 +393,7 @@ export function stopRowOrderEditing(deps = {}) {
   state.flags.isEditingRowOrder = false;
   $('.acu-table-container').removeClass('editing-row-order');
   $('#acu-order-controls').removeClass('visible');
+  $('#acu-row-order-controls').removeClass('visible');
   const activeTab = getActiveTabState();
   if (activeTab) {
     const $activeTabBtn = $('.acu-tab-btn').filter((_, tab) => $(tab).data('table-name') === activeTab);

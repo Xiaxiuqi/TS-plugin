@@ -1,0 +1,2398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ACU Visualizer 2.0 — 方案 A / 方案 B 与主题菜单预览</title>
+  <style>
+    :root {
+      /* SillyTavern 宿主主题变量（默认示例值：Cupertino 浅色11.json，运行时由 #chat / --SmartTheme* 动态接管） */
+      --SmartThemeChatTintColor: rgba(247, 243, 234, 1);
+      --SmartThemeBlurTintColor: rgba(242, 237, 226, 1);
+      --SmartThemeBodyColor: rgba(59, 58, 55, 0.96);
+      --SmartThemeEmColor: rgba(140, 134, 124, 1);
+      --SmartThemeQuoteColor: rgba(107, 143, 151, 1);
+      --SmartThemeUnderlineColor: rgba(183, 62, 76, 1);
+
+      /* 表格作用域默认读取宿主 #chat 变量，切换独立日夜模式时只覆盖作用域内变量，绝不改动酒馆宿主变量 */
+      --acu-chat-bg: var(--SmartThemeChatTintColor, #f7f3ea);
+      --acu-panel-bg: var(--SmartThemeBlurTintColor, color-mix(in srgb, var(--acu-chat-bg) 95%, var(--acu-text) 5%));
+      --acu-text: var(--SmartThemeBodyColor, rgba(59, 58, 55, 0.96));
+      --acu-muted: var(--SmartThemeEmColor, color-mix(in srgb, var(--acu-text) 62%, transparent));
+    }
+
+    .acu-plugin-scope {
+      /* 沿用 Cupertino 主题同款 color-mix 配方，由作用域内的底色/文字色实时派生 */
+      --acu-elev: color-mix(in srgb, var(--acu-panel-bg) 94%, var(--acu-text) 6%);
+      --acu-menu-bg: color-mix(in srgb, var(--acu-panel-bg) 92%, var(--acu-chat-bg) 8%);
+      --acu-zebra: color-mix(in srgb, var(--acu-text) 3%, transparent);
+      --acu-hover: color-mix(in srgb, var(--acu-text) 6%, transparent);
+      --acu-fill-strong: color-mix(in srgb, var(--acu-text) 12%, transparent);
+      --acu-border: color-mix(in srgb, var(--acu-text) 14%, transparent);
+      --acu-hairline: color-mix(in srgb, var(--acu-text) 9%, transparent);
+
+      /* 当前插件主题仅控制强调色（默认极夜深空紫） */
+      --acu-accent: #8479b8;
+      --acu-accent-ink: #8479b8;
+      --acu-slider-fill: #8479b8;
+      --acu-on-accent: #ffffff;
+      --acu-accent-border-inner: transparent;
+      --acu-accent-soft: rgba(132, 121, 184, 0.14);
+      --acu-accent-border: rgba(132, 121, 184, 0.36);
+
+      /* 语义高亮：用户编辑=绿，数据库更新=主题强调色，待删除=红 */
+      --acu-green-soft: rgba(52, 199, 89, 0.14);
+      --acu-red-soft: rgba(255, 59, 48, 0.10);
+      color: var(--acu-text);
+    }
+
+    /* 表格独立夜间模式：采用 Cupertino 深色.json 确定的 chat / panel / text 配色，不改动宿主 #chat */
+    .acu-plugin-scope.acu-night-override {
+      --acu-chat-bg: rgba(30, 30, 30, 1);
+      --acu-panel-bg: rgba(38, 38, 38, 1);
+      --acu-text: rgba(205, 205, 205, 1);
+      --acu-muted: rgba(150, 150, 158, 1);
+    }
+
+    /* 当宿主本身为深色而用户手动切到表格独立日间模式时，使用 Cupertino 浅色确定底色，同样不改动宿主 */
+    .acu-plugin-scope.acu-day-override {
+      --acu-chat-bg: rgba(247, 243, 234, 1);
+      --acu-panel-bg: rgba(242, 237, 226, 1);
+      --acu-text: rgba(59, 58, 55, 0.96);
+      --acu-muted: rgba(140, 134, 124, 1);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 20px 14px 100px;
+      background: var(--SmartThemeChatTintColor);
+      color: var(--SmartThemeBodyColor);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", sans-serif;
+      transition: background 0.2s ease, color 0.2s ease;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .svg-ico {
+      width: 14px; height: 14px; flex-shrink: 0;
+      stroke: currentColor; fill: none; stroke-width: 1.85;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
+
+    .page-wrap { width: 100%; margin: 0 auto; }
+
+    .top-control-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 16px; background: var(--SmartThemeBlurTintColor);
+      border: 1px solid color-mix(in srgb, var(--SmartThemeBodyColor) 14%, transparent);
+      border-radius: 12px; margin-bottom: 18px;
+      color: var(--SmartThemeBodyColor);
+    }
+    .top-control-bar h1 { margin: 0 0 3px; font-size: 15px; font-weight: 600; }
+    .top-control-bar p { margin: 0; font-size: 12px; color: var(--SmartThemeEmColor); }
+
+    .host-theme-controls {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    }
+    .host-preset-pills {
+      display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px;
+      background: var(--SmartThemeChatTintColor);
+      border: 1px solid color-mix(in srgb, var(--SmartThemeBodyColor) 14%, transparent);
+      border-radius: 9px;
+    }
+    .host-preset-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 6px; border: none;
+      background: transparent; color: var(--SmartThemeEmColor);
+      font-size: 11.5px; cursor: pointer;
+    }
+    .host-preset-btn:hover {
+      background: color-mix(in srgb, var(--SmartThemeBodyColor) 6%, transparent);
+      color: var(--SmartThemeBodyColor);
+    }
+    .host-preset-btn.active {
+      background: var(--SmartThemeBodyColor); color: var(--SmartThemeChatTintColor); font-weight: 600;
+    }
+    .host-swatch-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      border: 1px solid rgba(128, 128, 128, 0.35); flex-shrink: 0;
+    }
+    .token-readout {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      padding: 7px 12px; margin-bottom: 22px;
+      background: var(--SmartThemeBlurTintColor);
+      border: 1px solid color-mix(in srgb, var(--SmartThemeBodyColor) 10%, transparent);
+      border-radius: 9px;
+      font-size: 11.5px; color: var(--SmartThemeEmColor);
+    }
+    .token-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-family: ui-monospace, "SF Mono", Consolas, monospace;
+      color: var(--SmartThemeBodyColor);
+    }
+    .token-swatch {
+      width: 11px; height: 11px; border-radius: 3px;
+      border: 1px solid color-mix(in srgb, var(--SmartThemeBodyColor) 18%, transparent); display: inline-block;
+    }
+
+    .mode-switch-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid color-mix(in srgb, var(--SmartThemeBodyColor) 20%, transparent);
+      background: color-mix(in srgb, var(--SmartThemeBodyColor) 8%, transparent);
+      color: var(--SmartThemeBodyColor);
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .mode-switch-btn:hover {
+      background: var(--SmartThemeBodyColor); color: var(--SmartThemeChatTintColor);
+    }
+
+    /* 模拟酒馆 #chat 聊天面板容器（表格直接插入其中） */
+    .st-chat-stage {
+      background: var(--SmartThemeChatTintColor);
+      border: 1px dashed color-mix(in srgb, var(--SmartThemeBodyColor) 16%, transparent);
+      border-radius: 14px;
+      padding: 16px 14px 20px;
+      margin-bottom: 36px;
+    }
+    .st-chat-stage-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; color: var(--SmartThemeEmColor); margin-bottom: 14px;
+    }
+
+    .proposal-section { margin-bottom: 42px; }
+    .proposal-section:last-child { margin-bottom: 0; }
+    .proposal-meta {
+      display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+      gap: 6px; margin-bottom: 8px; padding: 0 2px;
+    }
+    .proposal-title { font-size: 14.5px; font-weight: 700; display: flex; align-items: center; gap: 8px; color: var(--SmartThemeBodyColor); }
+    .proposal-badge {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px;
+      background: color-mix(in srgb, var(--SmartThemeBodyColor) 8%, transparent);
+      color: var(--SmartThemeBodyColor);
+    }
+    .proposal-desc { font-size: 12px; color: var(--SmartThemeEmColor); }
+
+    details > summary { list-style: none; cursor: pointer; user-select: none; }
+    details > summary::-webkit-details-marker { display: none; }
+    .summary-right { display: inline-flex; align-items: center; gap: 8px; }
+    .expand-hint { font-size: 11.5px; color: var(--acu-muted); }
+
+    .update-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--acu-accent-ink); flex-shrink: 0;
+    }
+
+    /* 仅内容区上下滚轮滚动，隐藏滚动条 UI */
+    .table-scroll-body {
+      overflow-y: auto;
+      overflow-x: hidden;
+      max-height: 360px;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .table-scroll-body::-webkit-scrollbar { display: none; }
+
+    .acu-grid-table {
+      width: 100%;
+      table-layout: auto;
+      border-collapse: collapse;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .acu-grid-table th,
+    .acu-grid-table td {
+      vertical-align: middle;
+      padding: 8px 7px;
+      overflow-wrap: break-word;
+      word-break: break-word;
+      font-weight: 400;
+      border-right: 1px solid var(--acu-hairline);
+    }
+    .acu-grid-table th:last-child,
+    .acu-grid-table td:last-child { border-right: none; }
+    .acu-grid-table thead th {
+      position: sticky; top: 0; z-index: 2;
+      text-align: center;
+      font-size: 11.5px; font-weight: 600;
+      color: var(--acu-text);
+      background: var(--acu-elev);
+      border-bottom: 1.5px solid var(--acu-border);
+    }
+    .acu-grid-table tbody td {
+      text-align: left;
+      border-bottom: 1px solid var(--acu-hairline);
+      cursor: pointer;
+    }
+    .acu-grid-table tbody tr:nth-child(even) td { background: var(--acu-zebra); }
+    .acu-grid-table tbody tr:hover td { background: var(--acu-hover); }
+
+    .c-name  { min-width: 68px; }
+    .c-age   { min-width: 48px; }
+    .c-flag  { min-width: 36px; text-align: center !important; }
+    .c-alias { min-width: 48px; }
+
+    td.u-edit { background: var(--acu-green-soft) !important; }
+    td.db-upd { background: var(--acu-accent-soft) !important; }
+    tr.pending-deletion td {
+      background: var(--acu-red-soft) !important;
+      text-decoration: line-through; opacity: 0.72;
+    }
+
+    /* 固定位置的表名 + 省略号分页 + 最右侧固定搜索 */
+    .section-header-row {
+      display: flex; align-items: center; gap: 10px; padding: 8px 0;
+    }
+    .section-name-box { flex-shrink: 0; font-size: 13.5px; font-weight: 600; }
+    .section-pager-box { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; }
+    .section-search-box {
+      margin-left: auto; flex-shrink: 0;
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; font-size: 12px; color: var(--acu-muted);
+      border-radius: 6px; background: var(--acu-hover); border: 1px solid var(--acu-border);
+    }
+
+    .pg-btn {
+      min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px;
+      border: none; background: transparent; color: var(--acu-muted);
+      font-size: 11.5px; cursor: pointer; font-variant-numeric: tabular-nums;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .pg-btn:hover { background: var(--acu-accent-soft); color: var(--acu-accent-ink); }
+    .pg-btn.active {
+      background: var(--acu-accent); color: var(--acu-on-accent); font-weight: 600;
+      box-shadow: inset 0 0 0 1px var(--acu-accent-border-inner);
+    }
+    .pg-ellipsis { font-size: 11px; color: var(--acu-muted); padding: 0 2px; }
+
+    .ico-only-btn {
+      width: 28px; height: 28px; padding: 0; border-radius: 7px;
+      border: none; background: transparent; color: var(--acu-muted);
+      display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    }
+    .ico-only-btn:hover { background: var(--acu-accent-soft); color: var(--acu-accent-ink); }
+
+    /* =========================================================
+       方案 A：通透无框（默认融入 #chat 面板底色；独立日/夜覆盖时采用独立确定底色不改宿主）
+       ========================================================= */
+    .ui-a { background: transparent; }
+    .acu-plugin-scope.acu-night-override .ui-a,
+    .acu-plugin-scope.acu-day-override .ui-a {
+      background: var(--acu-chat-bg);
+      border: 1px solid var(--acu-border);
+      border-radius: 14px;
+      padding: 8px 14px 14px;
+    }
+    .ui-a summary {
+      display: flex; align-items: center; justify-content: space-between; padding: 8px 2px;
+    }
+    .ui-a .ua-title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .ui-a .ua-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 2px 0 6px;
+    }
+    .ui-a .ua-order-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 6px; border: none; background: transparent;
+      color: var(--acu-text); font-size: 12px; cursor: pointer;
+    }
+    .ui-a .ua-order-btn:hover { background: var(--acu-hover); color: var(--acu-accent-ink); }
+    .ui-a .ua-save-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 12px; border-radius: 6px; border: none;
+      background: var(--acu-accent); color: var(--acu-on-accent); font-size: 12px; font-weight: 600; cursor: pointer;
+      box-shadow: inset 0 0 0 1px var(--acu-accent-border-inner);
+    }
+    .ui-a .ua-tabs {
+      display: flex; flex-wrap: wrap; gap: 8px 14px;
+      padding: 4px 0 8px; border-bottom: 1px solid var(--acu-border);
+    }
+    .ui-a .ua-tab {
+      position: relative; display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 2px 6px; border: none; background: transparent;
+      color: var(--acu-muted); font-size: 12px; cursor: pointer;
+    }
+    .ui-a .ua-tab:hover { color: var(--acu-text); }
+    .ui-a .ua-tab.has-updates { color: var(--acu-text); font-weight: 500; }
+    .ui-a .ua-tab.active { color: var(--acu-accent-ink); font-weight: 700; }
+    .ui-a .ua-tab.active::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: 0;
+      height: 2px; border-radius: 2px; background: var(--acu-accent-ink);
+    }
+
+    /* =========================================================
+       方案 B：窄边双层（外层取自 blur_tint 面板色，内层表格取自 #chat 底色）
+       ========================================================= */
+    .ui-b {
+      background: var(--acu-panel-bg);
+      border: 1px solid var(--acu-border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .ui-b summary {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px;
+    }
+    .ui-b .ub-title { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; }
+    .ui-b .ub-inner { padding: 0 8px 8px; }
+    .ui-b .ub-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 0 4px 8px;
+    }
+    .ui-b .ub-seg {
+      display: inline-flex; align-items: center; background: var(--acu-chat-bg);
+      border: 1px solid var(--acu-border); border-radius: 8px; overflow: hidden;
+    }
+    .ui-b .ub-seg button {
+      height: 28px; padding: 0 9px; border: none; border-right: 1px solid var(--acu-hairline);
+      background: transparent; color: var(--acu-muted); font-size: 12px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px; cursor: pointer;
+    }
+    .ui-b .ub-seg button:last-child { border-right: none; }
+    .ui-b .ub-seg button:hover { background: var(--acu-accent-soft); color: var(--acu-accent-ink); }
+    .ui-b .ub-save {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 12px; border-radius: 999px; border: none;
+      background: var(--acu-accent); color: var(--acu-on-accent); font-size: 12px; font-weight: 600; cursor: pointer;
+      box-shadow: inset 0 0 0 1px var(--acu-accent-border-inner);
+    }
+    .ui-b .ub-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 4px 8px; }
+    .ui-b .ub-tab {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 9px; border-radius: 7px; border: 1px solid transparent;
+      background: var(--acu-hover); color: var(--acu-muted); font-size: 11.5px; cursor: pointer;
+    }
+    .ui-b .ub-tab.has-updates { border-color: var(--acu-accent-border); color: var(--acu-text); }
+    .ui-b .ub-tab.active {
+      background: var(--acu-accent); color: var(--acu-on-accent); font-weight: 600;
+      box-shadow: inset 0 0 0 1px var(--acu-accent-border-inner);
+    }
+    .ui-b .ub-tab.active .update-dot { background: var(--acu-on-accent); }
+    .ui-b .ub-table-box {
+      background: var(--acu-chat-bg);
+      border: 1px solid var(--acu-border);
+      border-radius: 10px;
+      padding: 0;
+      overflow: hidden;
+    }
+    .ui-b .ub-table-box .section-header-row {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--acu-hairline);
+    }
+
+    /* =========================================================
+       新主题菜单（顶部两栏外观风格 + 当前 #chat 底色与 5 主题强调色双色圆点）
+       ========================================================= */
+    .theme-popover {
+      position: absolute;
+      z-index: 1050;
+      width: 248px;
+      padding: 12px;
+      background: var(--acu-menu-bg);
+      border: 1px solid var(--acu-border);
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+      display: none;
+    }
+    .theme-popover.open { display: block; }
+
+    .theme-pop-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--acu-muted);
+      margin: 0 0 8px 4px;
+    }
+
+    /* 顶部两栏外观选择：通透无框 / 窄边双层 */
+    .layout-two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 3px;
+      background: var(--acu-chat-bg);
+      border: 1px solid var(--acu-hairline);
+      border-radius: 10px;
+      margin-bottom: 10px;
+    }
+    .layout-opt-btn {
+      padding: 6px 8px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--acu-muted);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .layout-opt-btn.active {
+      background: var(--acu-accent);
+      color: var(--acu-on-accent);
+      font-weight: 600;
+      box-shadow: inset 0 0 0 1px var(--acu-accent-border-inner);
+    }
+
+    .theme-pop-divider {
+      height: 1px;
+      background: var(--acu-hairline);
+      margin: 10px 2px;
+    }
+
+    .theme-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .theme-row-btn {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      width: 100%;
+      padding: 8px 10px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--acu-text);
+      font-size: 13.5px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .theme-row-btn:hover { background: var(--acu-hover); }
+    .theme-row-btn.active {
+      background: var(--acu-elev);
+      font-weight: 600;
+    }
+
+    /* 斜切双色圆点（SVG 抗锯齿正圆，左上角同步当前 #chat 面板底色） */
+    .theme-swatch-svg {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      display: block;
+    }
+
+    /* 静态展示用的内联菜单卡片 */
+    .inline-theme-showcase {
+      margin-top: 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .theme-popover.static-card {
+      position: static;
+      display: block;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    }
+
+    /* =========================================================
+       其他弹出菜单与弹窗
+       ========================================================= */
+    .preview-menu {
+      position: absolute; z-index: 1000; min-width: 156px; padding: 5px;
+      background: var(--acu-menu-bg); border: 1px solid var(--acu-border);
+      border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+      display: none;
+    }
+    .preview-menu.open { display: block; }
+    .preview-menu-item {
+      display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+      border-radius: 7px; font-size: 12.5px; color: var(--acu-text); cursor: pointer;
+    }
+    .preview-menu-item:hover { background: var(--acu-accent-soft); color: var(--acu-accent-ink); }
+    .preview-menu-item.danger:hover { background: var(--acu-red-soft); color: #e05252; }
+    .preview-menu-sep { height: 1px; background: var(--acu-hairline); margin: 4px 6px; }
+
+    .preview-overlay {
+      position: fixed; inset: 0; z-index: 1100; background: rgba(0, 0, 0, 0.42);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .preview-overlay.open { display: flex; }
+    .preview-dialog {
+      width: 100%; max-width: 460px; background: var(--acu-chat-bg);
+      border: 1px solid var(--acu-border); border-radius: 12px; overflow: hidden;
+    }
+    .preview-dialog-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; background: var(--acu-panel-bg); border-bottom: 1px solid var(--acu-border);
+      font-size: 13.5px; font-weight: 600;
+    }
+    .preview-dialog-body { padding: 14px 16px; }
+    .preview-textarea {
+      width: 100%; min-height: 110px; padding: 10px; border-radius: 8px;
+      border: 1px solid var(--acu-border); background: var(--acu-panel-bg); color: var(--acu-text);
+      font-family: inherit; font-size: 12.5px; resize: vertical;
+    }
+    .preview-dialog-foot {
+      display: flex; justify-content: flex-end; gap: 8px; padding: 0 16px 14px;
+    }
+    .dlg-btn {
+      padding: 6px 14px; border-radius: 7px; border: 1px solid var(--acu-border);
+      background: var(--acu-panel-bg); color: var(--acu-text); font-size: 12px; cursor: pointer;
+    }
+    .dlg-btn.primary { background: var(--acu-accent); border-color: var(--acu-accent); color: var(--acu-on-accent); font-weight: 600; }
+
+    /* =========================================================
+       全量其他界面统一视觉体系（弹窗 / 设置 / 快捷 / 历史 / 确认 / 排序条 / Toast / 空状态）
+       ========================================================= */
+    .other-ui-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 18px;
+      align-items: start;
+      margin-top: 14px;
+    }
+    .other-ui-card {
+      background: var(--acu-panel-bg);
+      border: 1px solid var(--acu-border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+    .other-ui-card.full-span {
+      grid-column: 1 / -1;
+    }
+    .other-ui-card-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-bottom: 12px;
+    }
+    .other-ui-card-title {
+      font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px;
+      color: var(--acu-text);
+    }
+    .other-ui-card-tag {
+      font-size: 11px; padding: 2px 7px; border-radius: 6px;
+      background: var(--acu-accent-soft); color: var(--acu-accent-ink); font-weight: 600;
+    }
+
+    /* 统一模态弹窗壳 */
+    .acu-modal-card {
+      width: 100%;
+      background: var(--acu-chat-bg);
+      border: 1px solid var(--acu-border);
+      border-radius: 16px;
+      overflow: hidden;
+      color: var(--acu-text);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.14);
+    }
+    .acu-modal-card.is-modal {
+      max-width: 680px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.28);
+    }
+    .acu-modal-card.is-narrow { max-width: 460px; }
+    .acu-modal-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 13px 16px;
+      background: var(--acu-panel-bg);
+      border-bottom: 1px solid var(--acu-hairline);
+    }
+    .acu-modal-title {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 14px; font-weight: 700; color: var(--acu-text); margin: 0;
+    }
+    .acu-modal-title svg { color: var(--acu-accent-ink); }
+    .acu-modal-body {
+      padding: 16px;
+      overflow-y: auto;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .acu-modal-foot {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 12px 16px;
+      background: var(--acu-panel-bg);
+      border-top: 1px solid var(--acu-hairline);
+    }
+    .acu-modal-foot-btns {
+      display: flex; align-items: center; gap: 8px; margin-left: auto;
+    }
+
+    /* 统一按钮组 */
+    .acu-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 32px; padding: 0 13px; border-radius: 8px; font-size: 12.5px; font-weight: 500;
+      border: 1px solid var(--acu-border); background: var(--acu-panel-bg); color: var(--acu-text);
+      cursor: pointer; transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .acu-btn:hover { background: var(--acu-hover); }
+    .acu-btn-primary {
+      background: var(--acu-accent); border-color: var(--acu-accent);
+      color: var(--acu-on-accent); font-weight: 600;
+      box-shadow: inset 0 0 0 1px var(--acu-accent-border-inner);
+    }
+    .acu-btn-primary:hover { filter: brightness(0.96); background: var(--acu-accent); }
+    .acu-btn-danger {
+      background: #d9433e; border-color: #d9433e; color: #faf6f5; font-weight: 600;
+    }
+    .acu-btn-danger:hover { background: #c53631; border-color: #c53631; }
+    .acu-btn-danger-soft {
+      background: var(--acu-red-soft); border-color: rgba(217, 67, 62, 0.35); color: #e05252; font-weight: 600;
+    }
+    .acu-btn-danger-soft:hover { background: rgba(217, 67, 62, 0.20); }
+    .acu-btn-accent-soft {
+      background: var(--acu-accent-soft); border-color: var(--acu-accent-border);
+      color: var(--acu-accent-ink); font-weight: 600;
+    }
+
+    /* 统一输入与文本域（修复荧光绿字 Bug） */
+    .acu-field-group { display: flex; flex-direction: column; gap: 6px; }
+    .acu-field-label {
+      font-size: 12px; font-weight: 600; color: var(--acu-muted);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .acu-textarea, .acu-num-input {
+      width: 100%; padding: 9px 11px; border-radius: 9px;
+      border: 1px solid var(--acu-border);
+      background: var(--acu-panel-bg);
+      color: var(--acu-text);
+      font-family: inherit; font-size: 12.5px; line-height: 1.55;
+      outline: none; transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .acu-textarea.auto-grow {
+      resize: none;
+      overflow: hidden;
+      min-height: 38px;
+    }
+    .acu-textarea:focus, .acu-num-input:focus {
+      border-color: var(--acu-accent-ink);
+      background: var(--acu-chat-bg);
+    }
+    .acu-modal-body,
+    .acu-row-edit-scroll,
+    .acu-history-list {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .acu-modal-body::-webkit-scrollbar,
+    .acu-row-edit-scroll::-webkit-scrollbar,
+    .acu-history-list::-webkit-scrollbar {
+      display: none;
+    }
+    .acu-row-edit-scroll {
+      max-height: 380px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+      padding-right: 0;
+    }
+
+    /* 设置弹窗选项卡 & 控件 */
+    .acu-seg-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px;
+      background: var(--acu-panel-bg); border: 1px solid var(--acu-hairline);
+      border-radius: 10px;
+    }
+    .acu-seg-tab {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 10px; border: none; border-radius: 7px;
+      background: transparent; color: var(--acu-muted);
+      font-size: 12.5px; font-weight: 500; cursor: pointer;
+    }
+    .acu-seg-tab:hover { color: var(--acu-text); background: var(--acu-hover); }
+    .acu-seg-tab.active {
+      background: var(--acu-chat-bg); color: var(--acu-accent-ink); font-weight: 700;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+    .acu-tab-panel { display: none; flex-direction: column; gap: 12px; }
+    .acu-tab-panel.active { display: flex; }
+
+    .acu-panel-section {
+      background: var(--acu-panel-bg); border: 1px solid var(--acu-hairline);
+      border-radius: 11px; padding: 12px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .acu-section-caption {
+      font-size: 12px; font-weight: 700; color: var(--acu-text);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+
+    /* 存储进度条（纯色干净进度条） */
+    .acu-meter-track {
+      height: 7px; border-radius: 999px; background: var(--acu-fill-strong); overflow: hidden;
+    }
+    .acu-meter-fill {
+      height: 100%; border-radius: 999px; background: var(--acu-accent);
+      transition: width 0.25s ease;
+    }
+    .acu-meter-stats {
+      display: flex; justify-content: space-between; font-size: 11.5px; color: var(--acu-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 提示 / 警告条（去掉刺眼 emoji 与缺变量边界） */
+    .acu-callout {
+      display: flex; align-items: flex-start; gap: 9px;
+      padding: 10px 12px; border-radius: 9px; font-size: 12px; line-height: 1.5;
+      border: 1px solid var(--acu-border); background: var(--acu-hover); color: var(--acu-text);
+    }
+    .acu-callout.warn {
+      background: rgba(217, 155, 38, 0.11);
+      border-color: rgba(217, 155, 38, 0.34);
+    }
+    .acu-callout.danger {
+      background: var(--acu-red-soft);
+      border-color: rgba(217, 67, 62, 0.34);
+    }
+    .acu-callout svg { flex-shrink: 0; margin-top: 2px; }
+    .acu-callout.warn svg { color: #c78b18; }
+    .acu-callout.danger svg { color: #d9433e; }
+
+    /* 修复原 .acu-checkbox 垂直错位 Bug：统一为左选框 + 中文本 + 右标签的水平行 */
+    .acu-check-list { display: flex; flex-direction: column; gap: 6px; }
+    .acu-check-row {
+      display: flex; align-items: center; gap: 9px;
+      padding: 7px 9px; border-radius: 8px;
+      background: var(--acu-chat-bg); border: 1px solid var(--acu-hairline);
+      font-size: 12.5px; cursor: pointer;
+    }
+    .acu-check-row:hover { border-color: var(--acu-border); }
+    .acu-check-row input[type="checkbox"] {
+      -webkit-appearance: none;
+      appearance: none;
+      position: relative;
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      flex-shrink: 0;
+      border-radius: 5px;
+      border: 1.5px solid var(--acu-border);
+      background: var(--acu-chat-bg);
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .acu-check-row input[type="checkbox"]:hover:not(:disabled) {
+      border-color: var(--acu-accent-ink);
+    }
+    .acu-check-row input[type="checkbox"]:checked {
+      background: var(--acu-accent);
+      border-color: var(--acu-accent);
+      box-shadow: inset 0 0 0 1px var(--acu-accent-border-inner);
+    }
+    .acu-check-row input[type="checkbox"]:checked::after {
+      content: "";
+      position: absolute;
+      left: 4.5px;
+      top: 1.5px;
+      width: 4px;
+      height: 8px;
+      border: solid var(--acu-on-accent);
+      border-width: 0 2px 2px 0;
+      transform: rotate(42deg);
+    }
+    .acu-check-row.disabled { opacity: 0.65; cursor: default; }
+    .acu-size-pill {
+      margin-left: auto; font-size: 11px; padding: 1px 7px; border-radius: 999px;
+      background: var(--acu-hover); color: var(--acu-muted); font-variant-numeric: tabular-nums;
+    }
+    .acu-size-pill.protected { display: inline-flex; align-items: center; gap: 4px; }
+
+    /* 字号滑块行（统一自定义轨道，不随主题色反转为黑/白底） */
+    .acu-slider-row {
+      display: grid; grid-template-columns: 110px 1fr 48px; align-items: center; gap: 10px;
+      font-size: 12.5px;
+    }
+    .acu-slider-row input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(
+        to right,
+        var(--acu-slider-fill) 0%,
+        var(--acu-slider-fill) var(--slider-pct, 14.3%),
+        var(--acu-fill-strong) var(--slider-pct, 14.3%),
+        var(--acu-fill-strong) 100%
+      );
+      outline: none;
+      cursor: pointer;
+    }
+    .acu-slider-row input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--acu-slider-fill);
+      border: 2px solid var(--acu-chat-bg);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      cursor: grab;
+      transition: transform 0.12s ease;
+    }
+    .acu-slider-row input[type="range"]::-webkit-slider-thumb:active {
+      cursor: grabbing;
+      transform: scale(1.08);
+    }
+    .acu-slider-row input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--acu-slider-fill);
+      border: 2px solid var(--acu-chat-bg);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      cursor: grab;
+    }
+    .acu-px-badge {
+      text-align: center; font-size: 11.5px; font-weight: 600;
+      padding: 2px 6px; border-radius: 6px;
+      background: var(--acu-chat-bg); border: 1px solid var(--acu-hairline);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 历史记录列表项（移除 translateX 引发横向滚动条的跳动动画） */
+    .acu-history-list {
+      display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto;
+    }
+    .acu-history-item {
+      padding: 10px 12px; border-radius: 10px; cursor: pointer;
+      background: var(--acu-panel-bg); border: 1px solid var(--acu-hairline);
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+    .acu-history-item:hover {
+      border-color: var(--acu-accent-border);
+      background: var(--acu-accent-soft);
+    }
+    .acu-history-item-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 6px; font-size: 11.5px; color: var(--acu-muted);
+    }
+    .acu-history-num {
+      padding: 1px 7px; border-radius: 6px; font-weight: 600;
+      background: var(--acu-accent-soft); color: var(--acu-accent-ink);
+    }
+    .acu-history-body {
+      font-size: 12.5px; line-height: 1.5; color: var(--acu-text);
+      white-space: pre-wrap; overflow-wrap: break-word;
+    }
+
+    /* 快捷选项 2x2 网格（替代渐变按钮） */
+    .acu-sc-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    }
+    .acu-sc-btns {
+      display: flex; flex-wrap: wrap; gap: 8px;
+    }
+    .acu-sc-btns .acu-btn { flex: 1; min-width: 120px; }
+
+    /* 静态对比用的 4 类浮动菜单并排 */
+    .menus-showcase-row {
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start;
+    }
+    .preview-menu.static-menu {
+      position: static; display: block; min-width: 176px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+    }
+
+    /* 排序编辑条 + 拖拽态标签示例 */
+    .acu-order-bar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 12px; border-radius: 10px;
+      background: var(--acu-accent-soft);
+      border: 1px solid var(--acu-accent-border);
+      margin: 6px 0 8px;
+      font-size: 12px; color: var(--acu-text);
+    }
+    .acu-order-bar-info {
+      display: inline-flex; align-items: center; gap: 7px; font-weight: 600;
+      color: var(--acu-accent-ink);
+    }
+    .acu-drag-tabs-demo {
+      display: flex; flex-wrap: wrap; gap: 6px;
+    }
+    .acu-drag-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 10px; border-radius: 8px;
+      border: 1.5px dashed var(--acu-accent-border);
+      background: var(--acu-chat-bg); color: var(--acu-text);
+      font-size: 12px; cursor: grab;
+    }
+    .acu-drag-pill.is-dragging {
+      opacity: 0.55; background: var(--acu-accent-soft);
+    }
+    .acu-drag-pill.is-drop-target {
+      border-style: solid; border-color: var(--acu-accent-ink);
+      background: var(--acu-accent-soft);
+    }
+
+    /* Toast 通知队列（统一质感、不与 JS 淡出冲突） */
+    .acu-toast-stack {
+      position: fixed; top: 16px; right: 16px; z-index: 1400;
+      display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .acu-toast {
+      display: flex; align-items: center; gap: 9px;
+      min-width: 220px; max-width: 340px;
+      padding: 10px 14px; border-radius: 11px;
+      background: var(--acu-menu-bg); color: var(--acu-text);
+      border: 1px solid var(--acu-border);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16);
+      font-size: 12.5px; pointer-events: auto;
+    }
+    .acu-toast.static-toast { position: static; box-shadow: 0 3px 10px rgba(0,0,0,0.06); }
+    .acu-toast-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .acu-toast.success .acu-toast-dot { background: #34c759; }
+    .acu-toast.error .acu-toast-dot { background: #ff3b30; }
+    .acu-toast.warning .acu-toast-dot { background: #f59e0b; }
+    .acu-toast.info .acu-toast-dot { background: var(--acu-accent-ink); }
+
+    /* 空状态 & 搜索高亮 */
+    .acu-empty-state {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+      padding: 28px 16px; border-radius: 10px;
+      border: 1px dashed var(--acu-border);
+      background: var(--acu-chat-bg); color: var(--acu-muted);
+      font-size: 12.5px; text-align: center;
+    }
+    mark.acu-search-mark {
+      background: var(--acu-accent-soft);
+      color: var(--acu-accent-ink);
+      padding: 0 3px; border-radius: 4px; font-weight: 600;
+    }
+    .acu-status-text { font-size: 12px; color: var(--acu-muted); }
+    .acu-status-text.ok { color: #2e9e5b; font-weight: 600; }
+
+    /* 静态设置卡片在总览区的宽度限制 */
+    .static-modal-wrap .acu-modal-card { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06); }
+    .preview-overlay { z-index: 1200; overscroll-behavior: contain; }
+    .acu-modal-body,
+    .acu-row-edit-scroll,
+    .acu-history-list { overscroll-behavior: contain; }
+    .theme-popover { z-index: 1250; }
+    .preview-menu { z-index: 1250; }
+  </style>
+</head>
+<body>
+  <div class="page-wrap">
+    <div class="top-control-bar">
+      <div>
+        <h1>ACU Visualizer 2.0 — 宿主 #chat 主题联动与方案预览</h1>
+        <p>表格底色不再写死为固定米色，而是实时读取插入容器 <code>#chat</code>（<code>--SmartThemeChatTintColor</code> 等变量）的配色自动派生层级色。</p>
+      </div>
+      <div class="host-theme-controls">
+        <div id="host-preset-pills" class="host-preset-pills"></div>
+        <button class="mode-switch-btn" onclick="togglePluginNightMode()">
+          <svg class="svg-ico" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span id="mode-text">表格日/夜：跟随 #chat</span>
+        </button>
+      </div>
+    </div>
+    <div id="token-readout" class="token-readout"></div>
+
+    <div id="chat" class="st-chat-stage">
+      <div class="st-chat-stage-badge">
+        <span>模拟酒馆 <code>#chat</code> 聊天面板（表格将直接插入此容器并继承其固定底色）</span>
+      </div>
+
+      <!-- 方案 A：通透无框 -->
+      <section class="proposal-section">
+        <div class="proposal-meta">
+          <div class="proposal-title">方案 A：通透无框 <span class="proposal-badge">直接融入 #chat 底色 · 下划线标签</span></div>
+          <div class="proposal-desc">点击调色盘图标可弹出新版主题菜单；切换上方酒馆主题可看到底色自动跟随 #chat 变化。</div>
+        </div>
+        <div class="acu-plugin-scope ui-a">
+          <details open>
+            <summary>
+              <div class="ua-title">
+                <svg class="svg-ico" style="color:var(--acu-accent-ink);" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+                <span>数据表格</span>
+                <span style="font-size:12px; color:var(--acu-muted); font-weight:500;">17 个表格 · v2.0</span>
+              </div>
+              <div class="summary-right">
+                <span class="expand-hint">点击收起</span>
+                <button type="button" class="ico-only-btn" title="切换表格昼夜模式" onclick="event.preventDefault(); event.stopPropagation(); togglePluginNightMode();" data-ico-only="moon"></button>
+              </div>
+            </summary>
+            <div class="ua-toolbar">
+              <div style="display:flex; align-items:center; gap:2px;">
+                <button type="button" class="ua-order-btn" onclick="openDemoMenu(event, 'order')" data-ico-text="edit">顺序</button>
+                <button type="button" class="ico-only-btn" title="主题设置" onclick="openThemePopover(event)" data-ico-only="palette"></button>
+              </div>
+              <div style="display:flex; align-items:center; gap:4px;">
+                <button type="button" class="ico-only-btn" title="系统设置" onclick="openSettingsModal()" data-ico-only="cog"></button>
+                <button type="button" class="ico-only-btn" title="刷新菜单" onclick="openDemoMenu(event, 'refresh')" data-ico-only="refresh"></button>
+                <button type="button" class="ua-save-btn" onclick="pushToast('已保存表格更改到数据库', 'success')" data-ico-text="save">保存</button>
+              </div>
+            </div>
+            <div id="live-order-bar-a"></div>
+            <div class="ua-tabs" data-tabs-a></div>
+            <div class="section-header-row">
+              <div class="section-name-box">重要角色表 <span style="font-size:11.5px; color:var(--acu-muted); font-weight:400;">(98行)</span></div>
+              <div class="section-pager-box" data-pager-25></div>
+              <div class="section-search-box"><svg class="svg-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>搜索...</span></div>
+            </div>
+            <div class="table-scroll-body" data-table-slot></div>
+          </details>
+        </div>
+      </section>
+
+      <!-- 方案 B：窄边双层 -->
+      <section class="proposal-section">
+        <div class="proposal-meta">
+          <div class="proposal-title">方案 B：窄边双层 <span class="proposal-badge">外层取 blur_tint · 内表取 #chat 底色</span></div>
+          <div class="proposal-desc">外层面板取当前酒馆主题面板色，内层表格框取 #chat 面板底色，表格直接顶到第二层边。</div>
+        </div>
+        <div class="acu-plugin-scope ui-b">
+          <details open>
+            <summary>
+              <div class="ub-title">
+                <svg class="svg-ico" style="color:var(--acu-accent-ink);" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+                <span>数据表格</span>
+                <span style="font-size:12px; color:var(--acu-muted); font-weight:500;">17 个表格 · v2.0</span>
+              </div>
+              <div class="summary-right">
+                <span class="expand-hint">点击收起</span>
+                <button type="button" class="ico-only-btn" title="切换表格昼夜模式" onclick="event.preventDefault(); event.stopPropagation(); togglePluginNightMode();" data-ico-only="moon"></button>
+              </div>
+            </summary>
+            <div class="ub-inner">
+              <div class="ub-toolbar">
+                <div class="ub-seg">
+                  <button type="button" title="编辑顺序" onclick="openDemoMenu(event, 'order')" data-ico-text="edit">顺序</button>
+                  <button type="button" title="主题设置" onclick="openThemePopover(event)" data-ico-only="palette"></button>
+                </div>
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <div class="ub-seg">
+                    <button type="button" title="系统设置" onclick="openSettingsModal()" data-ico-only="cog"></button>
+                    <button type="button" title="刷新菜单" onclick="openDemoMenu(event, 'refresh')" data-ico-only="refresh"></button>
+                  </div>
+                  <button type="button" class="ub-save" onclick="pushToast('已保存表格更改到数据库', 'success')" data-ico-text="save">保存</button>
+                </div>
+              </div>
+              <div id="live-order-bar-b"></div>
+              <div class="ub-tabs" data-tabs-b></div>
+              <div class="ub-table-box">
+                <div class="section-header-row">
+                  <div class="section-name-box">重要角色表 <span style="font-size:11.5px; color:var(--acu-muted); font-weight:400;">(98行)</span></div>
+                  <div class="section-pager-box" data-pager-25></div>
+                  <div class="section-search-box"><svg class="svg-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><span>搜索...</span></div>
+                </div>
+                <div class="table-scroll-body" data-table-slot></div>
+              </div>
+            </div>
+          </details>
+        </div>
+      </section>
+    </div>
+
+    <!-- 新版主题菜单直接展开预览 -->
+    <section class="proposal-section">
+      <div class="proposal-meta">
+        <div class="proposal-title">新版主题菜单样板 <span class="proposal-badge">双色圆点实时同步 #chat 固定底色 + 7 套重点色</span></div>
+        <div class="proposal-desc">切换上方任意酒馆宿主主题，菜单圆点左上角底色与菜单自身配色也会自动同步匹配。</div>
+      </div>
+      <div class="inline-theme-showcase">
+        <div id="static-theme-menu" class="acu-plugin-scope theme-popover static-card"></div>
+      </div>
+    </section>
+
+    <!-- 全量其他界面同步设计总览 -->
+    <section class="proposal-section">
+      <div class="proposal-meta">
+        <div class="proposal-title">全量其他界面同步设计总览 <span class="proposal-badge">设置 / 快捷选项 / 编辑弹窗 / 历史 / 二级确认 / 浮动菜单 / 排序与提示</span></div>
+        <div class="proposal-desc">全部去除 Emoji 与旧版荧光绿/渐变/重阴影冲突，统一采用与主表格一致的 SVG 图标、#chat 联动底色与重点色系统；上方所有真实按钮也已接通对应弹窗。</div>
+      </div>
+      <div class="other-ui-grid">
+        <!-- 1. 系统设置弹窗（含 3 个选项卡，可点选切换） -->
+        <div class="acu-plugin-scope other-ui-card full-span">
+          <div class="other-ui-card-head">
+            <div class="other-ui-card-title">1. 系统设置弹窗（ACU 设置 · 3 个选项卡可点击切换）</div>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <span class="other-ui-card-tag">原表头齿轮按钮触发</span>
+              <button type="button" class="acu-btn acu-btn-accent-soft" style="height:26px; font-size:11.5px; padding:0 10px;" onclick="openSettingsModal()">弹窗打开预览</button>
+            </div>
+          </div>
+          <div id="static-settings-slot" class="static-modal-wrap"></div>
+        </div>
+
+        <!-- 2. 快捷选项弹窗 -->
+        <div class="acu-plugin-scope other-ui-card">
+          <div class="other-ui-card-head">
+            <div class="other-ui-card-title">2. 快捷选项弹窗</div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <span class="other-ui-card-tag">刷新菜单触发</span>
+              <button type="button" class="acu-btn acu-btn-accent-soft" style="height:26px; font-size:11.5px; padding:0 10px;" onclick="openShortcutModal()">弹窗打开</button>
+            </div>
+          </div>
+          <div id="static-shortcut-slot" class="static-modal-wrap"></div>
+        </div>
+
+        <!-- 3. 清理 / 重置二级确认弹窗 -->
+        <div class="acu-plugin-scope other-ui-card">
+          <div class="other-ui-card-head">
+            <div class="other-ui-card-title">3. 二级确认弹窗（清理与重置，替代原生 confirm）</div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <span class="other-ui-card-tag">危险操作确认</span>
+              <button type="button" class="acu-btn acu-btn-danger-soft" style="height:26px; font-size:11.5px; padding:0 10px;" onclick="openConfirmModal('cleanup')">弹窗打开</button>
+            </div>
+          </div>
+          <div id="static-confirm-slot" class="static-modal-wrap"></div>
+        </div>
+
+        <!-- 4. 编辑单元格弹窗 -->
+        <div class="acu-plugin-scope other-ui-card">
+          <div class="other-ui-card-head">
+            <div class="other-ui-card-title">4. 编辑单元格弹窗（修复荧光绿文字 Bug）</div>
+            <button type="button" class="acu-btn acu-btn-accent-soft" style="height:26px; font-size:11.5px; padding:0 10px;" onclick="openCellEditModal('鲁恩王国/廷根市/北区/佐特兰街36号黑荆棘安保公司一层休息室')">弹窗打开</button>
+          </div>
+          <div id="static-cell-edit-slot" class="static-modal-wrap"></div>
+        </div>
+
+        <!-- 5. 编辑整行弹窗 -->
+        <div class="acu-plugin-scope other-ui-card">
+          <div class="other-ui-card-head">
+            <div class="other-ui-card-title">5. 编辑整行弹窗（多字段滚动编辑）</div>
+            <button type="button" class="acu-btn acu-btn-accent-soft" style="height:26px; font-size:11.5px; padding:0 10px;" onclick="openRowEditModal()">弹窗打开</button>
+          </div>
+          <div id="static-row-edit-slot" class="static-modal-wrap"></div>
+        </div>
+
+        <!-- 6. 单元格历史记录弹窗 -->
+        <div class="acu-plugin-scope other-ui-card">
+          <div class="other-ui-card-head">
+            <div class="other-ui-card-title">6. 单元格历史记录弹窗</div>
+            <button type="button" class="acu-btn acu-btn-accent-soft" style="height:26px; font-size:11.5px; padding:0 10px;" onclick="openHistoryModal()">弹窗打开</button>
+          </div>
+          <div id="static-history-slot" class="static-modal-wrap"></div>
+        </div>
+
+        <!-- 7. 排序编辑模式 + Toast 通知队列 + 空状态 -->
+        <div class="acu-plugin-scope other-ui-card">
+          <div class="other-ui-card-head">
+            <div class="other-ui-card-title">7. 排序编辑控制条 / Toast 队列 / 空状态与搜索高亮</div>
+            <button type="button" class="acu-btn acu-btn-accent-soft" style="height:26px; font-size:11.5px; padding:0 10px;" onclick="pushToast('已刷新全部表格数据（示例提示）', 'info')">触发 Toast</button>
+          </div>
+          <div id="static-misc-slot"></div>
+        </div>
+
+        <!-- 8. 全部浮动菜单对比 -->
+        <div class="acu-plugin-scope other-ui-card full-span">
+          <div class="other-ui-card-head">
+            <div class="other-ui-card-title">8. 全部浮动菜单统一规范（单元格常规 / 待删除恢复 / 顺序菜单 / 刷新菜单）</div>
+            <span class="other-ui-card-tag">统一圆角、SVG 图标与悬浮语义色</span>
+          </div>
+          <div id="static-menus-slot" class="menus-showcase-row"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 悬浮版主题菜单 -->
+  <div id="floating-theme-menu" class="acu-plugin-scope theme-popover"></div>
+
+  <!-- 其他弹出菜单 -->
+  <div id="demo-menu" class="acu-plugin-scope preview-menu"></div>
+
+  <!-- 实时 Toast 队列容器 -->
+  <div id="live-toast-stack" class="acu-plugin-scope acu-toast-stack"></div>
+
+  <!-- 通用实时模态遮罩（承载 设置 / 快捷 / 确认 / 编辑单元格 / 编辑整行 / 历史记录） -->
+  <div id="live-modal-overlay" class="acu-plugin-scope preview-overlay" onclick="if(event.target===this) closeLiveModal()">
+    <div id="live-modal-shell" class="acu-modal-card is-modal"></div>
+  </div>
+
+  <script>
+    const ICONS = {
+      edit: '<svg class="svg-ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+      rowEdit: '<svg class="svg-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg>',
+      palette: '<svg class="svg-ico" viewBox="0 0 24 24"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8Z"/><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/></svg>',
+      cog: '<svg class="svg-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>',
+      refresh: '<svg class="svg-ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v6h6"/></svg>',
+      save: '<svg class="svg-ico" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>',
+      moon: '<svg class="svg-ico" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+      history: '<svg class="svg-ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>',
+      plus: '<svg class="svg-ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+      trash: '<svg class="svg-ico" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>',
+      send: '<svg class="svg-ico" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>',
+      restore: '<svg class="svg-ico" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+      close: '<svg class="svg-ico" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+      tabs: '<svg class="svg-ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v6M15 4v6"/></svg>',
+      rows: '<svg class="svg-ico" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+      sliders: '<svg class="svg-ico" viewBox="0 0 24 24"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="1" x2="7" y1="14" y2="14"/><line x1="9" x2="15" y1="8" y2="8"/><line x1="17" x2="23" y1="16" y2="16"/></svg>',
+      database: '<svg class="svg-ico" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>',
+      table: '<svg class="svg-ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>',
+      alert: '<svg class="svg-ico" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+      lock: '<svg class="svg-ico" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+      grip: '<svg class="svg-ico" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1" fill="currentColor"/><circle cx="15" cy="6" r="1" fill="currentColor"/><circle cx="9" cy="12" r="1" fill="currentColor"/><circle cx="15" cy="12" r="1" fill="currentColor"/><circle cx="9" cy="18" r="1" fill="currentColor"/><circle cx="15" cy="18" r="1" fill="currentColor"/></svg>',
+      empty: '<svg class="svg-ico" style="width:24px;height:24px;opacity:0.55;" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>'
+    };
+    document.querySelectorAll('[data-ico-only]').forEach(btn => {
+      btn.innerHTML = ICONS[btn.getAttribute('data-ico-only')] || '';
+    });
+    document.querySelectorAll('[data-ico-text]').forEach(btn => {
+      const ico = ICONS[btn.getAttribute('data-ico-text')] || '';
+      btn.innerHTML = `${ico}<span>${btn.textContent}</span>`;
+    });
+
+    const tabs = [
+      ['全局数据表', 1], ['主角信息', 1], ['重要角色表', 98, true, true], ['角色状态表', 103],
+      ['技能表', 11], ['背包物品表', 212, false, true], ['性爱信息表', 84], ['NSFW-女', 28],
+      ['NSFW-男', 62], ['任务与事件表', 0], ['重要组织', 3], ['重要地点', 24],
+      ['备忘录表', 362], ['纪要表', 338, false, true], ['选项表', 1, false, true], ['一键开关表', 1], ['世界控制表', 1]
+    ];
+
+    document.querySelector('[data-tabs-a]').innerHTML = tabs.map(([n, c, active, dot]) =>
+      `<button class="ua-tab ${active ? 'active' : ''} ${dot ? 'has-updates' : ''}">${n} <span style="opacity:0.65; font-size:11px;">${c}</span>${dot ? '<span class="update-dot"></span>' : ''}</button>`
+    ).join('');
+    document.querySelector('[data-tabs-b]').innerHTML = tabs.map(([n, c, active, dot]) =>
+      `<button class="ub-tab ${active ? 'active' : ''} ${dot ? 'has-updates' : ''}">${n} <span style="opacity:0.65;">(${c})</span>${dot ? '<span class="update-dot"></span>' : ''}</button>`
+    ).join('');
+
+    const pager25HTML = `
+      <button class="pg-btn">‹</button>
+      <button class="pg-btn">1</button>
+      <span class="pg-ellipsis">...</span>
+      <button class="pg-btn">11</button>
+      <button class="pg-btn active">12</button>
+      <button class="pg-btn">13</button>
+      <span class="pg-ellipsis">...</span>
+      <button class="pg-btn">25</button>
+      <button class="pg-btn">›</button>
+    `;
+    document.querySelectorAll('[data-pager-25]').forEach(el => el.innerHTML = pager25HTML);
+
+    const tableHTML = `
+      <table class="acu-grid-table">
+        <thead>
+          <tr>
+            <th class="c-name">角色名</th><th class="c-age">性别/年龄</th><th class="c-look">外貌特征</th>
+            <th class="c-role">身份背景</th><th class="c-rel">关系网络</th><th class="c-flag">入队</th>
+            <th class="c-bio">核心经历</th><th class="c-event">近期事件摘要</th><th class="c-alias">代号</th><th class="c-loc">当前位置</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="c-name">克莱恩·莫雷蒂</td><td class="c-age">男/22</td>
+            <td>黑发褐瞳，五官清秀耐看，带有书卷气，中等身材，体型单薄</td>
+            <td>黑荆棘安保公司文职人员 / 廷根市值夜者小队见习成员</td>
+            <td>闻郁鸣的灰雾偶遇者及邻居熟人；班森的弟弟，梅丽莎的哥哥</td>
+            <td class="c-flag db-upd">否</td>
+            <td>1. 原名周明瑞，穿越至第五纪廷根市成为霍伊大学历史系毕业生；2. 与妹妹梅丽莎同住水仙花街2号公寓，生活节俭；3. 因转运仪式于午夜登上灰雾之上</td>
+            <td>霍伊大学历史系毕业生，因转运仪式登上灰雾的穿越者。7月23日晨在休息室调制甜牛奶冰激凌；午后在树荫下获闻郁鸣指点阿兹克与巨人语少年解法；下午三点召开第五次塔罗例会，与正义、倒吊人交换情报并达成太阳圣水交易。</td>
+            <td class="c-alias">周明瑞</td>
+            <td class="u-edit">鲁恩王国/廷根市/北区/佐特兰街36号黑荆棘安保公司一层休息室</td>
+          </tr>
+          <tr>
+            <td class="c-name">奥黛丽·霍尔</td><td class="c-age">女/17</td>
+            <td>金色长发柔顺亮泽，碧绿眼眸深邃如宝石，身高约168cm，容貌惊心动魄</td>
+            <td>霍尔伯爵之女 / 序列9 观众</td>
+            <td>闻郁鸣的灰雾初识者；克莱恩·莫雷蒂的灰雾初识者；阿尔杰的灰雾初识者</td>
+            <td class="c-flag">是</td>
+            <td>1. 出身鲁恩王国大贵族霍尔家族，家境极为优渥；2. 性格天真善良，受父母与两位兄长宠爱；3. 热衷神秘学但尚未系统学习</td>
+            <td class="db-upd">出身霍尔伯爵府，7月1日入灰雾取代号“正义”，饮下魔药成序列9观众。16日呈交大帝日记获避险指引；23日下午三点参加例会并献祭太阳圣水。</td>
+            <td class="c-alias">正义</td>
+            <td>未知空间/灰雾之上/古老石柱神殿</td>
+          </tr>
+          <tr>
+            <td class="c-name">阿尔杰·威尔逊</td><td class="c-age">男/35</td>
+            <td>深蓝色凌乱短发，古铜色皮肤，五官深刻轮廓粗犷，身高约175cm</td>
+            <td>幽蓝复仇者号船长 / 风暴教会巡游者</td>
+            <td>闻郁鸣、克莱恩·莫雷蒂、奥黛丽·霍尔的灰雾初识者</td>
+            <td class="c-flag">是</td>
+            <td>1. 具有一定精灵血统；2. 执着于成为风暴教会高层非凡者；3. 曾发现亚当具现的神秘岛屿</td>
+            <td>老练谨慎的风暴教会巡游者，序列8 暴怒之民。7月1日入灰雾取代号“倒吊人”，23日出席塔罗例会。</td>
+            <td class="c-alias">倒吊人</td>
+            <td>未知空间/灰雾之上/古老石柱神殿</td>
+          </tr>
+          <tr class="pending-deletion">
+            <td class="c-name">海纳斯·凡森特</td><td class="c-age">男/34</td><td>神色阴郁的中年占卜家</td>
+            <td>极光会外围成员</td><td>占卜俱乐部往来</td><td class="c-flag">否</td>
+            <td>待删除示例行</td><td>点击保存后提交删除</td><td class="c-alias">-</td><td>廷根市南区</td>
+          </tr>
+        </tbody>
+      </table>
+    `;
+
+    document.querySelectorAll('[data-table-slot]').forEach(el => {
+      el.innerHTML = tableHTML;
+      el.querySelectorAll('tbody td').forEach(td => {
+        td.addEventListener('click', e => openDemoMenu(e, 'cell', td.textContent));
+      });
+    });
+
+    /* =========================================================
+       酒馆宿主主题读取与自适应派生逻辑（读取 #chat / --SmartTheme*）
+       ========================================================= */
+    const HOST_THEME_PRESETS = [
+      {
+        id: 'cupertino-light',
+        name: 'Cupertino 浅色',
+        isDark: false,
+        chat_tint_color: 'rgba(247, 243, 234, 1)',
+        blur_tint_color: 'rgba(242, 237, 226, 1)',
+        main_text_color: 'rgba(59, 58, 55, 0.96)',
+        italics_text_color: 'rgba(140, 134, 124, 1)',
+        quote_text_color: 'rgba(107, 143, 151, 1)',
+        underline_text_color: 'rgba(183, 62, 76, 1)'
+      },
+      {
+        id: 'cupertino-dark',
+        name: 'Cupertino 深色',
+        isDark: true,
+        chat_tint_color: 'rgba(30, 30, 30, 1)',
+        blur_tint_color: 'rgba(38, 38, 38, 1)',
+        main_text_color: 'rgba(205, 205, 205, 1)',
+        italics_text_color: 'rgba(150, 150, 158, 1)',
+        quote_text_color: 'rgba(174, 174, 182, 1)',
+        underline_text_color: 'rgba(10, 132, 255, 1)'
+      },
+      {
+        id: 'st-crisp-white',
+        name: '极简纯白（其他主题测试）',
+        isDark: false,
+        chat_tint_color: 'rgba(255, 255, 255, 1)',
+        blur_tint_color: 'rgba(243, 245, 248, 1)',
+        main_text_color: 'rgba(36, 41, 47, 0.96)',
+        italics_text_color: 'rgba(105, 115, 126, 1)',
+        quote_text_color: 'rgba(84, 110, 122, 1)',
+        underline_text_color: 'rgba(9, 105, 218, 1)'
+      },
+      {
+        id: 'st-cool-slate',
+        name: '冷调灰蓝（其他主题测试）',
+        isDark: false,
+        chat_tint_color: 'rgba(235, 239, 245, 1)',
+        blur_tint_color: 'rgba(225, 231, 240, 1)',
+        main_text_color: 'rgba(38, 46, 58, 0.96)',
+        italics_text_color: 'rgba(106, 118, 136, 1)',
+        quote_text_color: 'rgba(72, 108, 148, 1)',
+        underline_text_color: 'rgba(59, 130, 246, 1)'
+      },
+      {
+        id: 'st-midnight-slate',
+        name: '深蓝夜幕（其他主题测试）',
+        isDark: true,
+        chat_tint_color: 'rgba(22, 27, 34, 1)',
+        blur_tint_color: 'rgba(31, 38, 49, 1)',
+        main_text_color: 'rgba(216, 222, 233, 0.96)',
+        italics_text_color: 'rgba(138, 149, 168, 1)',
+        quote_text_color: 'rgba(136, 192, 208, 1)',
+        underline_text_color: 'rgba(92, 157, 255, 1)'
+      },
+      {
+        id: 'st-dusk-plum',
+        name: '暮霭暗紫（其他主题测试）',
+        isDark: true,
+        chat_tint_color: 'rgba(27, 24, 38, 1)',
+        blur_tint_color: 'rgba(37, 33, 52, 1)',
+        main_text_color: 'rgba(220, 215, 235, 0.96)',
+        italics_text_color: 'rgba(154, 146, 178, 1)',
+        quote_text_color: 'rgba(166, 158, 212, 1)',
+        underline_text_color: 'rgba(149, 138, 197, 1)'
+      }
+    ];
+
+    /* 新版主题菜单逻辑：顶部两栏外观风格 + 7套重点色（底色实时读取 #chat 面板颜色） */
+    const THEME_PRESETS = [
+      {
+        id: 'retro',
+        name: '复古羊皮',
+        swatch: '#8c6e54',
+        accent: '#8c6e54',
+        inkDay: '#8c6e54',
+        onDay: '#ffffff',
+        accentNight: '#b48a5c',
+        inkNight: '#c89e70',
+        onNight: '#ffffff'
+      },
+      {
+        id: 'dark',
+        name: '极夜深空',
+        swatch: '#8479b8',
+        accent: '#8479b8',
+        inkDay: '#7468aa',
+        onDay: '#ffffff',
+        accentNight: '#958ac5',
+        inkNight: '#aca2da',
+        onNight: '#ffffff'
+      },
+      {
+        id: 'minimal-black',
+        name: '极简玄黑',
+        swatch: '#111111',
+        accent: '#111111',
+        inkDay: '#111111',
+        onDay: '#f3f2ef',
+        accentNight: '#121213',
+        inkNight: '#cfcfd4',
+        onNight: '#cdcdcd',
+        borderInnerNight: 'rgba(255, 255, 255, 0.16)'
+      },
+      {
+        id: 'matcha-green',
+        name: '奶油抹茶',
+        swatch: '#7b9e63',
+        accent: '#7b9e63',
+        inkDay: '#63864b',
+        onDay: '#ffffff',
+        accentNight: '#8caf73',
+        inkNight: '#9bc082',
+        onNight: '#172212'
+      },
+      {
+        id: 'mint-cyan',
+        name: '薄荷青岚',
+        swatch: '#7edacb',
+        accent: '#78d5c4',
+        inkDay: '#1d8674',
+        onDay: '#112924',
+        accentNight: '#80dccb',
+        inkNight: '#80dccb',
+        onNight: '#112622'
+      },
+      {
+        id: 'sakura-pink',
+        name: '浅樱粉雾',
+        swatch: '#ffc4d6',
+        accent: '#f7b8cc',
+        inkDay: '#b4486d',
+        onDay: '#381b25',
+        accentNight: '#ffc4d6',
+        inkNight: '#ffc4d6',
+        onNight: '#2b161d'
+      },
+      {
+        id: 'nailong-yellow',
+        name: '奶龙配色',
+        swatch: '#e8bc40',
+        accent: '#e8bc40',
+        inkDay: '#a67b10',
+        onDay: '#33280d',
+        accentNight: '#ebc14b',
+        inkNight: '#f0cb5c',
+        onNight: '#281f09'
+      }
+    ];
+
+    let currentHostThemeId = 'cupertino-light';
+    let pluginModeOverride = null; // null(跟随#chat) | 'night'(独立Cupertino深色chat底色) | 'day'(独立Cupertino浅色chat底色)
+    let currentLayoutStyle = 'borderless'; // 'borderless' (通透无框) | 'framed' (窄边双层)
+    let currentThemeId = 'dark';
+    let activeThemeTrigger = null;
+    let activeDemoTrigger = null;
+
+    const INDEPENDENT_DARK_THEME = {
+      chatColor: 'rgba(30, 30, 30, 1)',
+      panelColor: 'rgba(38, 38, 38, 1)',
+      textColor: 'rgba(205, 205, 205, 1)',
+      emColor: 'rgba(150, 150, 158, 1)',
+      isDark: true
+    };
+    const INDEPENDENT_LIGHT_THEME = {
+      chatColor: 'rgba(247, 243, 234, 1)',
+      panelColor: 'rgba(242, 237, 226, 1)',
+      textColor: 'rgba(59, 58, 55, 0.96)',
+      emColor: 'rgba(140, 134, 124, 1)',
+      isDark: false
+    };
+
+    function hexToRgba(hex, alpha) {
+      const h = hex.replace('#', '');
+      const r = parseInt(h.slice(0, 2), 16);
+      const g = parseInt(h.slice(2, 4), 16);
+      const b = parseInt(h.slice(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function parseCssColor(colorStr) {
+      if (!colorStr) return null;
+      const s = colorStr.trim();
+      const rgbMatch = s.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*[,/]\s*([\d.]+))?\s*\)$/i);
+      if (rgbMatch) {
+        return {
+          r: Math.round(Number(rgbMatch[1])),
+          g: Math.round(Number(rgbMatch[2])),
+          b: Math.round(Number(rgbMatch[3])),
+          a: rgbMatch[4] !== undefined ? Number(rgbMatch[4]) : 1
+        };
+      }
+      if (s.startsWith('#')) {
+        const h = s.slice(1);
+        if (h.length === 3) {
+          return {
+            r: parseInt(h[0] + h[0], 16),
+            g: parseInt(h[1] + h[1], 16),
+            b: parseInt(h[2] + h[2], 16),
+            a: 1
+          };
+        }
+        if (h.length >= 6) {
+          return {
+            r: parseInt(h.slice(0, 2), 16),
+            g: parseInt(h.slice(2, 4), 16),
+            b: parseInt(h.slice(4, 6), 16),
+            a: 1
+          };
+        }
+      }
+      return null;
+    }
+
+    function isDarkCssColor(colorStr) {
+      const c = parseCssColor(colorStr);
+      if (!c) return false;
+      const bgFallback = 30;
+      const r = c.r * c.a + bgFallback * (1 - c.a);
+      const g = c.g * c.a + bgFallback * (1 - c.a);
+      const b = c.b * c.a + bgFallback * (1 - c.a);
+      const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+      return luminance < 0.5;
+    }
+
+    function readResolvedHostTheme() {
+      const rootStyle = getComputedStyle(document.documentElement);
+      const chatEl = document.getElementById('chat');
+      const chatBgComputed = chatEl ? getComputedStyle(chatEl).backgroundColor : '';
+      const smartChat = rootStyle.getPropertyValue('--SmartThemeChatTintColor').trim();
+      const smartBlur = rootStyle.getPropertyValue('--SmartThemeBlurTintColor').trim();
+      const smartText = rootStyle.getPropertyValue('--SmartThemeBodyColor').trim();
+      const smartEm = rootStyle.getPropertyValue('--SmartThemeEmColor').trim();
+
+      const chatParsed = parseCssColor(smartChat) || parseCssColor(chatBgComputed);
+      const resolvedChatColor = (chatParsed && chatParsed.a > 0.05)
+        ? (smartChat || chatBgComputed)
+        : (chatBgComputed || '#f7f3ea');
+
+      const blurParsed = parseCssColor(smartBlur);
+      const resolvedPanelColor = (blurParsed && blurParsed.a >= 0.45)
+        ? smartBlur
+        : 'color-mix(in srgb, var(--acu-chat-bg) 94%, var(--acu-text) 6%)';
+
+      const isDarkHost = isDarkCssColor(resolvedChatColor);
+      return {
+        chatColor: resolvedChatColor,
+        panelColor: resolvedPanelColor,
+        textColor: smartText || (isDarkHost ? '#cdcdcd' : 'rgba(59, 58, 55, 0.96)'),
+        emColor: smartEm || 'color-mix(in srgb, var(--acu-text) 62%, transparent)',
+        isDarkHost
+      };
+    }
+
+    function getPluginEffectiveTheme() {
+      const host = readResolvedHostTheme();
+      if (pluginModeOverride === 'night') {
+        return { ...INDEPENDENT_DARK_THEME, host, isOverride: true };
+      }
+      if (pluginModeOverride === 'day') {
+        return { ...INDEPENDENT_LIGHT_THEME, host, isOverride: true };
+      }
+      return {
+        chatColor: host.chatColor,
+        panelColor: host.panelColor,
+        textColor: host.textColor,
+        emColor: host.emColor,
+        isDark: host.isDarkHost,
+        host,
+        isOverride: false
+      };
+    }
+
+    function syncPluginScopesTheme() {
+      const effective = getPluginEffectiveTheme();
+      const scopes = document.querySelectorAll('.acu-plugin-scope');
+      scopes.forEach(scope => {
+        scope.classList.toggle('acu-night-override', pluginModeOverride === 'night');
+        scope.classList.toggle('acu-day-override', pluginModeOverride === 'day');
+        scope.style.setProperty('--acu-chat-bg', effective.chatColor);
+        scope.style.setProperty('--acu-panel-bg', effective.panelColor);
+        scope.style.setProperty('--acu-text', effective.textColor);
+        scope.style.setProperty('--acu-muted', effective.emColor);
+        scope.style.setProperty('--acu-green-soft', effective.isDark ? 'rgba(52, 199, 89, 0.16)' : 'rgba(46, 160, 78, 0.14)');
+        scope.style.setProperty('--acu-red-soft', effective.isDark ? 'rgba(255, 69, 58, 0.16)' : 'rgba(255, 59, 48, 0.10)');
+      });
+
+      const modeTextEl = document.getElementById('mode-text');
+      if (modeTextEl) {
+        if (pluginModeOverride === 'night') {
+          modeTextEl.textContent = '表格：独立夜间模式（#chat 未被修改）';
+        } else if (pluginModeOverride === 'day') {
+          modeTextEl.textContent = '表格：独立日间模式（#chat 未被修改）';
+        } else {
+          modeTextEl.textContent = `表格日/夜：跟随 #chat（当前${effective.isDark ? '深色' : '浅色'}）`;
+        }
+      }
+
+      const readoutEl = document.getElementById('token-readout');
+      if (readoutEl) {
+        const modeLabel = pluginModeOverride === 'night'
+          ? '表格独立夜间（Cupertino 深色 chat 底色）'
+          : (pluginModeOverride === 'day' ? '表格独立日间（Cupertino 浅色 chat 底色）' : '跟随宿主 #chat');
+        readoutEl.innerHTML = `
+          <span>宿主 <code>#chat</code>：</span>
+          <span class="token-chip"><span class="token-swatch" style="background:${effective.host.chatColor};"></span>${effective.host.chatColor}</span>
+          <span>表格当前底色：</span>
+          <span class="token-chip"><span class="token-swatch" style="background:${effective.chatColor};"></span>${effective.chatColor}</span>
+          <span class="token-chip">状态：${modeLabel}</span>
+        `;
+      }
+      return effective;
+    }
+
+    function applyHostPreset(presetId) {
+      const preset = HOST_THEME_PRESETS.find(p => p.id === presetId) || HOST_THEME_PRESETS[0];
+      currentHostThemeId = preset.id;
+      pluginModeOverride = null; // 切换酒馆宿主主题时默认重置为跟随 #chat
+      const rootEl = document.documentElement;
+      rootEl.style.setProperty('--SmartThemeChatTintColor', preset.chat_tint_color);
+      rootEl.style.setProperty('--SmartThemeBlurTintColor', preset.blur_tint_color);
+      rootEl.style.setProperty('--SmartThemeBodyColor', preset.main_text_color);
+      rootEl.style.setProperty('--SmartThemeEmColor', preset.italics_text_color);
+      rootEl.style.setProperty('--SmartThemeQuoteColor', preset.quote_text_color);
+      rootEl.style.setProperty('--SmartThemeUnderlineColor', preset.underline_text_color);
+
+      syncPluginScopesTheme();
+      applyThemeAccent();
+      renderHostPresetButtons();
+      renderThemeMenus();
+    }
+
+    function renderHostPresetButtons() {
+      const container = document.getElementById('host-preset-pills');
+      if (!container) return;
+      container.innerHTML = HOST_THEME_PRESETS.map(p => `
+        <button type="button" class="host-preset-btn ${p.id === currentHostThemeId ? 'active' : ''}" onclick="applyHostPreset('${p.id}')">
+          <span class="host-swatch-dot" style="background:${p.chat_tint_color};"></span>
+          <span>${p.name}</span>
+        </button>
+      `).join('');
+    }
+
+    function applyThemeAccent() {
+      const { isDark } = getPluginEffectiveTheme();
+      const preset = THEME_PRESETS.find(t => t.id === currentThemeId) || THEME_PRESETS[1];
+      const accent = isDark ? preset.accentNight : preset.accent;
+      const accentInk = isDark ? preset.inkNight : preset.inkDay;
+      const onAccent = isDark ? preset.onNight : preset.onDay;
+      const softBase = preset.id === 'minimal-black' && isDark ? '#ffffff' : accentInk;
+      const sliderFill = preset.id === 'minimal-black' && isDark ? accentInk : accent;
+      const borderInner = isDark ? (preset.borderInnerNight || 'transparent') : 'transparent';
+
+      document.querySelectorAll('.acu-plugin-scope').forEach(scope => {
+        scope.style.setProperty('--acu-accent', accent);
+        scope.style.setProperty('--acu-accent-ink', accentInk);
+        scope.style.setProperty('--acu-slider-fill', sliderFill);
+        scope.style.setProperty('--acu-on-accent', onAccent);
+        scope.style.setProperty('--acu-accent-border-inner', borderInner);
+        scope.style.setProperty('--acu-accent-soft', hexToRgba(softBase, isDark ? 0.16 : 0.15));
+        scope.style.setProperty('--acu-accent-border', hexToRgba(softBase, isDark ? 0.38 : 0.36));
+      });
+    }
+
+    function renderDiagonalSwatchSvg(baseColor, accentColor, ringColor) {
+      return `
+        <svg class="theme-swatch-svg" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="10.5" fill="${baseColor}" stroke="${ringColor}" stroke-width="0.9"></circle>
+          <path d="M 19.42 4.58 A 10.5 10.5 0 0 1 4.58 19.42 Z" fill="${accentColor}"></path>
+        </svg>
+      `;
+    }
+
+    function buildThemeMenuHTML() {
+      const { chatColor, isDark } = getPluginEffectiveTheme();
+      const ringColor = isDark ? 'rgba(255,255,255,0.22)' : 'rgba(59,58,55,0.18)';
+      return `
+        <div class="theme-pop-label">界面风格</div>
+        <div class="layout-two-col">
+          <button type="button" class="layout-opt-btn ${currentLayoutStyle === 'borderless' ? 'active' : ''}" onclick="selectLayoutStyle('borderless', event)">通透无框</button>
+          <button type="button" class="layout-opt-btn ${currentLayoutStyle === 'framed' ? 'active' : ''}" onclick="selectLayoutStyle('framed', event)">窄边双层</button>
+        </div>
+        <div class="theme-pop-divider"></div>
+        <div class="theme-pop-label">主题</div>
+        <div class="theme-list">
+          ${THEME_PRESETS.map(t => {
+            const dotAccent = t.swatch || (isDark ? t.accentNight : t.accent);
+            return `
+              <button type="button" class="theme-row-btn ${currentThemeId === t.id ? 'active' : ''}" onclick="selectThemePreset('${t.id}', event)">
+                ${renderDiagonalSwatchSvg(chatColor, dotAccent, ringColor)}
+                <span>${t.name}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderThemeMenus() {
+      const html = buildThemeMenuHTML();
+      document.getElementById('static-theme-menu').innerHTML = html;
+      document.getElementById('floating-theme-menu').innerHTML = html;
+    }
+
+    function selectLayoutStyle(styleId, e) {
+      e?.stopPropagation();
+      currentLayoutStyle = styleId;
+      renderThemeMenus();
+    }
+
+    function selectThemePreset(themeId, e) {
+      e?.stopPropagation();
+      currentThemeId = themeId;
+      applyThemeAccent();
+      renderThemeMenus();
+    }
+
+    let activeSettingsTab = 'storage'; // 'storage' | 'table' | 'advanced'
+    let activeOrderEditMode = null; // null | 'tab' | 'row'
+    let previewFontSizes = { header: 12, tab: 12, data: 12 };
+
+    const floatingThemeEl = document.getElementById('floating-theme-menu');
+    const menuEl = document.getElementById('demo-menu');
+    const liveOverlayEl = document.getElementById('live-modal-overlay');
+    const liveShellEl = document.getElementById('live-modal-shell');
+    let lastCellText = '';
+
+    function closeAllPopups() {
+      menuEl.classList.remove('open');
+      floatingThemeEl.classList.remove('open');
+      activeThemeTrigger = null;
+      activeDemoTrigger = null;
+    }
+
+    function placeMenuNearButton(menuNode, triggerEl, e, menuWidth) {
+      const rect = triggerEl?.getBoundingClientRect?.();
+      const scrollX = window.scrollX || window.pageXOffset || 0;
+      const scrollY = window.scrollY || window.pageYOffset || 0;
+      const baseLeft = rect ? rect.left + scrollX : e.pageX;
+      const baseTop = rect ? rect.bottom + scrollY + 6 : e.pageY + 6;
+      const maxLeft = scrollX + document.documentElement.clientWidth - menuWidth - 10;
+      const clampedLeft = Math.max(scrollX + 10, Math.min(baseLeft, maxLeft));
+      menuNode.style.left = `${clampedLeft}px`;
+      menuNode.style.top = `${baseTop}px`;
+    }
+
+    function openThemePopover(e) {
+      e.stopPropagation();
+      const trigger = e.currentTarget;
+      const wasSameOpen = floatingThemeEl.classList.contains('open') && activeThemeTrigger === trigger;
+      closeAllPopups();
+      if (wasSameOpen) return;
+
+      renderThemeMenus();
+      floatingThemeEl.classList.add('open');
+      activeThemeTrigger = trigger;
+      placeMenuNearButton(floatingThemeEl, trigger, e, 248);
+    }
+
+    function getMenuItemsByType(type) {
+      return {
+        cell: [
+          ['编辑', 'edit', 'edit'],
+          ['编辑整行', 'edit-row', 'rowEdit'],
+          ['历史记录', 'history', 'history'],
+          ['在上方插入新行', 'insert-above', 'plus'],
+          ['在下方插入新行', 'insert', 'plus'],
+          ['发送至输入框', 'send-input', 'send'],
+          ['---'],
+          ['删除整行', 'delete', 'trash', 'danger'],
+          ['关闭菜单', 'close', 'close']
+        ],
+        cellPending: [
+          ['恢复整行', 'restore', 'restore'],
+          ['关闭菜单', 'close', 'close']
+        ],
+        order: [
+          [activeOrderEditMode === 'tab' ? '编辑标签顺序（开启中）' : '编辑标签顺序', 'tab-order', 'tabs'],
+          [activeOrderEditMode === 'row' ? '编辑行内容顺序（开启中）' : '编辑行内容顺序', 'row-order', 'rows'],
+          ['恢复数据库默认顺序', 'reset-order', 'restore'],
+          ['---'],
+          ['关闭菜单', 'close', 'close']
+        ],
+        refresh: [
+          ['刷新表格', 'refresh-now', 'refresh'],
+          ['快捷选项', 'shortcut', 'sliders'],
+          ['---'],
+          ['关闭菜单', 'close', 'close']
+        ]
+      }[type] || [];
+    }
+
+    function renderMenuItemsHTML(items, interactive = true) {
+      return items.map(([label, kind, iconKey, tone]) => {
+        if (label === '---') return '<div class="preview-menu-sep"></div>';
+        const ico = ICONS[iconKey] || '';
+        const cls = tone === 'danger' ? 'danger' : '';
+        const clickAttr = interactive ? ` onclick="handleDemoMenuAction('${kind}')"` : '';
+        return `<div class="preview-menu-item ${cls}"${clickAttr}>${ico}<span>${label}</span></div>`;
+      }).join('');
+    }
+
+    function openDemoMenu(e, type, cellText = '') {
+      e.stopPropagation();
+      const trigger = e.currentTarget;
+      const wasSameOpen = menuEl.classList.contains('open') && activeDemoTrigger === trigger;
+      closeAllPopups();
+      if (wasSameOpen) return;
+
+      lastCellText = cellText;
+      const isPending = trigger?.closest?.('tr.pending-deletion');
+      const resolvedType = type === 'cell' && isPending ? 'cellPending' : type;
+      menuEl.innerHTML = renderMenuItemsHTML(getMenuItemsByType(resolvedType), true);
+      menuEl.classList.add('open');
+      activeDemoTrigger = trigger;
+
+      if (type === 'cell') {
+        const scrollX = window.scrollX || window.pageXOffset || 0;
+        const scrollY = window.scrollY || window.pageYOffset || 0;
+        const x = Math.min(e.clientX + scrollX + 6, scrollX + document.documentElement.clientWidth - 186);
+        const y = e.clientY + scrollY + 6;
+        menuEl.style.left = `${x}px`;
+        menuEl.style.top = `${y}px`;
+      } else {
+        placeMenuNearButton(menuEl, trigger, e, 188);
+      }
+    }
+
+    function handleDemoMenuAction(kind) {
+      closeAllPopups();
+      if (kind === 'edit') return openCellEditModal(lastCellText);
+      if (kind === 'edit-row') return openRowEditModal();
+      if (kind === 'history') return openHistoryModal();
+      if (kind === 'insert-above') return pushToast('已在上方插入新行并保存到数据库', 'success');
+      if (kind === 'insert') return pushToast('已在下方插入新行并保存到数据库', 'success');
+      if (kind === 'send-input') return pushToast('已发送该选项至聊天输入框', 'info');
+      if (kind === 'delete') return pushToast('已标记整行为待删除，点击保存后提交', 'warning');
+      if (kind === 'restore') return pushToast('已取消该行待删除标记', 'info');
+      if (kind === 'tab-order') {
+        activeOrderEditMode = activeOrderEditMode === 'tab' ? null : 'tab';
+        renderLiveOrderBars();
+        return;
+      }
+      if (kind === 'row-order') {
+        activeOrderEditMode = activeOrderEditMode === 'row' ? null : 'row';
+        renderLiveOrderBars();
+        return;
+      }
+      if (kind === 'reset-order') return pushToast('已恢复数据库默认表格顺序', 'success');
+      if (kind === 'refresh-now') return pushToast('已从数据库重新同步表格数据', 'success');
+      if (kind === 'shortcut') return openShortcutModal();
+    }
+
+    function renderLiveOrderBars() {
+      let html = '';
+      if (activeOrderEditMode === 'tab') {
+        html = `
+          <div class="acu-order-bar">
+            <span class="acu-order-bar-info">${ICONS.tabs}<span>标签排序编辑中 · 拖拽下方标签调整顺序</span></span>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="acu-btn acu-btn-primary" style="height:26px; font-size:11.5px; padding:0 10px;" onclick="activeOrderEditMode=null; renderLiveOrderBars(); pushToast('已保存标签顺序','success')">保存顺序</button>
+              <button type="button" class="acu-btn" style="height:26px; font-size:11.5px; padding:0 10px;" onclick="activeOrderEditMode=null; renderLiveOrderBars()">取消</button>
+            </div>
+          </div>
+        `;
+      } else if (activeOrderEditMode === 'row') {
+        html = `
+          <div class="acu-order-bar">
+            <span class="acu-order-bar-info">${ICONS.rows}<span>行内容排序编辑中 · 拖拽行/列调整位置</span></span>
+            <button type="button" class="acu-btn acu-btn-primary" style="height:26px; font-size:11.5px; padding:0 10px;" onclick="activeOrderEditMode=null; renderLiveOrderBars(); pushToast('已退出行内容排序','info')">完成排序</button>
+          </div>
+        `;
+      }
+      document.getElementById('live-order-bar-a').innerHTML = html;
+      document.getElementById('live-order-bar-b').innerHTML = html;
+    }
+
+    function buildSettingsHTML(isModal = false) {
+      const closeAttr = isModal ? 'onclick="closeLiveModal()"' : '';
+      const tabActive = tab => activeSettingsTab === tab ? 'active' : '';
+      const directionTables = ['全局数据表', '主角信息', '重要角色表', '角色状态表', '背包物品表', '纪要表'];
+      return `
+        <div class="acu-modal-head">
+          <h3 class="acu-modal-title">${ICONS.cog}<span>ACU 设置</span></h3>
+          <button type="button" class="ico-only-btn" title="关闭" ${closeAttr}>${ICONS.close}</button>
+        </div>
+        <div class="acu-modal-body">
+          <div class="acu-seg-tabs">
+            <button type="button" class="acu-seg-tab ${tabActive('storage')}" onclick="switchSettingsTab('storage')">${ICONS.database}<span>存储管理</span></button>
+            <button type="button" class="acu-seg-tab ${tabActive('table')}" onclick="switchSettingsTab('table')">${ICONS.table}<span>表格设置</span></button>
+            <button type="button" class="acu-seg-tab ${tabActive('advanced')}" onclick="switchSettingsTab('advanced')">${ICONS.sliders}<span>高级选项</span></button>
+          </div>
+
+          <div class="acu-tab-panel ${tabActive('storage')}">
+            <div class="acu-panel-section">
+              <div class="acu-section-caption">
+                <span>浏览器本地存储使用</span>
+                <span class="acu-size-pill">35.5%</span>
+              </div>
+              <div class="acu-meter-track"><div class="acu-meter-fill" style="width: 35.5%;"></div></div>
+              <div class="acu-meter-stats">
+                <span>已使用 1.42 MB / 4.00 MB</span>
+                <span>可清理约 640 KB</span>
+              </div>
+            </div>
+
+            <div class="acu-callout warn">
+              ${ICONS.alert}
+              <span>重要：清理前请先确认当前数据库模板已完成备份，已保存的表格主题、昼夜与标签顺序默认受保护。</span>
+            </div>
+
+            <div class="acu-panel-section">
+              <div class="acu-section-caption"><span>可清理项目</span></div>
+              <div class="acu-check-list">
+                <label class="acu-check-row"><input type="checkbox" checked /><span>页面数据快照（Snapshots）</span><span class="acu-size-pill">312 KB</span></label>
+                <label class="acu-check-row"><input type="checkbox" checked /><span>单元格历史记录（History）</span><span class="acu-size-pill">184 KB</span></label>
+                <label class="acu-check-row"><input type="checkbox" /><span>表格滚动位置缓存</span><span class="acu-size-pill">24 KB</span></label>
+                <label class="acu-check-row"><input type="checkbox" /><span>表格分页页码记录</span><span class="acu-size-pill">18 KB</span></label>
+                <label class="acu-check-row"><input type="checkbox" checked /><span>表格更新脉冲标记</span><span class="acu-size-pill">102 KB</span></label>
+              </div>
+            </div>
+
+            <div class="acu-panel-section">
+              <div class="acu-section-caption"><span>受保护配置（不会在清理中删除）</span></div>
+              <div class="acu-check-list">
+                <div class="acu-check-row disabled"><input type="checkbox" checked disabled /><span>昼夜模式与 #chat 适配状态</span><span class="acu-size-pill protected">${ICONS.lock} 受保护</span></div>
+                <div class="acu-check-row disabled"><input type="checkbox" checked disabled /><span>外观风格与主题重点色配置</span><span class="acu-size-pill protected">${ICONS.lock} 受保护</span></div>
+                <div class="acu-check-row disabled"><input type="checkbox" checked disabled /><span>自定义标签与表格顺序</span><span class="acu-size-pill protected">${ICONS.lock} 受保护</span></div>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end;">
+              <button type="button" class="acu-btn" onclick="pushToast('已重新扫描本地存储：共占用 1.42 MB','info')">${ICONS.refresh}<span>重新分析存储</span></button>
+              <button type="button" class="acu-btn acu-btn-danger" onclick="openConfirmModal('cleanup')">${ICONS.trash}<span>立即清理选中的项目</span></button>
+            </div>
+          </div>
+
+          <div class="acu-tab-panel ${tabActive('table')}">
+            <div class="acu-panel-section">
+              <div class="acu-section-caption"><span>字体大小实时调节</span></div>
+              <div class="acu-slider-row">
+                <span>列名字体大小</span>
+                <input type="range" data-font-slider="header" min="10" max="24" step="1" value="${previewFontSizes.header}" style="--slider-pct:${((previewFontSizes.header - 10) / 14) * 100}%;" oninput="updateFontSizePreview('header', this.value, this)" />
+                <span class="acu-px-badge" data-font-badge="header">${previewFontSizes.header}px</span>
+              </div>
+              <div class="acu-slider-row">
+                <span>标签字体大小</span>
+                <input type="range" data-font-slider="tab" min="10" max="24" step="1" value="${previewFontSizes.tab}" style="--slider-pct:${((previewFontSizes.tab - 10) / 14) * 100}%;" oninput="updateFontSizePreview('tab', this.value, this)" />
+                <span class="acu-px-badge" data-font-badge="tab">${previewFontSizes.tab}px</span>
+              </div>
+              <div class="acu-slider-row">
+                <span>数据字体大小</span>
+                <input type="range" data-font-slider="data" min="10" max="24" step="1" value="${previewFontSizes.data}" style="--slider-pct:${((previewFontSizes.data - 10) / 14) * 100}%;" oninput="updateFontSizePreview('data', this.value, this)" />
+                <span class="acu-px-badge" data-font-badge="data">${previewFontSizes.data}px</span>
+              </div>
+            </div>
+
+            <div class="acu-panel-section">
+              <div class="acu-section-caption"><span>单表横向显示设置（按表单独切换）</span></div>
+              <div class="acu-check-list">
+                ${directionTables.map((name, idx) => `
+                  <label class="acu-check-row"><input type="checkbox" ${idx === 1 ? 'checked' : ''} /><span>${name}</span><span class="acu-size-pill">${idx === 1 ? '横向显示' : '常规纵向'}</span></label>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="acu-tab-panel ${tabActive('advanced')}">
+            <div class="acu-panel-section">
+              <div class="acu-section-caption"><span>运行策略</span></div>
+              <div class="acu-check-list">
+                <label class="acu-check-row"><input type="checkbox" checked /><span>自动清理冗余存储缓存</span></label>
+                <label class="acu-check-row"><input type="checkbox" checked /><span>保留页面数据快照用于回溯对比</span></label>
+              </div>
+            </div>
+
+            <div class="acu-panel-section">
+              <div class="acu-section-caption"><span>存储明细概览</span></div>
+              <div class="acu-check-list">
+                <div class="acu-check-row disabled"><span>关键用户配置（主题 / 顺序 / 方向）</span><span class="acu-size-pill">关键数据</span></div>
+                <div class="acu-check-row disabled"><span>历史记录与临时快照（可安全释放）</span><span class="acu-size-pill">640 KB</span></div>
+              </div>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end;">
+              <button type="button" class="acu-btn" onclick="openConfirmModal('reset')">${ICONS.restore}<span>重置为默认设置</span></button>
+              <button type="button" class="acu-btn acu-btn-danger-soft" onclick="openConfirmModal('cleanup')">${ICONS.trash}<span>清理所有非关键数据</span></button>
+            </div>
+          </div>
+        </div>
+        <div class="acu-modal-foot">
+          <span class="acu-status-text ok">设置已就绪（实时预览生效）</span>
+          <div class="acu-modal-foot-btns">
+            <button type="button" class="acu-btn" ${closeAttr}>取消</button>
+            <button type="button" class="acu-btn acu-btn-primary" onclick="${isModal ? 'closeLiveModal(); ' : ''}pushToast('已保存系统设置','success')">保存设置</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildShortcutHTML(isModal = false) {
+      const closeAttr = isModal ? 'onclick="closeLiveModal()"' : '';
+      return `
+        <div class="acu-modal-head">
+          <h3 class="acu-modal-title">${ICONS.sliders}<span>快捷选项</span></h3>
+          <button type="button" class="ico-only-btn" title="关闭" ${closeAttr}>${ICONS.close}</button>
+        </div>
+        <div class="acu-modal-body">
+          <div class="acu-callout">
+            ${ICONS.history}
+            <span>当前上下文总层数（仅 AI 楼层）：<strong>42</strong> 层</span>
+          </div>
+          <div class="acu-sc-grid">
+            <div class="acu-field-group">
+              <label class="acu-field-label"><span>AI读取上下文层数</span></label>
+              <input type="number" class="acu-num-input" min="0" value="10" />
+            </div>
+            <div class="acu-field-group">
+              <label class="acu-field-label"><span>每 N 层自动更新一次</span></label>
+              <input type="number" class="acu-num-input" min="1" value="1" />
+            </div>
+            <div class="acu-field-group">
+              <label class="acu-field-label"><span>每批次更新楼层数</span></label>
+              <input type="number" class="acu-num-input" min="1" value="3" />
+            </div>
+            <div class="acu-field-group">
+              <label class="acu-field-label"><span>保留 X 层楼不更新</span></label>
+              <input type="number" class="acu-num-input" min="0" value="0" />
+            </div>
+          </div>
+          <div class="acu-sc-btns">
+            <button type="button" class="acu-btn acu-btn-primary" onclick="${isModal ? 'closeLiveModal(); ' : ''}pushToast('已保存快捷填表配置','success')">保存配置</button>
+            <button type="button" class="acu-btn" onclick="${isModal ? 'closeLiveModal(); ' : ''}pushToast('已触发立即手动更新','info')">立即手动更新</button>
+          </div>
+          <button type="button" class="acu-btn acu-btn-accent-soft" style="width:100%;" onclick="${isModal ? 'closeLiveModal(); ' : ''}pushToast('打开数据库连接与可视化编辑器','info')">${ICONS.table}<span>打开可视化编辑器</span></button>
+        </div>
+      `;
+    }
+
+    function buildConfirmHTML(kind = 'cleanup', isModal = false) {
+      const closeAttr = isModal ? 'onclick="closeLiveModal()"' : '';
+      const isReset = kind === 'reset';
+      return `
+        <div class="acu-modal-head">
+          <h3 class="acu-modal-title">${ICONS.alert}<span>${isReset ? '确认重置默认设置' : '确认清理操作'}</span></h3>
+          <button type="button" class="ico-only-btn" title="关闭" ${closeAttr}>${ICONS.close}</button>
+        </div>
+        <div class="acu-modal-body">
+          <div class="acu-callout danger">
+            ${ICONS.alert}
+            <span>${isReset
+              ? '此操作将重置字号、横向表配置与自动清理开关为默认值，操作不可撤销。'
+              : '重要：请先确认数据库模板已备份。清理操作将永久删除以下本地缓存数据：'}</span>
+          </div>
+          ${isReset ? '' : `
+            <ul style="margin:0; padding-left:18px; font-size:12.5px; line-height:1.7; color:var(--acu-text);">
+              <li>页面数据快照（312 KB）</li>
+              <li>单元格历史记录（184 KB）</li>
+              <li>表格更新脉冲标记（102 KB）</li>
+            </ul>
+          `}
+        </div>
+        <div class="acu-modal-foot">
+          <div class="acu-modal-foot-btns">
+            <button type="button" class="acu-btn" ${closeAttr}>取消</button>
+            <button type="button" class="acu-btn acu-btn-danger" onclick="${isModal ? 'closeLiveModal(); ' : ''}pushToast('${isReset ? '已重置为默认设置' : '已完成选中缓存清理'}','success')">${isReset ? '确认重置' : '确定清理'}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildCellEditHTML(valueText, isModal = false) {
+      const closeAttr = isModal ? 'onclick="closeLiveModal()"' : '';
+      const escaped = String(valueText).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return `
+        <div class="acu-modal-head">
+          <h3 class="acu-modal-title">${ICONS.edit}<span>编辑单元格内容 - 重要角色表</span></h3>
+          <button type="button" class="ico-only-btn" title="关闭" ${closeAttr}>${ICONS.close}</button>
+        </div>
+        <div class="acu-modal-body">
+          <div class="acu-field-group">
+            <div class="acu-field-label"><span>列：当前位置</span><span>Ctrl+Enter 保存</span></div>
+            <textarea id="${isModal ? 'live-cell-textarea' : 'static-cell-textarea'}" class="acu-textarea auto-grow" rows="2" oninput="autoGrowTextarea(this)" placeholder="请输入内容...">${escaped}</textarea>
+          </div>
+        </div>
+        <div class="acu-modal-foot">
+          <span class="acu-status-text">修改后将高亮为绿色用户编辑态</span>
+          <div class="acu-modal-foot-btns">
+            <button type="button" class="acu-btn" ${closeAttr}>取消</button>
+            <button type="button" class="acu-btn acu-btn-primary" onclick="${isModal ? 'closeLiveModal(); ' : ''}pushToast('单元格内容已更新','success')">保存</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildRowEditHTML(isModal = false) {
+      const closeAttr = isModal ? 'onclick="closeLiveModal()"' : '';
+      const rowFields = [
+        ['角色名', '克莱恩·莫雷蒂'],
+        ['性别/年龄', '男/22'],
+        ['身份背景', '黑荆棘安保公司文职人员 / 廷根市值夜者小队见习成员'],
+        ['核心经历', '1. 原名周明瑞，穿越至第五纪廷根市成为霍伊大学历史系毕业生；2. 与妹妹梅丽莎同住水仙花街2号公寓，生活节俭；3. 因转运仪式于午夜登上灰雾之上。'],
+        ['近期事件摘要', '霍伊大学历史系毕业生，因转运仪式登上灰雾的穿越者。7月23日晨在休息室调制甜牛奶冰激凌；午后在树荫下获闻郁鸣指点阿兹克与巨人语少年解法；下午三点召开第五次塔罗例会，与正义、倒吊人交换情报并达成太阳圣水交易。'],
+        ['当前位置', '鲁恩王国/廷根市/北区/佐特兰街36号黑荆棘安保公司一层休息室']
+      ];
+      return `
+        <div class="acu-modal-head">
+          <h3 class="acu-modal-title">${ICONS.rowEdit}<span>编辑整行 - 重要角色表</span></h3>
+          <button type="button" class="ico-only-btn" title="关闭" ${closeAttr}>${ICONS.close}</button>
+        </div>
+        <div class="acu-modal-body">
+          <div class="acu-row-edit-scroll">
+            ${rowFields.map(([col, val]) => `
+              <div class="acu-field-group">
+                <label class="acu-field-label"><span>${col}</span></label>
+                <textarea class="acu-textarea auto-grow" rows="1" oninput="autoGrowTextarea(this)">${val}</textarea>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+        <div class="acu-modal-foot">
+          <div class="acu-modal-foot-btns">
+            <button type="button" class="acu-btn" ${closeAttr}>取消</button>
+            <button type="button" class="acu-btn acu-btn-primary" onclick="${isModal ? 'closeLiveModal(); ' : ''}pushToast('整行修改已保存','success')">保存整行</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function autoGrowTextarea(el) {
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = `${Math.max(el.scrollHeight, 38)}px`;
+    }
+
+    function autoGrowAllTextareas(root = document) {
+      root.querySelectorAll('.acu-textarea.auto-grow').forEach(autoGrowTextarea);
+    }
+
+    function buildHistoryHTML(isModal = false) {
+      const closeAttr = isModal ? 'onclick="closeLiveModal()"' : '';
+      const records = [
+        ['#1', '今天 12:34', '鲁恩王国/廷根市/北区/佐特兰街36号黑荆棘安保公司一层休息室'],
+        ['#2', '今天 11:50', '鲁恩王国/廷根市/水仙花街2号公寓（午夜转运仪式前）'],
+        ['#3', '昨天 22:18', '廷根市/霍伊大学历史系图书馆阅览室']
+      ];
+      return `
+        <div class="acu-modal-head">
+          <h3 class="acu-modal-title">${ICONS.history}<span>历史记录 - 重要角色表</span></h3>
+          <button type="button" class="ico-only-btn" title="关闭" ${closeAttr}>${ICONS.close}</button>
+        </div>
+        <div class="acu-modal-body">
+          <div class="acu-field-label"><span>共 3 条记录 · 最多保留 10 条</span><span>点击任意一条即可恢复该值</span></div>
+          <div class="acu-history-list">
+            ${records.map(([num, date, txt]) => `
+              <div class="acu-history-item" onclick="${isModal ? 'closeLiveModal(); ' : ''}pushToast('已恢复历史版本 ${num}','info')">
+                <div class="acu-history-item-head">
+                  <span class="acu-history-num">${num}</span>
+                  <span>${date}</span>
+                </div>
+                <div class="acu-history-body">${txt}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+        <div class="acu-modal-foot">
+          <div class="acu-modal-foot-btns">
+            <button type="button" class="acu-btn" ${closeAttr}>关闭</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function buildMiscShowcaseHTML() {
+      return `
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div>
+            <div class="acu-field-label" style="margin-bottom:6px;"><span>排序编辑控制条（标签排序 + 行排序常驻退出条）</span></div>
+            <div class="acu-order-bar" style="margin:0 0 8px;">
+              <span class="acu-order-bar-info">${ICONS.tabs}<span>标签排序编辑中</span></span>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="acu-btn acu-btn-primary" style="height:26px; font-size:11.5px; padding:0 10px;">保存顺序</button>
+                <button type="button" class="acu-btn" style="height:26px; font-size:11.5px; padding:0 10px;">取消</button>
+              </div>
+            </div>
+            <div class="acu-drag-tabs-demo" style="margin-bottom:8px;">
+              <span class="acu-drag-pill">${ICONS.grip}<span>全局数据表</span></span>
+              <span class="acu-drag-pill is-dragging">${ICONS.grip}<span>重要角色表（拖拽中）</span></span>
+              <span class="acu-drag-pill is-drop-target">${ICONS.grip}<span>角色状态表（落点）</span></span>
+            </div>
+            <div class="acu-order-bar" style="margin:0;">
+              <span class="acu-order-bar-info">${ICONS.rows}<span>行内容排序编辑中</span></span>
+              <button type="button" class="acu-btn acu-btn-primary" style="height:26px; font-size:11.5px; padding:0 10px;">完成排序</button>
+            </div>
+          </div>
+
+          <div>
+            <div class="acu-field-label" style="margin-bottom:6px;"><span>Toast 通知队列（4 种状态 · 消除动画闪烁）</span></div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <div class="acu-toast static-toast success"><span class="acu-toast-dot"></span><span>已保存至数据库</span></div>
+              <div class="acu-toast static-toast info"><span class="acu-toast-dot"></span><span>表格数据已刷新</span></div>
+              <div class="acu-toast static-toast warning"><span class="acu-toast-dot"></span><span>存在待删除示例行</span></div>
+              <div class="acu-toast static-toast error"><span class="acu-toast-dot"></span><span>数据库连接超时</span></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="acu-field-label" style="margin-bottom:6px;"><span>空状态提示与搜索匹配高亮（替换亮黄荧光背景）</span></div>
+            <div class="acu-empty-state">
+              ${ICONS.empty}
+              <div>暂无可显示数据，或未匹配到关键词 <mark class="acu-search-mark">灰雾之上</mark></div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStaticOtherUIs() {
+      document.getElementById('static-settings-slot').innerHTML = `<div class="acu-modal-card">${buildSettingsHTML(false)}</div>`;
+      document.getElementById('static-shortcut-slot').innerHTML = `<div class="acu-modal-card">${buildShortcutHTML(false)}</div>`;
+      document.getElementById('static-confirm-slot').innerHTML = `<div class="acu-modal-card">${buildConfirmHTML('cleanup', false)}</div>`;
+      document.getElementById('static-cell-edit-slot').innerHTML = `<div class="acu-modal-card">${buildCellEditHTML('鲁恩王国/廷根市/北区/佐特兰街36号黑荆棘安保公司一层休息室', false)}</div>`;
+      document.getElementById('static-row-edit-slot').innerHTML = `<div class="acu-modal-card">${buildRowEditHTML(false)}</div>`;
+      document.getElementById('static-history-slot').innerHTML = `<div class="acu-modal-card">${buildHistoryHTML(false)}</div>`;
+      document.getElementById('static-misc-slot').innerHTML = buildMiscShowcaseHTML();
+      document.getElementById('static-menus-slot').innerHTML = [
+        ['单元格菜单（常规）', 'cell'],
+        ['单元格菜单（待删除恢复）', 'cellPending'],
+        ['顺序编辑菜单', 'order'],
+        ['刷新与快捷菜单', 'refresh']
+      ].map(([title, type]) => `
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <span class="acu-field-label"><span>${title}</span></span>
+          <div class="preview-menu static-menu">${renderMenuItemsHTML(getMenuItemsByType(type), false)}</div>
+        </div>
+      `).join('');
+      requestAnimationFrame(() => autoGrowAllTextareas());
+    }
+
+    function switchSettingsTab(tabId) {
+      activeSettingsTab = tabId;
+      document.getElementById('static-settings-slot').innerHTML = `<div class="acu-modal-card">${buildSettingsHTML(false)}</div>`;
+      if (liveOverlayEl.classList.contains('open') && liveOverlayEl.dataset.modalKind === 'settings') {
+        liveShellEl.innerHTML = buildSettingsHTML(true);
+      }
+    }
+
+    function updateFontSizePreview(targetKey, val, sourceEl) {
+      const numVal = Number(val);
+      previewFontSizes[targetKey] = numVal;
+      const pct = `${((numVal - 10) / 14) * 100}%`;
+
+      if (targetKey === 'data') {
+        document.querySelectorAll('.acu-grid-table').forEach(tbl => { tbl.style.fontSize = `${numVal}px`; });
+      } else if (targetKey === 'header') {
+        document.querySelectorAll('.acu-grid-table thead th').forEach(th => { th.style.fontSize = `${numVal}px`; });
+      } else if (targetKey === 'tab') {
+        document.querySelectorAll('.ua-tab, .ub-tab').forEach(tb => { tb.style.fontSize = `${numVal}px`; });
+      }
+
+      document.querySelectorAll(`[data-font-badge="${targetKey}"]`).forEach(badge => {
+        badge.textContent = `${numVal}px`;
+      });
+      document.querySelectorAll(`[data-font-slider="${targetKey}"]`).forEach(slider => {
+        slider.style.setProperty('--slider-pct', pct);
+        if (slider !== sourceEl) slider.value = String(numVal);
+      });
+    }
+
+    function openLiveModal(kind, html, narrow = false) {
+      closeAllPopups();
+      liveOverlayEl.dataset.modalKind = kind;
+      liveShellEl.className = `acu-modal-card is-modal${narrow ? ' is-narrow' : ''}`;
+      liveShellEl.innerHTML = html;
+      liveOverlayEl.classList.add('open');
+      requestAnimationFrame(() => autoGrowAllTextareas(liveShellEl));
+    }
+    function closeLiveModal() {
+      liveOverlayEl.classList.remove('open');
+    }
+    function openSettingsModal() { openLiveModal('settings', buildSettingsHTML(true), false); }
+    function openShortcutModal() { openLiveModal('shortcut', buildShortcutHTML(true), true); }
+    function openConfirmModal(kind = 'cleanup') { openLiveModal('confirm', buildConfirmHTML(kind, true), true); }
+    function openCellEditModal(val = '') { openLiveModal('cell-edit', buildCellEditHTML(val, true), true); }
+    function openRowEditModal() { openLiveModal('row-edit', buildRowEditHTML(true), false); }
+    function openHistoryModal() { openLiveModal('history', buildHistoryHTML(true), false); }
+
+    function pushToast(message, type = 'info') {
+      const stack = document.getElementById('live-toast-stack');
+      const node = document.createElement('div');
+      node.className = `acu-toast ${type}`;
+      node.innerHTML = `<span class="acu-toast-dot"></span><span>${message}</span>`;
+      stack.appendChild(node);
+      setTimeout(() => {
+        node.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
+        node.style.opacity = '0';
+        node.style.transform = 'translateY(-6px)';
+        setTimeout(() => node.remove(), 260);
+      }, 2400);
+    }
+
+    function findScrollableInsideModal(startEl, boundaryEl) {
+      let cur = startEl;
+      while (cur && cur !== boundaryEl) {
+        if (cur.nodeType === 1) {
+          const st = getComputedStyle(cur);
+          if ((st.overflowY === 'auto' || st.overflowY === 'scroll') && cur.scrollHeight > cur.clientHeight + 1) {
+            return cur;
+          }
+        }
+        cur = cur.parentElement;
+      }
+      return null;
+    }
+
+    let modalTouchStartY = 0;
+    liveOverlayEl.addEventListener('touchstart', e => {
+      if (e.touches && e.touches.length) modalTouchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    liveOverlayEl.addEventListener('touchmove', e => {
+      if (!liveOverlayEl.classList.contains('open')) return;
+      const scrollBox = findScrollableInsideModal(e.target, liveOverlayEl);
+      if (!scrollBox) {
+        e.preventDefault();
+        return;
+      }
+      const curY = e.touches && e.touches.length ? e.touches[0].clientY : modalTouchStartY;
+      const deltaY = modalTouchStartY - curY;
+      const atTop = scrollBox.scrollTop <= 0;
+      const atBottom = scrollBox.scrollTop + scrollBox.clientHeight >= scrollBox.scrollHeight - 1;
+      if ((deltaY < 0 && atTop) || (deltaY > 0 && atBottom)) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    liveOverlayEl.addEventListener('wheel', e => {
+      if (!liveOverlayEl.classList.contains('open')) return;
+      const scrollBox = findScrollableInsideModal(e.target, liveOverlayEl);
+      if (!scrollBox) {
+        e.preventDefault();
+        return;
+      }
+      const deltaY = e.deltaY;
+      const atTop = scrollBox.scrollTop <= 0;
+      const atBottom = scrollBox.scrollTop + scrollBox.clientHeight >= scrollBox.scrollHeight - 1;
+      if ((deltaY < 0 && atTop) || (deltaY > 0 && atBottom)) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    document.addEventListener('click', () => closeAllPopups());
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeAllPopups();
+        closeLiveModal();
+      }
+    });
+
+    document.querySelectorAll('details').forEach(d => {
+      d.addEventListener('toggle', () => {
+        const hint = d.querySelector('.expand-hint');
+        if (hint) hint.textContent = d.open ? '点击收起' : '点击展开';
+      });
+    });
+
+    function togglePluginNightMode() {
+      const host = readResolvedHostTheme();
+      if (pluginModeOverride !== null) {
+        pluginModeOverride = null;
+      } else {
+        pluginModeOverride = host.isDarkHost ? 'day' : 'night';
+      }
+      syncPluginScopesTheme();
+      applyThemeAccent();
+      renderThemeMenus();
+    }
+
+    window.addEventListener('resize', () => autoGrowAllTextareas());
+    applyHostPreset(currentHostThemeId);
+    renderStaticOtherUIs();
+  </script>
+</body>
+</html>
