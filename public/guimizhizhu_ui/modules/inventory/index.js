@@ -6,7 +6,7 @@
   if (!contract || !service || !after) throw Error('物品栏界面依赖尚未加载');
   if (modules[KEY]) { contract.initializeGlobal(KEY, modules[KEY]); return; }
   const state = { panel: null, token: 0, disposed: false, busy: false, messageId: null,
-    loaded: null, batch: false, selected: new Map(), gift: null, itemPreview: null, focus: null, subscriptions: [], stale: false,
+    loaded: null, batch: false, selected: new Map(), gift: null, itemPreview: null, mergePreview: null, focus: null, subscriptions: [], stale: false,
     session: 0, pending: null, generating: false };
   const doc = () => after.getHost()?.document || document;
   const element = (tag, className = '', text) => {
@@ -29,7 +29,7 @@
   function close(force = false) {
     if (!force && state.pending && !doc().defaultView.confirm('关闭将放弃本次待保存结果；若已发出保存，请再次打开后核对实际楼层。确定关闭？')) return;
     state.token++; state.session++; state.pending = null; state.busy = false; state.panel?.setAttribute('data-open', 'false');
-    state.selected.clear(); state.batch = false; state.gift = null; state.itemPreview = null;
+    state.selected.clear(); state.batch = false; state.gift = null; state.itemPreview = null; state.mergePreview = null;
     if (state.focus?.isConnected) state.focus.focus(); state.focus = null;
   }
   function mount() {
@@ -149,6 +149,32 @@
       }
       if (!preview.changed) state.fieldset.append(element('p', '', '物品及属性已一致'));
       else if (!preview.reports.length) state.fieldset.append(element('p', '', '同步装备加成后的六维上限'));
+      return;
+    }
+    if (state.mergePreview) {
+      const preview = state.mergePreview;
+      toolbar.append(button('返回物品栏', 'fa-arrow-left', () => {
+        state.mergePreview = null;
+        state.status.textContent = '已取消 AI 合并整理';
+        render();
+      }));
+      const confirmMerge = button('确认合并写入', 'fa-check', () => void commitMergePreview());
+      confirmMerge.disabled = !editable || !preview.baseline?.editable;
+      toolbar.append(confirmMerge);
+      state.fieldset.append(toolbar);
+      state.fieldset.append(element('p', '', `共选中 ${preview.selections.length} 项 → 将精简为 ${preview.mergedItems.length} 项${preview.summary ? `（${preview.summary}）` : ''}`));
+      for (const item of preview.mergedItems) {
+        const section = element('details', 'crypt-lord-inventory__category');
+        section.open = true;
+        section.append(element('summary', '', `[${item.listKey}] ${item.itemKey}`));
+        fields(section, Object.entries(item.value || {}));
+        state.fieldset.append(section);
+      }
+      const removedSection = element('details', 'crypt-lord-inventory__category');
+      removedSection.open = false;
+      removedSection.append(element('summary', '', `将被移除/合并的原条目 · 共 ${preview.selections.length} 项（点击展开核对）`));
+      fields(removedSection, preview.selectedEntries.map(entry => [`[${entry.listKey}] ${entry.itemKey}`, entry.value?.描述 || entry.value?.类型 || '']));
+      state.fieldset.append(removedSection);
       return;
     }
     if (state.gift) {
@@ -318,7 +344,7 @@
       !doc().defaultView.confirm('放弃所选物品、校验草稿和待保存结果并重新读取？保存状态不明时将读取实际楼层。')) return;
     state.session++; state.pending = null;
     return operate(async guard => {
-      state.loaded = null; state.stale = false; state.selected.clear(); state.batch = false; state.gift = null; state.itemPreview = null; render();
+      state.loaded = null; state.stale = false; state.selected.clear(); state.batch = false; state.gift = null; state.itemPreview = null; state.mergePreview = null; render();
       const loaded = await service.load(state.messageId, guard);
       if (!guard()) return;
       state.loaded = loaded;
@@ -433,31 +459,39 @@
         parseResponse: raw => parseAiMergeResponse(raw, selectedEntries),
       });
       if (!guard()) return;
-      const previewList = result.mergedItems.slice(0, 12).map(item => `· [${item.listKey}] ${item.itemKey}`).join('\n');
-      const more = result.mergedItems.length > 12 ? `\n…等共 ${result.mergedItems.length} 项` : '';
-      const confirmMsg = [
-        `AI 合并整理建议：将选中的 ${selections.length} 项精简为 ${result.mergedItems.length} 项`,
-        result.summary ? `整理说明：${result.summary}` : '',
-        `合并后保留条目：\n${previewList}${more}`,
-        '确认写入当前楼层变量吗？',
-      ].filter(Boolean).join('\n\n');
-      if (!doc().defaultView.confirm(confirmMsg)) {
-        state.status.textContent = '已取消 AI 合并整理';
-        return;
-      }
-      const transaction = service.begin(baseline, { type: 'merge', selections, mergedItems: result.mergedItems }, sessionGuard());
+      state.mergePreview = {
+        baseline,
+        selections,
+        selectedEntries,
+        mergedItems: result.mergedItems,
+        summary: result.summary,
+      };
+      state.status.textContent = `AI 合并预览：${selections.length} 项 → ${result.mergedItems.length} 项 · 请检查后确认写入`;
+    });
+  }
+
+  async function commitMergePreview() {
+    const preview = state.mergePreview;
+    if (!preview || state.busy || state.pending || !preview.baseline?.editable || state.stale) return;
+    return operate(async guard => {
+      const transaction = service.begin(preview.baseline, {
+        type: 'merge',
+        selections: preview.selections,
+        mergedItems: preview.mergedItems,
+      }, sessionGuard());
       const finish = async (txResult, txGuard) => {
         state.pending = null;
+        state.mergePreview = null;
         state.loaded = txResult.loaded; state.selected.clear(); state.batch = false; state.gift = null;
         state.status.textContent = txResult.warning || `AI 合并整理完成：${txResult.removed} 项精简为 ${txResult.merged} 项`;
         try {
           modules['cryptLord.variableWorkbench']?.notifyUpdate?.({
-            messageId: baseline.floor.message_id, beforeData: baseline.floor.data, afterData: txResult.data, source: 'inventory-merge',
+            messageId: preview.baseline.floor.message_id, beforeData: preview.baseline.floor.data, afterData: txResult.data, source: 'inventory-merge',
           });
         } catch (error) { console.warn('物品已保存，变量面板通知失败', error); }
         for (const refresh of [
           () => modules['cryptLord.gameShell']?.refresh?.(),
-          () => modules['cryptLord.nativeFloorStatusBar']?.refresh?.(baseline.floor.message_id),
+          () => modules['cryptLord.nativeFloorStatusBar']?.refresh?.(preview.baseline.floor.message_id),
         ]) {
           try { await refresh(); } catch (error) { console.warn('物品已保存，面板刷新失败', error); }
           if (!txGuard()) return;
