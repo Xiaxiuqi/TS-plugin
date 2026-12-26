@@ -740,13 +740,13 @@
   font-weight: 600;
   color: var(--acu-text);
   background: var(--acu-elev);
-  border-right: 1px solid var(--acu-border) !important;
-  border-bottom: 1.5px solid var(--acu-border) !important;
-  box-shadow: inset -1px 0 0 var(--acu-border), inset 0 -1.5px 0 var(--acu-border);
+  border-right: none !important;
+  border-bottom: none !important;
+  box-shadow: inset -1px 0 0 var(--acu-hairline), inset 0 -1px 0 var(--acu-border);
 }
 
 .acu-table-container .data-table thead th:last-child {
-  box-shadow: inset 0 -1.5px 0 var(--acu-border);
+  box-shadow: inset 0 -1px 0 var(--acu-border);
 }
 
 .acu-table-container .data-table tbody td {
