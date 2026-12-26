@@ -61,25 +61,44 @@ function renderHorizontalDataTable(tableData, tableName, paginatedDisplayIndices
     return `<div class="acu-empty-state empty-message">${acuSvgIcon('empty', 'acu-svg-icon acu-empty-icon')}<span>暂无可显示列</span></div>`;
   }
 
-  let html = '<div class="data-table-wrapper acu-horizontal-table-wrapper"><table class="data-table acu-horizontal-data-table"><tbody>';
+  let html = '<div class="acu-card-grid">';
   if (paginatedDisplayIndices.length === 0) {
-    html += `<tr><td colspan="2" class="acu-no-match-cell">没有匹配的结果</td></tr>`;
+    html += '<div class="acu-no-match-cell">没有匹配的结果</div>';
   } else {
-    visibleHeaderEntries.forEach(({ header, index }) => {
-      html += `<tr><th scope="row" class="acu-horizontal-row-header">${escapeCellHtml(header)}</th>`;
-      paginatedDisplayIndices.forEach(displayIndex => {
-        const originalIndex = getOriginalRowIndex(tableName, displayIndex, state.rowPositionMapping);
-        const row = tableData.rows[originalIndex] || [];
-        const deleteKey = `${tableName}-row-${originalIndex}`;
-        const pendingClass = state.pendingDeletes.has(deleteKey) ? 'pending-deletion-cell' : '';
-        const cellClass = `acu-horizontal-data-cell ${pendingClass}`.trim();
-        const dragAttrs = ` data-display-index="${displayIndex}" data-original-index="${originalIndex}"`;
-        html += generateEditableCellHTML(tableData, tableName, originalIndex, index, row[index], cellClass, dragAttrs);
+    const escapedTableKey = escapeCellHtml(tableData.key);
+    const escapedTableName = escapeCellHtml(tableName);
+    const draggableAttr = state.flags.isEditingRowOrder ? ' draggable="true"' : '';
+
+    paginatedDisplayIndices.forEach(displayIndex => {
+      const originalIndex = getOriginalRowIndex(tableName, displayIndex, state.rowPositionMapping);
+      const row = tableData.rows[originalIndex] || [];
+      const deleteKey = `${tableName}-row-${originalIndex}`;
+      const isPendingDelete = state.pendingDeletes.has(deleteKey);
+      const cardClass = isPendingDelete ? 'acu-record-card pending-deletion' : 'acu-record-card';
+
+      html += `<div class="${cardClass}" data-row="${originalIndex}" data-display-index="${displayIndex}" data-original-index="${originalIndex}"${draggableAttr}>`;
+      visibleHeaderEntries.forEach(({ header, index }) => {
+        const formattedContent = highlightSearchMatches(row[index] || '', state.search.currentSearchTerm);
+        let highlightClass = '';
+        if (isCellUserEdited(tableName, originalIndex, index, state.currentUserEditMap))
+          highlightClass = 'acu-highlight-user-edit';
+        else if (isCellDBUpdated(tableName, originalIndex, index, state.currentDiffMap))
+          highlightClass = 'acu-highlight-changed';
+
+        const valClass = isPendingDelete
+          ? 'acu-record-val acu-editable-cell pending-deletion-cell'
+          : `acu-record-val acu-editable-cell ${highlightClass}`.trim();
+        const escapedColumnName = escapeCellHtml(header);
+
+        html += '<div class="acu-record-row">';
+        html += `<div class="acu-record-key">${escapedColumnName}</div>`;
+        html += `<div class="${valClass}" data-table-key="${escapedTableKey}" data-table-name="${escapedTableName}" data-row="${originalIndex}" data-col="${index}" data-col-name="${escapedColumnName}" data-display-index="${displayIndex}" data-original-index="${originalIndex}">${formattedContent}</div>`;
+        html += '</div>';
       });
-      html += '</tr>';
+      html += '</div>';
     });
   }
-  html += '</tbody></table></div>';
+  html += '</div>';
   return html;
 }
 
@@ -347,7 +366,7 @@ export function bindTableEvents(deps = {}) {
   $('#acu-refresh-btn-main')
     .off('click.acu')
     .on('click.acu', e => deps.showRefreshMenu?.(e));
-  $('.acu-editable-cell')
+  $('.acu-editable-cell, .acu-record-val')
     .off('click.acu')
     .on('click.acu', function (e) {
       deps.showCellMenu?.(e, this);

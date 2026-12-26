@@ -231,11 +231,146 @@ function bindHorizontalColumnDragEvents($section, tableName, deps = {}) {
   });
 }
 
+function clearCardGridDragState($section) {
+  $section
+    .find('.acu-record-card')
+    .removeClass('dragging drag-over-before drag-over-after')
+    .removeAttr('draggable')
+    .off('dragstart.acu dragend.acu dragover.acu dragenter.acu dragleave.acu drop.acu');
+  $section.find('.acu-card-grid').removeClass('is-sorting-rows');
+}
+
+function clearCardGridDropClasses($section) {
+  $section
+    .find('.acu-record-card.drag-over-before, .acu-record-card.drag-over-after')
+    .removeClass('drag-over-before drag-over-after');
+}
+
+function bindCardGridDragEvents($section, tableName, deps = {}) {
+  const { $ } = deps.core || getCore();
+  const flags = deps.flags || state.flags;
+  const drag = deps.drag || state.drag;
+  const $cards = $section.find('.acu-record-card');
+
+  if (!flags.isEditingRowOrder || !$cards.length) {
+    clearCardGridDragState($section);
+    return;
+  }
+
+  $section.find('.acu-card-grid').addClass('is-sorting-rows');
+  $cards
+    .attr('draggable', 'true')
+    .removeClass('dragging drag-over-before drag-over-after')
+    .off('dragstart.acu dragend.acu dragover.acu dragenter.acu dragleave.acu drop.acu');
+
+  $cards.on('dragstart.acu', function (e) {
+    if (!flags.isEditingRowOrder) return;
+    const displayIndex = parseInt($(this).attr('data-display-index'), 10);
+    if (Number.isNaN(displayIndex)) return;
+    drag.isDragging = true;
+    drag.dragStartIndex = displayIndex;
+    $(this).addClass('dragging');
+    if (e.originalEvent?.dataTransfer) {
+      e.originalEvent.dataTransfer.effectAllowed = 'move';
+      e.originalEvent.dataTransfer.setData('text/plain', displayIndex.toString());
+    }
+  });
+
+  $cards.on('dragend.acu', function () {
+    drag.isDragging = false;
+    drag.dragStartIndex = -1;
+    drag.dragEndIndex = -1;
+    drag.dragInsertIndex = -1;
+    $section.find('.acu-record-card.dragging').removeClass('dragging');
+    clearCardGridDropClasses($section);
+  });
+
+  $cards.on('dragover.acu', function (e) {
+    if (!drag.isDragging || !flags.isEditingRowOrder) return;
+    e.preventDefault();
+    if (e.originalEvent?.dataTransfer) e.originalEvent.dataTransfer.dropEffect = 'move';
+
+    const $this = $(this);
+    const currentIndex = parseInt($this.attr('data-display-index'), 10);
+    if (Number.isNaN(currentIndex)) return;
+
+    const rect = this.getBoundingClientRect();
+    const pointerX = e.originalEvent?.clientX ?? rect.left;
+    const insertAfterCurrentCard = pointerX > rect.left + rect.width / 2;
+    const nextInsertIndex = currentIndex + (insertAfterCurrentCard ? 1 : 0);
+
+    if (currentIndex !== drag.dragEndIndex || nextInsertIndex !== drag.dragInsertIndex) {
+      clearCardGridDropClasses($section);
+      $this.addClass(insertAfterCurrentCard ? 'drag-over-after' : 'drag-over-before');
+      drag.dragEndIndex = currentIndex;
+      drag.dragInsertIndex = nextInsertIndex;
+    }
+  });
+
+  $cards.on('dragenter.acu', e => e.preventDefault());
+  $cards.on('dragleave.acu', function (e) {
+    const relatedCard = $(e.relatedTarget).closest('.acu-record-card')[0];
+    if (relatedCard !== this) {
+      $(this).removeClass('drag-over-before drag-over-after');
+    }
+  });
+
+  $cards.on('drop.acu', function (e) {
+    if (!flags.isEditingRowOrder) return;
+    e.preventDefault();
+
+    let dropIndex = drag.dragInsertIndex;
+    const $highlightedCard = $section
+      .find('.acu-record-card.drag-over-before, .acu-record-card.drag-over-after')
+      .first();
+    if ($highlightedCard.length) {
+      const highlightedIndex = parseInt($highlightedCard.attr('data-display-index'), 10);
+      if (!Number.isNaN(highlightedIndex)) {
+        dropIndex = highlightedIndex + ($highlightedCard.hasClass('drag-over-after') ? 1 : 0);
+      }
+    }
+
+    if (dropIndex < 0 || Number.isNaN(dropIndex)) {
+      const currentIndex = parseInt($(this).attr('data-display-index'), 10);
+      if (Number.isNaN(currentIndex)) return;
+      const rect = this.getBoundingClientRect();
+      const pointerX = e.originalEvent?.clientX ?? rect.left;
+      dropIndex = currentIndex + (pointerX > rect.left + rect.width / 2 ? 1 : 0);
+    }
+
+    if (drag.dragStartIndex !== -1) {
+      const moved = moveRow(
+        tableName,
+        drag.dragStartIndex,
+        dropIndex,
+        deps.rowPositionMapping || state.rowPositionMapping,
+      );
+      if (!moved) {
+        clearCardGridDropClasses($section);
+        return;
+      }
+
+      refreshTableSectionAfterRowMove($section, tableName, deps);
+      deps.showNotification?.('行顺序已调整', 'success');
+    }
+    clearCardGridDropClasses($section);
+  });
+}
+
 export function bindRowDragEvents($section, tableName, deps = {}) {
   const { $ } = deps.core || getCore();
   const flags = deps.flags || state.flags;
   const drag = deps.drag || state.drag;
   const $rows = $section.find('.data-table tbody tr');
+
+  if ($section.find('.acu-card-grid').length) {
+    $rows
+      .removeAttr('draggable')
+      .removeClass('dragging drag-over-before drag-over-after')
+      .off('dragstart.acu dragend.acu dragover.acu dragenter.acu dragleave.acu drop.acu');
+    bindCardGridDragEvents($section, tableName, deps);
+    return;
+  }
 
   if ($section.find('.acu-horizontal-data-table').length) {
     $rows

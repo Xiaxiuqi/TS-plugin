@@ -107,7 +107,7 @@ export function bootstrapAcuVisualizerTest() {
 
   const bindCellEventsForSection = ($section, tableName) => {
     $section
-      .find('.acu-editable-cell')
+      .find('.acu-editable-cell, .acu-record-val')
       .off('click.acu')
       .on('click.acu', function (e) {
         showCellMenu(e, this, deps);

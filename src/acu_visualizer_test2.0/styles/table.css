@@ -864,6 +864,118 @@
   background: var(--acu-accent-soft);
 }
 
+.acu-table-container .acu-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+  padding: 10px;
+  align-items: stretch;
+}
+
+.acu-table-container .acu-card-grid .acu-no-match-cell {
+  grid-column: 1 / -1;
+}
+
+.acu-table-container .acu-record-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--acu-panel-bg);
+  border: 1px solid var(--acu-border);
+  border-radius: 10px;
+  overflow: hidden;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.acu-table-container .acu-record-card:hover {
+  border-color: var(--acu-accent-border);
+}
+
+.acu-table-container .acu-record-row {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: stretch;
+  border-bottom: 1px solid var(--acu-hairline);
+}
+
+.acu-table-container .acu-record-row:last-child {
+  border-bottom: none;
+}
+
+.acu-table-container .acu-record-key {
+  flex: 0 0 84px;
+  width: 84px;
+  padding: 7px 8px;
+  background: var(--acu-elev);
+  border-right: 1px solid var(--acu-border);
+  color: var(--acu-muted);
+  font-size: var(--acu-column-header-font-size, 11.5px);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.acu-table-container .acu-record-val {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 7px 9px;
+  color: var(--acu-text);
+  font-size: var(--acu-table-data-font-size, 12px);
+  line-height: 1.45;
+  background-color: transparent;
+  cursor: pointer;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  transition: background-color 0.12s ease;
+}
+
+.acu-table-container .acu-record-val:hover {
+  background-image: linear-gradient(var(--acu-hover), var(--acu-hover));
+}
+
+.acu-table-container .acu-record-val.acu-highlight-user-edit,
+.acu-table-container .acu-record-val.acu-highlight-user-edit:hover {
+  background-color: var(--acu-green-soft) !important;
+}
+
+.acu-table-container .acu-record-val.acu-highlight-changed,
+.acu-table-container .acu-record-val.acu-highlight-changed:hover {
+  background-color: var(--acu-accent-soft) !important;
+}
+
+.acu-table-container .acu-record-card.pending-deletion .acu-record-val,
+.acu-table-container .acu-record-card.pending-deletion .acu-record-val:hover,
+.acu-table-container .acu-record-val.pending-deletion-cell,
+.acu-table-container .acu-record-val.pending-deletion-cell:hover {
+  background-color: var(--acu-red-soft) !important;
+  text-decoration: line-through;
+  opacity: 0.72;
+}
+
+.acu-table-container.editing-row-order .acu-record-card {
+  cursor: move;
+  user-select: none;
+}
+
+.acu-table-container .acu-record-card.dragging {
+  opacity: 0.55;
+  background: var(--acu-accent-soft);
+  cursor: grabbing;
+}
+
+.acu-table-container .acu-record-card.drag-over-before {
+  border-left: 2px solid var(--acu-accent-ink) !important;
+  box-shadow: inset 2px 0 0 var(--acu-accent-ink);
+  background: var(--acu-accent-soft);
+}
+
+.acu-table-container .acu-record-card.drag-over-after {
+  border-right: 2px solid var(--acu-accent-ink) !important;
+  box-shadow: inset -2px 0 0 var(--acu-accent-ink);
+  background: var(--acu-accent-soft);
+}
+
 /* 空状态与无匹配提示 */
 .acu-table-container .acu-empty-state {
   display: flex;

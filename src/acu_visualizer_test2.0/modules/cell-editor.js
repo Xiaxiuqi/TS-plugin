@@ -30,6 +30,13 @@ export function createEmptyRow(colCount) {
 
 function setRowPendingDeletionState($, cell, rowIndex, isPending) {
   const $cell = $(cell);
+  const $recordCard = $cell.closest('.acu-record-card');
+  if ($recordCard.length) {
+    $recordCard.toggleClass('pending-deletion', isPending);
+    $recordCard.find('.acu-record-val').toggleClass('pending-deletion-cell', isPending);
+    return;
+  }
+
   if ($cell.closest('.acu-horizontal-data-table').length) {
     const $table = $cell.closest('.acu-horizontal-data-table');
     const $rowCells = $table.find('.acu-horizontal-data-cell').filter(function () {
@@ -403,7 +410,7 @@ export async function handleCellAction(
           rowData[fieldColIndex] = newValue;
         });
 
-        const $row = $(cell).closest('tr');
+        const $row = $(cell).closest('.acu-record-card, tr');
         let saveSuccess = false;
         try {
           saveSuccess = await deps.saveDataToDatabase?.(rawData, {
@@ -421,7 +428,8 @@ export async function handleCellAction(
         if (saveSuccess) {
           removeWithEvents($editOverlay);
           deps.setCellEditing?.(false);
-          $row.find('.acu-editable-cell').each(function () {
+          const $rowCells = $row.find('.acu-editable-cell, .acu-record-val');
+          $rowCells.each(function () {
             const fieldColIndex = parseInt($(this).data('col'), 10);
             if (!newRowValues.has(fieldColIndex)) return;
             $(this).html(formatCellHtml(newRowValues.get(fieldColIndex)));
@@ -429,7 +437,7 @@ export async function handleCellAction(
           newRowValues.forEach((newValue, fieldColIndex) => {
             deps.currentUserEditMap?.add(`${tableName}-${rowIndex}-${fieldColIndex}`);
           });
-          $row.find('.acu-editable-cell').addClass('acu-highlight-user-edit');
+          $rowCells.addClass('acu-highlight-user-edit');
         } else {
           rowData.splice(0, rowData.length, ...originalRowData);
           isSubmitting = false;
