@@ -24,27 +24,33 @@ try {
     await header.press('Enter');
     assert.equal(await header.getAttribute('aria-expanded'), 'true');
     assert.equal(await page.locator('[mesid="2"] .judgment-details').first().getAttribute('aria-hidden'), 'false');
-    await page.locator('[mesid="2"] .crypt-lord-judgment-raw summary').first().click();
-    assert.match(await page.locator('[mesid="2"] .crypt-lord-judgment-raw pre').first().textContent(), /投骰结果: \[35\]/);
-    await page.getByRole('button', { name: '全部折叠', exact: true }).first().click();
+    await page.locator('[mesid="2"] .crypt-lord-judgment-raw-toggle').first().click();
+    assert.equal(await page.locator('[mesid="2"] .crypt-lord-judgment-raw').first().isVisible(), true);
+    assert.match(await page.locator('[mesid="2"] .crypt-lord-judgment-raw').first().textContent(), /投骰结果: \[35\]/);
+    await header.click();
     assert.equal(await header.getAttribute('aria-expanded'), 'false');
-    await page.getByRole('button', { name: '全部展开', exact: true }).first().click();
-    assert.equal(await page.locator('[mesid="2"] .judgment-block[data-collapsed="false"]').count(), 2);
+    await header.click();
+    assert.equal(await header.getAttribute('aria-expanded'), 'true');
     assert.equal(await page.evaluate(() => preview.api.beautifyElement(document.querySelector('[mesid="2"] .mes_text'))), false);
     assert.equal(await header.getAttribute('aria-expanded'), 'true');
-    await page.evaluate(() => document.getElementById('stream').firstChild.appendData('【判定结果: 勉力成功】'));
+    await page.evaluate(() => {
+      document.getElementById('stream').firstChild.appendData('【判定结果: 勉力成功】');
+      preview.emit('MESSAGE_UPDATED');
+    });
     await page.waitForFunction(() => preview.api.status().cards === 4);
     assert.equal(await header.getAttribute('aria-expanded'), 'true');
     await page.evaluate(() => {
       const node = document.getElementById('ability').firstChild;
       node.nodeValue = preview.ability.replace('[35]', '[42]').replace('勉力成功', '尝试失败');
+      preview.emit('MESSAGE_UPDATED');
     });
     await page.waitForFunction(() => document.querySelector('[mesid="2"] .judgment-block')?.classList.contains('theme-attempt-failure'));
-    await page.getByRole('button', { name: '全部展开', exact: true }).first().click();
-    const toggle = page.locator('[mesid="2"] .crypt-lord-judgment-controls input');
-    await toggle.check();
-    assert.ok(await page.evaluate(() => [...document.querySelectorAll('.crypt-lord-judgment-mount')]
-      .every(node => node.classList.contains('simplified-mode'))));
+    assert.equal(await page.locator('[mesid="2"] .judgment-block').first().getAttribute('data-outcome'), 'failure');
+    assert.equal(await page.locator('[mesid="2"] .crypt-lord-judgment-mount').first().getAttribute('data-judgment-style'), 'axis');
+    await page.evaluate(() => preview.api.setStyle('trace'));
+    assert.equal(await page.locator('[mesid="2"] .crypt-lord-judgment-mount').first().getAttribute('data-judgment-style'), 'trace');
+    await page.evaluate(() => preview.api.setStyle('axis'));
+    await page.evaluate(() => { document.documentElement.dataset.cryptLordTheme = 'light'; });
     assert.equal(await page.evaluate(() => document.body.classList.contains('simplified-mode')), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('.crypt-lord-judgment-mount use')]
@@ -58,6 +64,7 @@ try {
       prose.id = 'mixed';
       prose.textContent = `${preview.ability}\n这是后续叙事，不得隐藏。`;
       source.append(prose);
+      preview.emit('MESSAGE_UPDATED');
     });
     await page.waitForFunction(() => preview.api.status().cards === 5);
     assert.equal(await page.locator('#mixed').getAttribute('data-crypt-lord-judgment-source'), null);
@@ -94,7 +101,6 @@ try {
       preview.emit('CHAT_CHANGED');
     });
     await page.waitForFunction(() => preview.api.status().cards === 1);
-    await page.locator('.crypt-lord-judgment-controls input').uncheck();
     await page.locator('.judgment-header').click();
     const before = await page.locator('#critical').textContent();
     await page.evaluate(() => preview.api.dispose());

@@ -226,6 +226,26 @@
     else await reload();
     return true;
   }
+  const JUDGMENT_STYLE_KEY = 'cryptLord.judgmentStyle.v1';
+  const normalizeJudgmentStyle = value => (value === 'trace' ? 'trace' : 'axis');
+  function readJudgmentStyle() {
+    try { return normalizeJudgmentStyle(view().localStorage?.getItem(JUDGMENT_STYLE_KEY)); }
+    catch { return normalizeJudgmentStyle(doc().documentElement?.dataset?.cryptLordJudgmentStyle); }
+  }
+  function paintJudgmentStyle(value) {
+    const style = normalizeJudgmentStyle(value ?? readJudgmentStyle());
+    if (doc().documentElement) doc().documentElement.dataset.cryptLordJudgmentStyle = style;
+    state.panel?.querySelectorAll('[data-judgment-style-choice]').forEach(button =>
+      button.setAttribute('aria-pressed', String(button.dataset.judgmentStyleChoice === style)));
+    return style;
+  }
+  function setJudgmentStyle(value) {
+    const style = normalizeJudgmentStyle(value);
+    try { view().localStorage?.setItem(JUDGMENT_STYLE_KEY, style); } catch { /* Optional storage. */ }
+    paintJudgmentStyle(style);
+    modules['cryptLord.judgmentUi']?.setStyle?.(style);
+    return style;
+  }
   function paintTheme(value) {
     const theme = value || state.appearance?.get?.() || 'dark';
     state.panel.dataset.theme = theme;
@@ -252,6 +272,18 @@
     appearance.append(themeGroup);
     if (modules['cryptLord.appearanceUi']) modules['cryptLord.appearanceUi'].mount(main);
     else main.append(appearance);
+    const judgmentSection = node('section', 'crypt-lord-system-settings__section');
+    judgmentSection.append(node('h3', '', '判定样式'));
+    const judgmentGroup = node('div', 'crypt-lord-system-settings__themes');
+    for (const [value, label, icon] of [['axis', '星序谕示', 'star'], ['trace', '幽微星迹', 'wand-magic-sparkles']]) {
+      const button = tool(label, icon, () => setJudgmentStyle(value));
+      button.dataset.judgmentStyleChoice = value;
+      button.append(node('span', '', label));
+      judgmentGroup.append(button);
+    }
+    judgmentSection.append(judgmentGroup);
+    main.append(judgmentSection);
+    paintJudgmentStyle();
     if (modules['cryptLord.playerProgression']) {
       const section = node('section', 'crypt-lord-system-settings__section'); section.append(node('h3', '', '玩家成长'));
       const row = node('label', 'crypt-lord-system-settings__row'), input = node('input');

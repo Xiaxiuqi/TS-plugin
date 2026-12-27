@@ -754,6 +754,201 @@
           }
         }
 
+        getOutcomeKey(resultType) {
+          const map = {
+            'critical_success': 'crit-success',
+            'perfect': 'perfect',
+            'success': 'narrow',
+            'failure': 'failure',
+            'critical_failure': 'crit-failure'
+          };
+          return map[resultType] || 'perfect';
+        }
+
+        createSvgEl(width, height, viewBox, extraAttrs = {}, innerHtml = '') {
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('width', String(width));
+          svg.setAttribute('height', String(height));
+          svg.setAttribute('viewBox', viewBox);
+          svg.setAttribute('aria-hidden', 'true');
+          for (const [k, v] of Object.entries(extraAttrs)) svg.setAttribute(k, v);
+          if (innerHtml) svg.innerHTML = innerHtml;
+          return svg;
+        }
+
+        createStarHollowSvg() {
+          return this.createSvgEl(14, 14, '0 0 24 24', {
+            fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8'
+          }, '<polygon points="12 2 14.8 9.2 22 12 14.8 14.8 12 22 9.2 14.8 2 12 9.2 9.2"/>');
+        }
+
+        createStarFilledSvg(size = 8, className = '') {
+          const attrs = { fill: 'currentColor' };
+          if (className) attrs.class = className;
+          return this.createSvgEl(size, size, '0 0 24 24', attrs,
+            '<polygon points="12 1 14.5 9.5 23 12 14.5 14.5 12 23 9.5 14.5 1 12 9.5 9.5"/>');
+        }
+
+        createChevronSvg() {
+          return this.createSvgEl(11, 11, '0 0 12 12', {
+            fill: 'none', stroke: 'currentColor', 'stroke-width': '1.6'
+          }, '<path d="M2.5 4.5L6 8l3.5-3.5"/>');
+        }
+
+        createScrollSvg() {
+          return this.createSvgEl(12, 12, '0 0 24 24', {
+            fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8'
+          }, '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>');
+        }
+
+        createRhythmRule(kind) {
+          const rule = document.createElement('div');
+          rule.className = `rhythm-rule axis-${kind}-rule`;
+          const leftWing = document.createElement('span');
+          leftWing.className = 'rhythm-wing';
+          const leftSp = document.createElement('span');
+          leftSp.className = kind === 'mid' ? 'rhythm-sparkles axis-star' : 'rhythm-sparkles';
+          const rightWing = document.createElement('span');
+          rightWing.className = 'rhythm-wing rhythm-wing--right';
+          const rightSp = document.createElement('span');
+          rightSp.className = kind === 'mid' ? 'rhythm-sparkles axis-star' : 'rhythm-sparkles';
+
+          if (kind === 'top') {
+            for (const ch of ['·', '₊', '✦']) {
+              const s = document.createElement('span');
+              s.className = 'sp-dot'; s.textContent = ch;
+              leftSp.appendChild(s);
+            }
+            for (const ch of ['✦', '₊', '·']) {
+              const s = document.createElement('span');
+              s.className = 'sp-dot'; s.textContent = ch;
+              rightSp.appendChild(s);
+            }
+            leftWing.appendChild(leftSp);
+            rightWing.appendChild(rightSp);
+            const word = document.createElement('span');
+            word.className = 'rhythm-word';
+            word.textContent = 'JUDGMENT';
+            rule.append(leftWing, word, rightWing);
+          } else if (kind === 'mid') {
+            leftSp.textContent = '· ₊';
+            rightSp.textContent = '₊ ·';
+            leftWing.appendChild(leftSp);
+            rightWing.appendChild(rightSp);
+            rule.append(leftWing, this.createStarFilledSvg(9, 'axis-star'), rightWing);
+          } else {
+            const ls = document.createElement('span'); ls.className = 'sp-dot'; ls.textContent = '·';
+            const rs = document.createElement('span'); rs.className = 'sp-dot'; rs.textContent = '·';
+            leftSp.appendChild(ls); rightSp.appendChild(rs);
+            leftWing.appendChild(leftSp);
+            rightWing.appendChild(rightSp);
+            const star = this.createStarFilledSvg(8);
+            star.style.opacity = '0.7';
+            rule.append(leftWing, star, rightWing);
+          }
+          return rule;
+        }
+
+        createTraceShortRule() {
+          const rule = document.createElement('div');
+          rule.className = 'trace-short-rule';
+          const nodes = document.createElement('span');
+          nodes.className = 'trace-short-nodes';
+          const sub = document.createElement('span');
+          sub.className = 'tn-sub'; sub.textContent = '₊';
+          const dot = document.createElement('span');
+          dot.className = 'tn-dot'; dot.textContent = '·';
+          nodes.append(this.createStarFilledSvg(9), sub, dot);
+          const line = document.createElement('span');
+          line.className = 'trace-short-line';
+          rule.append(nodes, line);
+          return rule;
+        }
+
+        createHeader({ typeText, scenarioText, thresholdValue, resultText, badgeClass = '' }) {
+          const header = document.createElement('div');
+          header.className = 'judgment-header j-head';
+          header.setAttribute('tabindex', '0');
+
+          const main = document.createElement('div');
+          main.className = 'j-head-main';
+          const title = document.createElement('div');
+          title.className = 'judgment-title j-title';
+          const typeSpan = document.createElement('span');
+          typeSpan.className = 'judgment-type';
+          typeSpan.textContent = typeText;
+          title.append(this.createStarHollowSvg(), typeSpan);
+
+          main.appendChild(title);
+          if (scenarioText) {
+            const sub = document.createElement('div');
+            sub.className = 'judgment-scenario j-sub';
+            sub.textContent = scenarioText;
+            main.appendChild(sub);
+          }
+
+          const right = document.createElement('div');
+          right.className = 'j-right';
+          if (resultText) {
+            const badgeClean = document.createElement('span');
+            badgeClean.className = 'badge-clean';
+            if (Number.isFinite(thresholdValue) && thresholdValue >= 0) {
+              const rate = document.createElement('span');
+              rate.className = 'badge-clean__rate judgment-threshold-badge';
+              rate.appendChild(document.createTextNode('成功率'));
+              const b = document.createElement('b');
+              b.textContent = `${thresholdValue}%`;
+              rate.appendChild(b);
+              badgeClean.appendChild(rate);
+            }
+            const seal = document.createElement('span');
+            seal.className = `badge-clean__seal judgment-result-badge ${badgeClass}`.trim();
+            const word = document.createElement('span');
+            word.className = 'badge-clean__word';
+            word.textContent = resultText;
+            seal.append(this.createStarFilledSvg(8), word, this.createStarFilledSvg(8));
+            badgeClean.appendChild(seal);
+            right.appendChild(badgeClean);
+          }
+
+          const chevron = document.createElement('span');
+          chevron.className = 'j-chevron judgment-toggle';
+          chevron.appendChild(this.createChevronSvg());
+          right.appendChild(chevron);
+
+          header.append(main, right);
+          return header;
+        }
+
+        createDetailsContainer() {
+          const details = document.createElement('div');
+          details.className = 'judgment-details j-collapse';
+          const inner = document.createElement('div');
+          inner.className = 'j-collapse-inner';
+          const body = document.createElement('div');
+          body.className = 'j-body';
+          inner.appendChild(body);
+          details.appendChild(inner);
+          return { details, body };
+        }
+
+        createFooter(verdictText) {
+          const foot = document.createElement('div');
+          foot.className = 'j-foot';
+          const verdict = document.createElement('span');
+          verdict.className = 'j-result';
+          verdict.textContent = verdictText;
+          const rawBtn = document.createElement('button');
+          rawBtn.type = 'button';
+          rawBtn.className = 'raw-link crypt-lord-judgment-raw-toggle';
+          rawBtn.setAttribute('aria-expanded', 'false');
+          const label = document.createElement('span');
+          label.textContent = '查看原文';
+          rawBtn.append(this.createScrollSvg(), label);
+          foot.append(verdict, rawBtn);
+          return foot;
+        }
+
         /**
          * 渲染未知类型判定(降级处理)
          * @param {Object} data - 判定数据
@@ -761,62 +956,30 @@
          */
         renderUnknown(data) {
           const block = document.createElement('div');
-          block.className = 'judgment-block';
+          block.className = 'judgment-block fx-host';
           block.setAttribute('data-type', 'unknown');
           block.setAttribute('data-collapsed', 'true');
-          // 创建标题栏
-          const header = document.createElement('div');
-          header.className = 'judgment-header';
-          header.setAttribute('tabindex', '0');
-          const icon = document.createElement('div');
-          icon.className = 'judgment-icon';
-          icon.textContent = '❓';
-          const title = document.createElement('div');
-          title.className = 'judgment-title';
+          block.setAttribute('data-outcome', 'failure');
 
-          const typeSpan = document.createElement('span');
-          typeSpan.className = 'judgment-type';
-          typeSpan.textContent = '未格式化内容';
-
-          title.appendChild(typeSpan);
-
-          // 神秘符文 - 折叠状态下显示
-          const runeSeal = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-          runeSeal.setAttribute('class', 'judgment-rune-seal');
-          runeSeal.setAttribute('viewBox', '0 0 100 100');
-          runeSeal.innerHTML = /* HTML */ `
-              <use href="#rune-seal"></use>
-            `;
-
-          const toggle = document.createElement('div');
-          toggle.className = 'judgment-toggle';
-          toggle.textContent = '▼';
-          header.appendChild(icon);
-          header.appendChild(title);
-          header.appendChild(runeSeal);
-          header.appendChild(toggle);
-
-          // 创建详情区域
-          const details = document.createElement('div');
-          details.className = 'judgment-details';
+          const header = this.createHeader({
+            typeText: '未格式化内容',
+            scenarioText: '',
+            thresholdValue: NaN,
+            resultText: '未格式化',
+            badgeClass: 'unknown'
+          });
+          const { details, body } = this.createDetailsContainer();
           const rawTextDiv = document.createElement('div');
           rawTextDiv.className = 'judgment-section';
           rawTextDiv.style.whiteSpace = 'pre-wrap';
           rawTextDiv.textContent = data.rawText;
-          details.appendChild(rawTextDiv);
+          body.appendChild(rawTextDiv);
+          body.appendChild(this.createFooter('未格式化判定内容'));
 
-          block.appendChild(header);
-          block.appendChild(details);
-
+          block.append(this.createRhythmRule('top'), header, this.createTraceShortRule(), details, this.createRhythmRule('bottom'));
           return block;
         }
 
-        /**
-         * 应用长文本截断
-         * @param {string} text - 文本内容
-         * @param {HTMLElement} container - 容器元素
-         * @returns {HTMLElement|null} 包含截断功能的容器，如果不需要截断则返回null
-         */
         /**
          * 渲染能力检定
          * @param {Object} data - 能力检定数据
@@ -825,92 +988,31 @@
         renderAbilityCheck(data) {
           console.log('[JudgmentRenderer] 渲染能力检定');
 
-          // 创建判定块容器
           const block = document.createElement('div');
-          block.className = 'judgment-block';
+          block.className = 'judgment-block fx-host';
           block.setAttribute('data-type', 'ability');
           block.setAttribute('data-collapsed', 'true');
-          // 根据结果类型应用主题类
+          block.setAttribute('data-outcome', this.getOutcomeKey(data.result.type));
           const themeClass = this.getThemeClass(data.result.type);
-          if (themeClass) {
-            block.classList.add(themeClass);
-          }
+          if (themeClass) block.classList.add(themeClass);
 
-          // 创建标题栏
-          const header = document.createElement('div');
-          header.className = 'judgment-header';
-          header.setAttribute('tabindex', '0');
-          // 图标
-          const icon = document.createElement('div');
-          icon.className = 'judgment-icon';
-          icon.textContent = '🎲';
-          // 标题信息
-          const title = document.createElement('div');
-          title.className = 'judgment-title';
-
-          const typeSpan = document.createElement('span');
-          typeSpan.className = 'judgment-type';
-          typeSpan.textContent = '非凡能力检定';
-
-          const scenarioSpan = document.createElement('span');
-          scenarioSpan.className = 'judgment-scenario';
-          scenarioSpan.textContent = data.request.scenario || '未知情景';
-
-          title.appendChild(typeSpan);
-          title.appendChild(scenarioSpan);
-
-          // 神秘符文 - 折叠状态下显示
-          const runeSeal = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-          runeSeal.setAttribute('class', 'judgment-rune-seal');
-          runeSeal.setAttribute('viewBox', '0 0 100 100');
-          runeSeal.innerHTML = /* HTML */ `
-              <use href="#rune-seal"></use>
-            `;
-
-          // 结果徽章 - 折叠和展开都显示
-          const resultBadge = document.createElement('div');
-          resultBadge.className = `judgment-result-badge ${data.result.type}`;
           const resultText = this.getResultText(data.result.type);
-          resultBadge.textContent = resultText;
-
-          // 成功率徽章 - 折叠和展开都显示（数据缺失时不创建）
-          let thresholdBadge = null;
           const thresholdValue = data.calculation && data.calculation.threshold;
-          if (Number.isFinite(thresholdValue) && thresholdValue >= 0) {
-            thresholdBadge = document.createElement('div');
-            thresholdBadge.className = 'judgment-threshold-badge';
-            thresholdBadge.textContent = `成功率 ${thresholdValue}%`;
-          }
+          const header = this.createHeader({
+            typeText: '非凡能力检定',
+            scenarioText: data.request.scenario || '未知情景',
+            thresholdValue,
+            resultText,
+            badgeClass: data.result.type
+          });
 
-          // 折叠切换图标
-          const toggle = document.createElement('div');
-          toggle.className = 'judgment-toggle';
-          toggle.textContent = '▼';
-          header.appendChild(icon);
-          header.appendChild(title);
-          if (thresholdBadge) header.appendChild(thresholdBadge);
-          header.appendChild(resultBadge);
-          header.appendChild(runeSeal);
-          header.appendChild(toggle);
+          const { details, body } = this.createDetailsContainer();
+          body.appendChild(this.renderAbilityRequest(data.request));
+          body.appendChild(this.createRhythmRule('mid'));
+          body.appendChild(this.renderCalculationSteps(data.calculation));
+          body.appendChild(this.createFooter(data.result.description || resultText));
 
-          // 创建详情区域
-          const details = document.createElement('div');
-          details.className = 'judgment-details';
-          // 判定请求区域
-          const requestSection = this.renderAbilityRequest(data.request);
-          details.appendChild(requestSection);
-
-          // 计算过程区域
-          const calculationSection = this.renderCalculationSteps(data.calculation);
-          details.appendChild(calculationSection);
-
-          // 判定结果区域
-          const resultSection = this.renderResult(data.result);
-          details.appendChild(resultSection);
-
-          block.appendChild(header);
-          block.appendChild(details);
-
+          block.append(this.createRhythmRule('top'), header, this.createTraceShortRule(), details, this.createRhythmRule('bottom'));
           return block;
         }
 
@@ -922,72 +1024,43 @@
         renderAbilityRequest(request) {
           const section = document.createElement('div');
           section.className = 'judgment-section judgment-request';
-          const title = document.createElement('h4');
+          const title = document.createElement('div');
+          title.className = 'j-sec';
           title.textContent = '判定请求';
           section.appendChild(title);
 
-          // 属性信息 - 添加关键信息高亮
-          if (request.attributes && request.attributes.length > 0) {
-            const attrInfo = document.createElement('div');
-            attrInfo.className = 'request-info';
+          const reqList = document.createElement('div');
+          reqList.className = 'j-req';
 
-            const label = document.createElement('span');
-            label.className = 'info-label';
-            label.textContent = '属性:';
-
-            const value = document.createElement('span');
-            value.className = 'info-value highlight';
-            value.textContent = request.attributes.join(' + ');
-
-            attrInfo.appendChild(label);
-            attrInfo.appendChild(value);
-            section.appendChild(attrInfo);
-          }
-
-          // DC值 - 添加关键信息高亮
-          if (request.dc) {
-            const dcInfo = document.createElement('div');
-            dcInfo.className = 'request-info';
-
-            const label = document.createElement('span');
-            label.className = 'info-label';
-            label.textContent = '目标难度(DC):';
-
-            const value = document.createElement('span');
-            value.className = 'info-value highlight';
-            value.textContent = request.dc.toString();
-
-            dcInfo.appendChild(label);
-            dcInfo.appendChild(value);
-            section.appendChild(dcInfo);
-          }
-
-          // 情景描述 - 应用长文本截断
-          if (request.scenario) {
-            const scenarioInfo = document.createElement('div');
-            scenarioInfo.className = 'request-info';
-            scenarioInfo.style.display = 'block'; // 改为块级显示以便更好地处理长文本
-
-            const label = document.createElement('span');
-            label.className = 'info-label';
-            label.textContent = '情景:';
-            scenarioInfo.appendChild(label);
-
-            // 检查情景描述长度
-            if (request.scenario.length > 500) {
-              // 应用截断
-              const truncationWrapper = this.createTruncatedText(request.scenario);
-              scenarioInfo.appendChild(truncationWrapper);
+          const appendLine = (labelText, valueText, isTruncated = false) => {
+            const line = document.createElement('div');
+            line.className = 'j-req-line';
+            line.appendChild(document.createTextNode(labelText));
+            if (isTruncated) {
+              line.appendChild(this.createTruncatedText(valueText));
             } else {
-              const value = document.createElement('span');
-              value.className = 'info-value';
-              value.textContent = request.scenario;
-              scenarioInfo.appendChild(value);
+              const b = document.createElement('b');
+              b.textContent = valueText;
+              line.appendChild(b);
             }
+            reqList.appendChild(line);
+          };
 
-            section.appendChild(scenarioInfo);
+          if (request.attributes && request.attributes.length > 0) {
+            appendLine('属性', request.attributes.join(' + '));
+          } else if (request.type) {
+            appendLine('属性', request.type);
           }
 
+          if (request.dc) {
+            appendLine('目标难度(DC)', request.dc.toString());
+          }
+
+          if (request.scenario) {
+            appendLine('情景', request.scenario, request.scenario.length > 500);
+          }
+
+          section.appendChild(reqList);
           return section;
         }
 
@@ -1053,87 +1126,47 @@
         renderCalculationSteps(calculation) {
           const section = document.createElement('div');
           section.className = 'judgment-section judgment-calculation';
-          const title = document.createElement('h4');
+          const title = document.createElement('div');
+          title.className = 'j-sec';
           title.textContent = '计算过程';
           section.appendChild(title);
 
-          const stepsContainer = document.createElement('div');
-          stepsContainer.className = 'calculation-steps';
-          // 角色名称
+          const grid = document.createElement('div');
+          grid.className = 'g4';
+
+          const addCol = (labelText, valueText, isRoll = false) => {
+            const col = document.createElement('div');
+            col.className = isRoll ? 'g4-col j-roll-col' : 'g4-col';
+            const small = document.createElement('small');
+            small.textContent = labelText;
+            const strong = document.createElement('strong');
+            if (isRoll) strong.className = 'j-roll';
+            strong.textContent = valueText;
+            const dot = document.createElement('span');
+            dot.className = 'trace-col-dot';
+            dot.textContent = '✦';
+            col.append(small, strong, dot);
+            grid.appendChild(col);
+          };
+
           if (calculation.character) {
-            const step = document.createElement('div');
-            step.className = 'calc-step';
-            const label = document.createElement('span');
-            label.className = 'step-label';
-            label.textContent = '角色:';
-
-            const value = document.createElement('span');
-            value.className = 'step-value';
-            value.textContent = calculation.character;
-
-            step.appendChild(label);
-            step.appendChild(value);
-            stepsContainer.appendChild(step);
+            addCol('角色', calculation.character);
           }
-
-          // 属性值
           if (calculation.attributeValues && calculation.attributeValues.size > 0) {
-            const step = document.createElement('div');
-            step.className = 'calc-step';
-            const label = document.createElement('span');
-            label.className = 'step-label';
-            label.textContent = '属性值:';
-
-            const value = document.createElement('span');
-            value.className = 'step-value';
             const attrArray = [];
             calculation.attributeValues.forEach((val, key) => {
               attrArray.push(`${key}(${val})`);
             });
-            value.textContent = attrArray.join(' + ');
-
-            step.appendChild(label);
-            step.appendChild(value);
-            stepsContainer.appendChild(step);
+            addCol('属性值', attrArray.join(' + '));
           }
-
-          // 运气值已移除 - 不再单独显示
-
-          // 投骰结果
           if (calculation.diceRoll !== undefined) {
-            const step = document.createElement('div');
-            step.className = 'calc-step';
-            const label = document.createElement('span');
-            label.className = 'step-label';
-            label.textContent = '投骰结果:';
-
-            const value = document.createElement('span');
-            value.className = 'step-value';
-            value.textContent = `[${calculation.diceRoll}]`;
-
-            step.appendChild(label);
-            step.appendChild(value);
-            stepsContainer.appendChild(step);
+            addCol('投骰结果', `[${calculation.diceRoll}]`, true);
           }
-
-          // 成功率阈值
           if (calculation.threshold !== undefined) {
-            const step = document.createElement('div');
-            step.className = 'calc-step';
-            const label = document.createElement('span');
-            label.className = 'step-label';
-            label.textContent = '成功率阈值:';
-
-            const value = document.createElement('span');
-            value.className = 'step-value';
-            value.textContent = calculation.threshold.toString();
-
-            step.appendChild(label);
-            step.appendChild(value);
-            stepsContainer.appendChild(step);
+            addCol('成功率阈值', calculation.threshold.toString());
           }
 
-          section.appendChild(stepsContainer);
+          section.appendChild(grid);
           return section;
         }
 
@@ -1172,118 +1205,54 @@
         renderCombatCheck(data) {
           console.log('[JudgmentRenderer] 渲染对抗判定');
 
-          // 创建判定块容器
           const block = document.createElement('div');
-          block.className = 'judgment-block';
+          block.className = 'judgment-block fx-host';
           block.setAttribute('data-type', 'combat');
           block.setAttribute('data-collapsed', 'true');
-          // 根据对抗结果应用主题类
           const isHit = data.combat.result === 'hit';
-          const themeClass = isHit ? 'theme-narrow-success' : 'theme-attempt-failure';
-          block.classList.add(themeClass);
+          block.setAttribute('data-outcome', isHit ? 'narrow' : 'failure');
+          block.classList.add(isHit ? 'theme-narrow-success' : 'theme-attempt-failure');
 
-          // 创建标题栏
-          const header = document.createElement('div');
-          header.className = 'judgment-header';
-          header.setAttribute('tabindex', '0');
-          // 使用初始角色名称构建对抗描述（不交换）
           const initialAttacker = data.characters && data.characters.initialAttacker ? data.characters.initialAttacker : '攻方';
           const initialDefender = data.characters && data.characters.initialDefender ? data.characters.initialDefender : '防方';
           const combatDesc = `${initialAttacker} vs ${initialDefender}对抗`;
-          // 图标
-          const icon = document.createElement('div');
-          icon.className = 'judgment-icon';
-          icon.textContent = '⚔️';
-          // 标题信息
-          const title = document.createElement('div');
-          title.className = 'judgment-title';
-
-          const typeSpan = document.createElement('span');
-          typeSpan.className = 'judgment-type';
-          typeSpan.textContent = '非凡对抗';
-
-          const scenarioSpan = document.createElement('span');
-          scenarioSpan.className = 'judgment-scenario';
-          scenarioSpan.textContent = combatDesc;
-
-          title.appendChild(typeSpan);
-          title.appendChild(scenarioSpan);
-
-          // 神秘符文 - 折叠状态下显示
-          const runeSeal = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-          runeSeal.setAttribute('class', 'judgment-rune-seal');
-          runeSeal.setAttribute('viewBox', '0 0 100 100');
-          runeSeal.innerHTML = /* HTML */ `
-              <use href="#rune-seal"></use>
-            `;
-
-          // 结果徽章 - 只在展开状态下显示
-          const resultBadge = document.createElement('div');
-          resultBadge.className = `judgment-result-badge ${isHit ? 'success' : 'failure'}`;
-          // 修复：根据对抗结果显示更准确的文本
           const badgeText = isHit ? '攻击成功' : '防御成功';
-          resultBadge.textContent = badgeText;
-          // 折叠切换图标
-          const toggle = document.createElement('div');
-          toggle.className = 'judgment-toggle';
-          toggle.textContent = '▼';
-          header.appendChild(icon);
-          header.appendChild(title);
-          header.appendChild(runeSeal);
-          header.appendChild(resultBadge);
-          header.appendChild(toggle);
 
-          // 创建详情区域
-          const details = document.createElement('div');
-          details.className = 'judgment-details';
+          const header = this.createHeader({
+            typeText: '非凡对抗',
+            scenarioText: combatDesc,
+            thresholdValue: NaN,
+            resultText: badgeText,
+            badgeClass: isHit ? 'success' : 'failure'
+          });
 
-          // 新增：原始文本信息区域（显示从判定头开始的关键信息）
+          const { details, body } = this.createDetailsContainer();
           if (data.rawText) {
             const rawInfoSection = this.renderRawCombatInfo(data.rawText);
-            if (rawInfoSection) {
-              details.appendChild(rawInfoSection);
-            }
+            if (rawInfoSection) body.appendChild(rawInfoSection);
           }
-
-          // 先攻判定区域（只在有有效数据时显示）
-          // 检查是否所有数值都为0或undefined
           if (data.initiative &&
             (data.initiative.attackerScore > 0 || data.initiative.defenderScore > 0)) {
-            const initiativeSection = this.renderInitiative(data.initiative);
-            details.appendChild(initiativeSection);
+            body.appendChild(this.renderInitiative(data.initiative));
           }
-
-          // 对抗请求区域
-          const requestSection = this.renderCombatRequest(data.request);
-          details.appendChild(requestSection);
-
-          // 对抗判定区域
-          const combatSection = this.renderCombatProcess(data.combat, data.characters);
-          details.appendChild(combatSection);
-
-          // 伤害计算区域（只在有有效伤害数据时显示）
-          // 检查是否有非零伤害值或特殊效果
+          body.appendChild(this.renderCombatRequest(data.request));
+          body.appendChild(this.createRhythmRule('mid'));
+          body.appendChild(this.renderCombatProcess(data.combat, data.characters));
           if (data.damage &&
             (data.damage.vitalityDamage > 0 ||
               data.damage.pollutionDamage > 0 ||
-              data.damage.baseDamage > 0 || // 向后兼容
+              data.damage.baseDamage > 0 ||
               (data.damage.specialEffects && data.damage.specialEffects.length > 0))) {
-            const damageSection = this.renderDamage(data.damage);
-            details.appendChild(damageSection);
+            body.appendChild(this.renderDamage(data.damage));
           }
-
-          // 状态更新区域（只在有有效状态更新时显示）
-          // 检查是否有非空的状态更新数组
           if (data.statusUpdates &&
             ((data.statusUpdates.attacker && data.statusUpdates.attacker.length > 0) ||
               (data.statusUpdates.defender && data.statusUpdates.defender.length > 0))) {
-            const statusSection = this.renderCombatStatusUpdates(data.statusUpdates, data.characters);
-            details.appendChild(statusSection);
+            body.appendChild(this.renderCombatStatusUpdates(data.statusUpdates, data.characters));
           }
+          body.appendChild(this.createFooter(badgeText));
 
-          block.appendChild(header);
-          block.appendChild(details);
-
+          block.append(this.createRhythmRule('top'), header, this.createTraceShortRule(), details, this.createRhythmRule('bottom'));
           return block;
         }
 
@@ -2092,16 +2061,8 @@
          * @param {HTMLElement} judgmentBlock - 判定块元素
          * @param {Event} event - 点击事件（可选）
          */
-        triggerRevealEffect(judgmentBlock, event) {
-          // 根据主题类型触发不同的特效
-          if (judgmentBlock.classList.contains('theme-fate-blessing')) {
-            // 大成功：华丽的多层粒子爆发特效
-            this.createEnhancedParticleBurst(judgmentBlock, event);
-          } else if (judgmentBlock.classList.contains('theme-loss-control')) {
-            // 大失败：通过CSS动画实现
-          } else if (judgmentBlock.classList.contains('theme-perfect-control')) {
-            // 完美掌控：无额外特效
-          }
+        triggerRevealEffect() {
+          // 禁用爆发粒子特效，微效由 CSS 与常驻星尘粒子层承担
         }
 
         /**
@@ -2844,15 +2805,26 @@
         const data = parser.parse(text), block = renderer.render(data);
         if (!block) return null;
         initialize(block);
-        const raw = hostWindow.document.createElement('details');
-        raw.className = 'crypt-lord-judgment-raw';
-        const summary = hostWindow.document.createElement('summary');
-        summary.textContent = '判定原文';
-        const content = hostWindow.document.createElement('pre');
-        content.textContent = text;
-        raw.append(summary, content);
-        block.querySelector('.judgment-details')?.append(raw);
+        const body = block.querySelector('.j-body') || block.querySelector('.judgment-details');
+        const raw = hostWindow.document.createElement('pre');
+        raw.className = 'raw-box crypt-lord-judgment-raw';
+        raw.hidden = true;
+        raw.textContent = text;
+        body?.append(raw);
+        const toggle = block.querySelector('.crypt-lord-judgment-raw-toggle');
+        toggle?.addEventListener('click', event => {
+          event.stopPropagation();
+          raw.hidden = !raw.hidden;
+          toggle.setAttribute('aria-expanded', String(!raw.hidden));
+        });
         return block;
+      },
+      getStyle() {
+        try {
+          const saved = hostWindow.localStorage?.getItem('cryptLord.judgmentStyle.v1');
+          if (saved === 'trace' || saved === 'axis') return saved;
+        } catch { /* Optional storage. */ }
+        return hostWindow.document?.documentElement?.dataset?.cryptLordJudgmentStyle === 'trace' ? 'trace' : 'axis';
       },
       expand(block) { interactor.expand(block); },
       collapse(block) { interactor.collapse(block); },

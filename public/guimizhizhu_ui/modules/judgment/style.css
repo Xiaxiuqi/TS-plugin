@@ -1,2141 +1,721 @@
-/* ===== 判定美化系统样式 - 使用 .judgment- 前缀命名空间 ===== */
-
-    /* CSS变量定义 - 诡秘之主视觉升级版 */
-    .crypt-lord-judgment-mount {
-      /* 基础色调 */
-      --judgment-bg-primary: color-mix(in srgb, var(--cl-ink) 95%, transparent);
-      --judgment-bg-secondary: color-mix(in srgb, var(--cl-ink) 92%, transparent);
-      --judgment-border-color: color-mix(in srgb, var(--cl-brass) 50%, transparent);
-      --judgment-text-primary: var(--cl-text);
-      --judgment-text-secondary: var(--cl-text-soft);
-      --judgment-text-muted: var(--cl-text-soft);
-      --judgment-accent-gold: var(--cl-brass);
-      --judgment-accent-bronze: var(--cl-brass);
-
-      /* 命运的眷顾 (大成功) - 白金金色主题 */
-      --fate-blessing-primary: var(--cl-brass);
-      --fate-blessing-secondary: var(--cl-text-soft);
-      --fate-blessing-glow: color-mix(in srgb, var(--cl-brass) 60%, transparent);
-
-      /* 完美掌控 (完胜) - 琥珀黄主题 */
-      --perfect-control-primary: var(--cl-brass);
-      --perfect-control-secondary: var(--cl-text-soft);
-      --perfect-control-glow: color-mix(in srgb, var(--cl-brass) 50%, transparent);
-
-      /* 勉力成功 (险胜) - 灰棕色主题 */
-      --narrow-success-primary: var(--cl-brass);
-      --narrow-success-secondary: var(--cl-text-soft);
-      --narrow-success-glow: color-mix(in srgb, var(--cl-brass) 40%, transparent);
-
-      /* 尝试失败 (失败) - 黑色边框主题 */
-      --attempt-failure-primary: var(--cl-brass);
-      --attempt-failure-secondary: var(--cl-text-soft);
-      --attempt-failure-glow: color-mix(in srgb, var(--cl-ink) 50%, transparent);
-
-      /* 失控预兆 (大失败) - 血月红主题 */
-      --loss-control-primary: var(--cl-danger);
-      --loss-control-secondary: var(--cl-text-soft);
-      --loss-control-glow: color-mix(in srgb, var(--cl-danger) 70%, transparent);
-
-      /* 旧版结果类型颜色（保持兼容） */
-      --judgment-critical-success: var(--cl-brass);
-      --judgment-perfect: var(--cl-brass);
-      --judgment-success: var(--cl-sage);
-      --judgment-failure: var(--cl-text-soft);
-      --judgment-critical-failure: var(--cl-danger);
-
-      /* 属性变动颜色 */
-      --judgment-positive: var(--cl-sage);
-      --judgment-negative: var(--cl-danger);
-
-      /* 间距和尺寸 - 移动端进一步优化 */
-      --judgment-spacing-sm: 4px;
-      /* 从 6px 进一步减小到 4px */
-      --judgment-spacing-md: 8px;
-      /* 从 12px 进一步减小到 8px */
-      --judgment-spacing-lg: 12px;
-      /* 从 16px 进一步减小到 12px */
-      --judgment-border-radius: 4px;
-      /* 从 5px 减小到 4px */
-
-      /* 动画时长 */
-      --judgment-transition: all 0.3s ease;
-      --judgment-reveal-duration: 0.5s;
-      --judgment-particle-duration: 1.2s;
-    }
-
-    /* 判定块基础样式 */
-    /* 判定块基础样式 */
-    :where(.crypt-lord-judgment-mount) .judgment-block {
-      background: var(--judgment-bg-primary);
-      border: 2px solid var(--judgment-border-color);
-      border-radius: var(--judgment-border-radius);
-      margin-bottom: var(--judgment-spacing-md);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4),
-        inset 0 1px 0 color-mix(in srgb, var(--cl-text) 5%, transparent);
-      overflow: hidden;
-      transition: var(--judgment-transition);
-      position: relative;
-      /* 移除模糊滤镜，保持清晰 */
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block:hover {
-      border-color: var(--judgment-accent-gold);
-      box-shadow: 0 4px 16px color-mix(in srgb, var(--cl-brass) 30%, transparent),
-        inset 0 1px 0 color-mix(in srgb, var(--cl-text) 8%, transparent);
-      transform: translateY(-1px);
-    }
-
-    /* ===== 核心新增：折叠状态统一为神秘灰色 ===== */
-
-    /* 折叠状态：所有判定块统一显示为神秘灰色，隐藏结果 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="true"] {
-      border: 2px solid color-mix(in srgb, var(--cl-line-strong) 40%, transparent) !important;
-      background: linear-gradient(135deg,
-        color-mix(in srgb, var(--cl-ink-2) 85%, transparent) 0%,
-        color-mix(in srgb, var(--cl-ink-2) 90%, transparent) 50%,
-        color-mix(in srgb, var(--cl-ink) 95%, transparent) 100%) !important;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6),
-        inset 0 0 20px rgba(0, 0, 0, 0.4) !important;
-      animation: none !important;
-      /* 禁用所有动画 */
-    }
-
-    /* 折叠状态悬停：轻微的神秘光芒 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="true"]:hover {
-      border-color: var(--cl-line-strong) !important;
-      box-shadow: 0 4px 12px color-mix(in srgb, var(--cl-text) 30%, transparent),
-        inset 0 0 25px color-mix(in srgb, var(--cl-text) 15%, transparent) !important;
-      transform: translateY(-1px);
-    }
-
-    /* 折叠状态：移除所有主题特效 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="true"]::before,
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="true"]::after {
-      display: none !important;
-    }
-
-    /* 折叠状态：文字颜色统一为灰色 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="true"] .judgment-type {
-      color: var(--cl-text-soft) !important;
-      text-shadow: 0 0 5px color-mix(in srgb, var(--cl-text) 50%, transparent) !important;
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="true"] .judgment-scenario {
-      color: var(--cl-text-soft) !important;
-      text-shadow: none !important;
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="true"] .judgment-icon {
-      color: var(--cl-text-soft) !important;
-      opacity: 0.7;
-    }
-
-    /* 揭示特效 - 仅用于大失败 */
-    /* 大成功的揭示特效已改为纯粹的粒子爆发（通过JS实现） */
-
-    /* 移除大成功的圆环特效 */
-
-    /* 粒子爆发动画 */
-    @keyframes particle-burst {
-      0% {
-        transform: translate(0, 0) scale(1);
-        opacity: 1;
-      }
-
-      50% {
-        opacity: 0.8;
-      }
-
-      100% {
-        transform: translate(var(--tx), var(--ty)) scale(0.5);
-        opacity: 0;
-      }
-    }
-
-    /* 粒子爆发动画 - 闪烁版本 */
-    @keyframes particle-burst-twinkle {
-      0% {
-        transform: translate(0, 0) scale(1) rotate(0deg);
-        opacity: 1;
-      }
-
-      25% {
-        opacity: 0.3;
-      }
-
-      50% {
-        opacity: 1;
-        transform: translate(calc(var(--tx) * 0.5), calc(var(--ty) * 0.5)) scale(1.2) rotate(180deg);
-      }
-
-      75% {
-        opacity: 0.5;
-      }
-
-      100% {
-        transform: translate(var(--tx), var(--ty)) scale(0.3) rotate(360deg);
-        opacity: 0;
-      }
-    }
-
-    /* 失控预兆特殊揭示效果 - 增强版红色震动 + 深渊脉冲 */
-    :where(.crypt-lord-judgment-mount) .judgment-block.theme-loss-control[data-collapsed="false"] {
-      animation: abyss-pulse 2s ease-in-out infinite, reveal-shake 0.3s ease-out;
-    }
-
-    /* 失控预兆 - 深渊爆发特效 */
-    :where(.crypt-lord-judgment-mount) .judgment-block.theme-loss-control[data-collapsed="false"]::after {
-      content: '';
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 100%;
-      height: 100%;
-      background: radial-gradient(circle, color-mix(in srgb, var(--cl-danger) 14%, var(--cl-ink-2)) 0%, color-mix(in srgb, var(--cl-danger) 9%, var(--cl-ink-2)) 30%, transparent 70%);
-      box-shadow:
-        0 0 40px color-mix(in srgb, var(--cl-danger) 90%, transparent),
-        0 0 80px color-mix(in srgb, var(--cl-danger) 60%, transparent),
-        0 0 120px color-mix(in srgb, var(--cl-danger) 40%, transparent);
-      transform: translate(-50%, -50%) scale(0);
-      animation: abyss-burst 0.8s ease-out forwards;
-      pointer-events: none;
-      z-index: 100;
-      border-radius: 50%;
-    }
-
-    /* 深渊爆发动画 */
-    @keyframes abyss-burst {
-      0% {
-        transform: translate(-50%, -50%) scale(0);
-        opacity: 1;
-      }
-
-      50% {
-        opacity: 0.9;
-      }
-
-      100% {
-        transform: translate(-50%, -50%) scale(2.5);
-        opacity: 0;
-      }
-    }
-
-    @keyframes reveal-shake {
-
-      0%,
-      100% {
-        transform: translateX(0);
-      }
-
-      25% {
-        transform: translateX(-5px);
-      }
-
-      75% {
-        transform: translateX(5px);
-      }
-    }
-
-    /* ===== 五种命运视觉主题系统（仅在展开状态下生效）===== */
-
-    /* 1. 命运的眷顾 (critical_success) - 神圣白金主题 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing {
-      border: 3px solid var(--cl-line-strong);
-      background:
-        radial-gradient(circle at center,
-        color-mix(in srgb, var(--cl-text) 35%, transparent) 0%,
-        color-mix(in srgb, var(--cl-brass) 25%, transparent) 40%,
-        color-mix(in srgb, var(--cl-brass) 15%, transparent) 70%,
-        var(--judgment-bg-primary) 100%);
-      box-shadow:
-        0 0 40px color-mix(in srgb, var(--cl-text) 60%, transparent),
-        0 0 20px var(--fate-blessing-glow),
-        inset 0 0 30px color-mix(in srgb, var(--cl-text) 15%, transparent);
-      position: relative;
-      overflow: hidden;
-    }
-
-    /* 移除divine-pulse动画，避免与大失败雷同 */
-
-    /* 新增：闪烁圣光背景 - 大成功专属动态效果 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing::before {
-      content: '';
-      position: absolute;
-      inset: -50%;
-      background:
-        radial-gradient(circle at 30% 40%, color-mix(in srgb, var(--cl-text) 15%, transparent) 0%, transparent 20%),
-        radial-gradient(circle at 70% 60%, color-mix(in srgb, var(--cl-brass) 12%, transparent) 0%, transparent 22%),
-        radial-gradient(circle at 50% 20%, color-mix(in srgb, var(--cl-text) 10%, transparent) 0%, transparent 18%),
-        radial-gradient(circle at 20% 80%, color-mix(in srgb, var(--cl-brass) 8%, transparent) 0%, transparent 15%),
-        radial-gradient(circle at 80% 30%, color-mix(in srgb, var(--cl-text) 12%, transparent) 0%, transparent 20%);
-      animation: divine-shimmer 6s ease-in-out infinite;
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    /* 闪烁圣光动画 - 柔和的光芒流动 */
-    @keyframes divine-shimmer {
-
-      0%,
-      100% {
-        transform: translate(0, 0) scale(1);
-        opacity: 0.6;
-      }
-
-      25% {
-        transform: translate(-5%, 5%) scale(1.05);
-        opacity: 0.8;
-      }
-
-      50% {
-        transform: translate(5%, -5%) scale(0.95);
-        opacity: 0.7;
-      }
-
-      75% {
-        transform: translate(-3%, -3%) scale(1.02);
-        opacity: 0.9;
-      }
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing>* {
-      position: relative;
-      z-index: 1;
-    }
-
-    /* 命运的眷顾 - 文字颜色 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .judgment-type {
-      color: var(--cl-text);
-      text-shadow: 0 0 10px color-mix(in srgb, var(--cl-brass) 90%, transparent), 0 0 5px color-mix(in srgb, var(--cl-text) 60%, transparent);
-      font-weight: bold;
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .judgment-scenario {
-      color: var(--cl-text);
-      text-shadow: 0 0 5px color-mix(in srgb, var(--cl-brass) 50%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .judgment-section h4 {
-      color: var(--cl-brass);
-      text-shadow: 0 0 8px color-mix(in srgb, var(--cl-brass) 80%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .request-info,
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .calculation-step,
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .result-summary,
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .judgment-details {
-      color: var(--cl-text);
-    }
-
-    /* 命运的眷顾 - 高亮文字 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .highlight {
-      color: var(--cl-brass);
-      text-shadow: 0 0 10px color-mix(in srgb, var(--cl-brass) 80%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .info-label {
-      color: var(--cl-text);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing .info-value {
-      color: var(--cl-text);
-    }
-
-    /* 命运的眷顾 - 悬停效果（白金色）*/
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-fate-blessing:hover {
-      border-color: var(--cl-line-strong);
-      box-shadow: 0 4px 20px color-mix(in srgb, var(--cl-text) 50%, transparent),
-        0 0 30px color-mix(in srgb, var(--cl-brass) 40%, transparent),
-        inset 0 1px 0 color-mix(in srgb, var(--cl-text) 20%, transparent);
-    }
-
-    /* 2. 完美掌控 (perfect) - 琥珀黄主题（移除烛光闪烁特效）*/
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control {
-      border: 2px solid var(--perfect-control-primary);
-      background:
-        radial-gradient(ellipse at center,
-        color-mix(in srgb, var(--cl-brass) 25%, transparent) 0%,
-        color-mix(in srgb, var(--cl-brass) 12%, transparent) 40%,
-        var(--judgment-bg-primary) 80%);
-      box-shadow:
-        0 0 20px var(--perfect-control-glow),
-        inset 0 1px 0 color-mix(in srgb, var(--cl-brass) 20%, transparent);
-      position: relative;
-    }
-
-    /* 完美掌控 - 文字颜色（琥珀黄主题）*/
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .judgment-type {
-      color: var(--cl-brass);
-      text-shadow: 0 0 8px color-mix(in srgb, var(--cl-brass) 80%, transparent);
-      font-weight: bold;
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .judgment-scenario {
-      color: var(--cl-text);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .judgment-section h4 {
-      color: var(--cl-brass);
-      text-shadow: 0 0 6px color-mix(in srgb, var(--cl-brass) 60%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .request-info,
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .calculation-step,
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .result-summary,
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .judgment-details {
-      color: var(--cl-text);
-    }
-
-    /* 完美掌控 - 高亮文字 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .highlight {
-      color: var(--cl-brass);
-      text-shadow: 0 0 8px color-mix(in srgb, var(--cl-brass) 70%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .info-label {
-      color: var(--cl-brass);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control .info-value {
-      color: var(--cl-brass);
-    }
-
-    /* 完美掌控 - 悬停效果（琥珀黄色）*/
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-perfect-control:hover {
-      border-color: var(--cl-brass);
-      box-shadow: 0 4px 16px color-mix(in srgb, var(--cl-brass) 40%, transparent),
-        inset 0 1px 0 color-mix(in srgb, var(--cl-brass) 15%, transparent);
-    }
-
-    /* 3. 勉力成功 (success) - 灰棕色主题（移除网格扫描特效）*/
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success {
-      border: 2px solid var(--narrow-success-primary);
-      background:
-        radial-gradient(ellipse at center,
-        color-mix(in srgb, var(--cl-brass) 15%, transparent) 0%,
-        color-mix(in srgb, var(--cl-brass) 8%, transparent) 50%,
-        var(--judgment-bg-primary) 100%);
-      box-shadow: 0 0 20px var(--narrow-success-glow);
-      position: relative;
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success>* {
-      position: relative;
-      z-index: 1;
-    }
-
-    /* 勉力成功 - 文字颜色（灰棕色主题）*/
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .judgment-type {
-      color: var(--cl-brass);
-      text-shadow: 0 0 8px color-mix(in srgb, var(--cl-brass) 80%, transparent);
-      font-weight: bold;
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .judgment-scenario {
-      color: var(--cl-brass);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .judgment-section h4 {
-      color: var(--cl-brass);
-      text-shadow: 0 0 6px color-mix(in srgb, var(--cl-brass) 60%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .request-info,
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .calculation-step,
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .result-summary,
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .judgment-details {
-      color: var(--cl-text);
-    }
-
-    /* 勉力成功 - 高亮文字 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .highlight {
-      color: var(--cl-brass);
-      text-shadow: 0 0 8px color-mix(in srgb, var(--cl-brass) 70%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .info-label {
-      color: var(--cl-brass);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success .info-value {
-      color: var(--cl-brass);
-    }
-
-    /* 勉力成功 - 悬停效果（灰棕色）*/
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-narrow-success:hover {
-      border-color: var(--cl-brass);
-      box-shadow: 0 4px 16px color-mix(in srgb, var(--cl-brass) 40%, transparent),
-        inset 0 1px 0 color-mix(in srgb, var(--cl-brass) 15%, transparent);
-    }
-
-    /* 特效已交换：完美掌控用烛光闪烁（琥珀黄），勉力成功用网格扫描（青色）*/
-
-    /* 4. 尝试失败 (failure) - 幽灵灰主题 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure-old {
-      position: relative;
-      z-index: 1;
-    }
-
-    /* 4. 尝试失败 (failure) - 黑色边框主题 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure {
-      border: 2px solid var(--attempt-failure-primary);
-      background: linear-gradient(135deg,
-        color-mix(in srgb, var(--cl-ink) 25%, transparent) 0%,
-        color-mix(in srgb, var(--cl-ink-3) 18%, transparent) 50%,
-        color-mix(in srgb, var(--cl-ink) 12%, transparent) 100%);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.8),
-        inset 0 0 20px rgba(0, 0, 0, 0.5);
-      position: relative;
-      /* 黑色边框，深色背景 */
-    }
-
-    /* 断裂纹理效果 - 已移除（移交给大失败）*/
-    /* 尝试失败主题不再有断裂纹理特效 */
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure>* {
-      position: relative;
-      z-index: 1;
-    }
-
-    /* 尝试失败 - 文字颜色（黑色边框主题）*/
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .judgment-type {
-      color: var(--cl-text-faint);
-      text-shadow: 0 0 5px color-mix(in srgb, var(--cl-text) 60%, transparent);
-      font-weight: bold;
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .judgment-scenario {
-      color: var(--cl-text-faint);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .judgment-section h4 {
-      color: var(--cl-text-soft);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .request-info,
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .calculation-step,
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .result-summary,
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .judgment-details {
-      color: var(--cl-text-soft);
-    }
-
-    /* 尝试失败 - 高亮文字 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .highlight {
-      color: var(--cl-text-soft);
-      text-shadow: 0 0 5px color-mix(in srgb, var(--cl-text) 50%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .info-label {
-      color: var(--cl-text-faint);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure .info-value {
-      color: var(--cl-text-soft);
-    }
-
-    /* 尝试失败 - 悬停效果（黑色边框）*/
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-attempt-failure:hover {
-      border-color: var(--cl-line);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6),
-        inset 0 1px 0 color-mix(in srgb, var(--cl-text) 5%, transparent);
-    }
-
-    /* 悬停时无动画（动画已移交给大失败）*/
-    /* 尝试失败主题悬停时不再有故障抖动 */
-
-    @keyframes glitch-shake {
-
-      0%,
-      100% {
-        transform: translate(0, 0);
-      }
-
-      20% {
-        transform: translate(-2px, 1px);
-      }
-
-      40% {
-        transform: translate(2px, -1px);
-      }
-
-      60% {
-        transform: translate(-1px, 2px);
-      }
-
-      80% {
-        transform: translate(1px, -2px);
-      }
-    }
-
-    /* 5. 失控预兆 (critical_failure) - 血月红主题 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control-old::before {
-      background-size: 60px 60px;
-      opacity: 0.3;
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    :where(.crypt-lord-judgment-mount) .theme-attempt-failure>* {
-      position: relative;
-      z-index: 1;
-    }
-
-    /* 5. 失控预兆 (critical_failure) - 黑红主题 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control {
-      border: 3px solid var(--loss-control-primary);
-      background:
-        radial-gradient(ellipse at 30% 40%,
-        color-mix(in srgb, var(--cl-danger) 25%, transparent) 0%,
-        color-mix(in srgb, var(--cl-arcane) 12%, transparent) 30%,
-        color-mix(in srgb, var(--cl-ink) 60%, transparent) 60%,
-        color-mix(in srgb, var(--cl-ink) 85%, transparent) 100%);
-      box-shadow:
-        0 0 40px var(--loss-control-glow),
-        0 0 20px color-mix(in srgb, var(--cl-danger) 50%, transparent),
-        inset 0 0 30px rgba(0, 0, 0, 0.8);
-      animation: abyss-pulse 2s ease-in-out infinite;
-      position: relative;
-      overflow: hidden;
-    }
-
-    @keyframes abyss-pulse {
-
-      0%,
-      100% {
-        box-shadow: 0 0 40px var(--loss-control-glow),
-          0 0 20px color-mix(in srgb, var(--cl-danger) 50%, transparent),
-          inset 0 0 30px color-mix(in srgb, var(--cl-danger) 15%, transparent);
-      }
-
-      50% {
-        box-shadow: 0 0 60px var(--loss-control-glow),
-          0 0 30px color-mix(in srgb, var(--cl-danger) 70%, transparent),
-          inset 0 0 40px color-mix(in srgb, var(--cl-danger) 20%, transparent);
-      }
-    }
-
-    /* 蠕动暗影 - 增强动画（保留）*/
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control::before {
-      content: '';
-      position: absolute;
-      inset: -50%;
-      background:
-        radial-gradient(circle at 20% 30%, color-mix(in srgb, var(--cl-danger) 30%, transparent) 0%, transparent 25%),
-        radial-gradient(circle at 80% 70%, color-mix(in srgb, var(--cl-arcane) 30%, transparent) 0%, transparent 25%),
-        radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--cl-danger) 25%, transparent) 0%, transparent 35%);
-      animation: shadow-crawl 8s ease-in-out infinite;
-      pointer-events: none;
-      z-index: 0;
-    }
-
-    /* 断裂纹理效果 - 已移除 */
-    /* 大失败主题不再有断裂纹理特效 */
-    @keyframes shadow-crawl {
-
-      0%,
-      100% {
-        transform: translate(0, 0) scale(1);
-      }
-
-      25% {
-        transform: translate(10%, -10%) scale(1.1);
-      }
-
-      50% {
-        transform: translate(-10%, 10%) scale(0.9);
-      }
-
-      75% {
-        transform: translate(10%, 10%) scale(1.05);
-      }
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control>* {
-      position: relative;
-      z-index: 1;
-    }
-
-    /* 失控预兆 - 文字颜色（黑红主题）*/
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .judgment-type {
-      color: var(--cl-danger);
-      text-shadow: 0 0 12px var(--cl-danger), 0 0 6px rgba(0, 0, 0, 0.8);
-      font-weight: bold;
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .judgment-scenario {
-      color: var(--cl-danger);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .judgment-section h4 {
-      color: var(--cl-danger);
-      text-shadow: 0 0 10px color-mix(in srgb, var(--cl-danger) 90%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .request-info,
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .calculation-step,
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .result-summary,
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .judgment-details {
-      color: var(--cl-text-soft);
-    }
-
-    /* 失控预兆 - 高亮文字 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .highlight {
-      color: var(--cl-danger);
-      text-shadow: 0 0 12px color-mix(in srgb, var(--cl-danger) 90%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .info-label {
-      color: var(--cl-danger);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control .info-value {
-      color: var(--cl-danger);
-    }
-
-    /* 失控预兆 - 悬停效果（血红色）+ 故障抖动动画（从失败移交）*/
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"].theme-loss-control:hover {
-      border-color: var(--cl-danger);
-      box-shadow: 0 4px 20px color-mix(in srgb, var(--cl-danger) 60%, transparent),
-        0 0 30px color-mix(in srgb, var(--cl-danger) 40%, transparent),
-        inset 0 0 30px color-mix(in srgb, var(--cl-danger) 20%, transparent);
-      animation: abyss-pulse 2s ease-in-out infinite, glitch-shake 0.3s ease-in-out;
-    }
-
-
-    /* ===== 简化模式 - 移动端性能优化 ===== */
-
-    /* 核心优化：禁用所有动画、过渡、滤镜和阴影 */
-    .crypt-lord-judgment-mount.simplified-mode .judgment-block,
-    .crypt-lord-judgment-mount.simplified-mode .judgment-block *,
-    .crypt-lord-judgment-mount.simplified-mode .judgment-block::before,
-    .crypt-lord-judgment-mount.simplified-mode .judgment-block::after {
-      animation: none !important;
-      transition: none !important;
-      filter: none !important;
-      box-shadow: none !important;
-    }
-
-    /* 移除伪元素（复杂背景效果） */
-    .crypt-lord-judgment-mount.simplified-mode .judgment-block::before,
-    .crypt-lord-judgment-mount.simplified-mode .judgment-block::after {
-      display: none !important;
-    }
-
-    /* 使用简单边框替代阴影来表示状态 */
-    .crypt-lord-judgment-mount.simplified-mode .judgment-block {
-      border-width: 2px !important;
-      background: var(--cl-ink) !important;
-      /* 纯色背景替代渐变 */
-    }
-
-    /* 保留关键信息的可视化区别 - 五种主题 */
-    .crypt-lord-judgment-mount.simplified-mode .theme-fate-blessing {
-      border-color: var(--cl-line-strong) !important;
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-text) 15%, transparent), color-mix(in srgb, var(--cl-brass) 15%, transparent)) !important;
-    }
-
-    .crypt-lord-judgment-mount.simplified-mode .theme-perfect-control {
-      border-color: var(--cl-brass) !important;
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-brass) 15%, transparent), color-mix(in srgb, var(--cl-brass) 15%, transparent)) !important;
-    }
-
-    .crypt-lord-judgment-mount.simplified-mode .theme-narrow-success {
-      border-color: var(--cl-brass) !important;
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-brass) 15%, transparent), color-mix(in srgb, var(--cl-brass) 15%, transparent)) !important;
-    }
-
-    .crypt-lord-judgment-mount.simplified-mode .theme-attempt-failure {
-      border-color: var(--cl-line) !important;
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-ink) 25%, transparent), color-mix(in srgb, var(--cl-ink) 18%, transparent)) !important;
-    }
-
-    .crypt-lord-judgment-mount.simplified-mode .theme-loss-control {
-      border-color: var(--cl-line-strong) !important;
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-danger) 25%, transparent), color-mix(in srgb, var(--cl-ink) 60%, transparent)) !important;
-    }
-
-    /* 只为可见区域的判定块启用动画（配合IntersectionObserver） */
-    .crypt-lord-judgment-mount.simplified-mode .judgment-block:not(.animate-active) {
-      animation: none !important;
-    }
-
-    .crypt-lord-judgment-mount.simplified-mode .judgment-block:not(.animate-active) * {
-      animation: none !important;
-    }
-
-    /* 移除SVG滤镜效果 */
-    .crypt-lord-judgment-mount.simplified-mode svg {
-      filter: none !important;
-    }
-
-    /* 简化模式下移除大失败的部分动画 */
-    .crypt-lord-judgment-mount.simplified-mode .theme-loss-control.revealed {
-      animation: abyss-pulse 2s ease-in-out infinite !important;
-      /* 只保留脉冲动画 */
-    }
-
-    /* 简化悬停效果 */
-    .crypt-lord-judgment-mount.simplified-mode .judgment-block:hover {
-      transform: none !important;
-      box-shadow: none !important;
-    }
-
-    /* 判定块标题栏 */
-    :where(.crypt-lord-judgment-mount) .judgment-header {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 12px 15px;
-      background: var(--judgment-bg-secondary);
-      border-bottom: 1px solid var(--judgment-border-color);
-      cursor: pointer;
-      transition: var(--judgment-transition);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-header:hover {
-      background: color-mix(in srgb, var(--cl-brass) 20%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-icon {
-      font-size: 18px;
-      /* 从 20px 减小到 18px */
-      flex-shrink: 0;
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-title {
-      flex-grow: 1;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      /* 从 3px 减小到 2px */
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-type {
-      font-size: 13px;
-      /* 从 14px 减小到 13px */
-      font-weight: bold;
-      color: var(--judgment-text-primary);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-scenario {
-      font-size: 11px;
-      /* 从 12px 减小到 11px */
-      color: var(--judgment-text-secondary);
-      line-height: 1.3;
-    }
-
-    /* 神秘符文 - 折叠状态下显示 */
-    :where(.crypt-lord-judgment-mount) .judgment-rune-seal {
-      width: 28px;
-      /* 从 32px 减小到 28px */
-      height: 28px;
-      /* 从 32px 减小到 28px */
-      flex-shrink: 0;
-      color: var(--judgment-accent-gold);
-      opacity: 0.8;
-      transition: all 0.3s ease;
-      animation: rune-pulse 2s ease-in-out infinite;
-    }
-
-    @keyframes rune-pulse {
-
-      0%,
-      100% {
-        opacity: 0.6;
-        transform: scale(1);
-      }
-
-      50% {
-        opacity: 1;
-        transform: scale(1.05);
-      }
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-header:hover .judgment-rune-seal {
-      opacity: 1;
-      transform: scale(1.1);
-    }
-
-    /* 折叠状态下隐藏符文，展开后显示 */
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="true"] .judgment-rune-seal {
-      display: block;
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"] .judgment-rune-seal {
-      display: none;
-    }
-
-    /* 结果徽章 - 折叠和展开都显示 */
-    :where(.crypt-lord-judgment-mount) .judgment-result-badge {
-      padding: 4px 8px;
-      border-radius: 3px;
-      font-size: 12px;
-      font-weight: bold;
-      flex-shrink: 0;
-      display: block;
-    }
-
-    /* 成功率徽章 - 折叠和展开都显示，金色风格 */
-    :where(.crypt-lord-judgment-mount) .judgment-threshold-badge {
-      padding: 4px 8px;
-      border-radius: 3px;
-      font-size: 12px;
-      font-weight: bold;
-      flex-shrink: 0;
-      display: block;
-      background: var(--judgment-accent-gold, var(--cl-brass));
-      color: var(--cl-ink);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-result-badge.critical-success {
-      background: var(--judgment-critical-success);
-      color: var(--cl-ink);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-result-badge.perfect {
-      background: var(--judgment-perfect);
-      color: var(--cl-ink);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-result-badge.success {
-      background: var(--judgment-success);
-      color: var(--cl-ink);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-result-badge.failure {
-      background: var(--judgment-failure);
-      color: var(--cl-text);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-result-badge.critical-failure {
-      background: var(--judgment-critical-failure);
-      color: var(--cl-text);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-toggle {
-      font-size: 14px;
-      /* 从 16px 减小到 14px */
-      color: var(--judgment-text-muted);
-      transition: transform 0.3s ease;
-      flex-shrink: 0;
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"] .judgment-toggle {
-      transform: rotate(180deg);
-    }
-
-    /* 判定详情区域 */
-    :where(.crypt-lord-judgment-mount) .judgment-details {
-      max-height: 0;
-      overflow: hidden;
-      transition: max-height 0.4s ease-out, opacity 0.3s ease;
-      opacity: 0;
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"] .judgment-details {
-      max-height: 2000px;
-      opacity: 1;
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-section {
-      padding: 10px 12px;
-      /* 从 12px 15px 减小到 10px 12px */
-      border-bottom: 1px dashed var(--judgment-border-color);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-section:last-child {
-      border-bottom: none;
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-section h4 {
-      font-size: 12px;
-      /* 从 13px 减小到 12px */
-      color: var(--judgment-accent-gold);
-      margin-bottom: 6px;
-      /* 从 8px 减小到 6px */
-      font-weight: bold;
-    }
-
-    /* 判定请求样式 */
-    :where(.crypt-lord-judgment-mount) .judgment-request {
-      background: color-mix(in srgb, var(--cl-ink) 30%, transparent);
-      /* 从 0.2 增加到 0.3，减少透明度 */
-    }
-
-    /* 原始信息区域样式 */
-    :where(.crypt-lord-judgment-mount) .judgment-raw-info {
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-brass) 15%, transparent) 0%, color-mix(in srgb, var(--cl-brass) 20%, transparent) 100%);
-      border: 1px solid color-mix(in srgb, var(--cl-brass) 30%, transparent);
-      border-radius: 4px;
-    }
-
-    :where(.crypt-lord-judgment-mount) .raw-info-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    :where(.crypt-lord-judgment-mount) .raw-info-line {
-      font-size: 12px;
-      color: var(--judgment-text-primary);
-      padding: 4px 8px;
-      background: color-mix(in srgb, var(--cl-ink) 20%, transparent);
-      border-radius: 3px;
-      border-left: 2px solid color-mix(in srgb, var(--cl-brass) 50%, transparent);
-    }
-
-    /* 高亮先攻结果 */
-    :where(.crypt-lord-judgment-mount) .raw-info-line.highlight-initiative {
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-brass) 20%, transparent) 0%, color-mix(in srgb, var(--cl-brass) 15%, transparent) 100%);
-      border-left-color: var(--cl-brass);
-      color: var(--cl-brass);
-      font-weight: bold;
-      box-shadow: 0 0 10px color-mix(in srgb, var(--cl-brass) 30%, transparent);
-    }
-
-    /* 高亮判定结果 */
-    :where(.crypt-lord-judgment-mount) .raw-info-line.highlight-result {
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-info) 20%, transparent) 0%, color-mix(in srgb, var(--cl-info) 15%, transparent) 100%);
-      border-left-color: var(--cl-info);
-      color: var(--cl-info);
-      font-weight: bold;
-      box-shadow: 0 0 10px color-mix(in srgb, var(--cl-info) 30%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .request-info {
-      display: flex;
-      gap: 6px;
-      /* 从 8px 减小到 6px */
-      margin-bottom: 4px;
-      /* 从 5px 减小到 4px */
-      font-size: 11px;
-      /* 从 12px 减小到 11px */
-    }
-
-    :where(.crypt-lord-judgment-mount) .info-label {
-      color: var(--judgment-text-muted);
-      font-weight: bold;
-    }
-
-    :where(.crypt-lord-judgment-mount) .info-value {
-      color: var(--judgment-text-primary);
-    }
-
-    /* 计算过程样式 */
-    :where(.crypt-lord-judgment-mount) .judgment-calculation {
-      background: color-mix(in srgb, var(--cl-ink) 25%, transparent);
-      /* 从 0.15 增加到 0.25 */
-    }
-
-    :where(.crypt-lord-judgment-mount) .calculation-steps {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-      /* 从 180px 减小到 160px */
-      gap: 6px;
-      /* 从 8px 减小到 6px */
-    }
-
-    :where(.crypt-lord-judgment-mount) .calc-step {
-      background: color-mix(in srgb, var(--cl-brass) 30%, transparent);
-      /* 从 0.2 增加到 0.3 */
-      padding: 5px;
-      /* 从 6px 减小到 5px */
-      border-radius: 3px;
-      /* 保持 3px */
-      border: 1px solid color-mix(in srgb, var(--cl-brass) 40%, transparent);
-      /* 从 0.3 增加到 0.4 */
-    }
-
-    /* 活力伤害 - 红色主题 */
-    :where(.crypt-lord-judgment-mount) .calc-step.damage-vitality {
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-danger) 25%, transparent) 0%, color-mix(in srgb, var(--cl-danger) 20%, transparent) 100%);
-      border: 1px solid color-mix(in srgb, var(--cl-danger) 50%, transparent);
-      box-shadow: 0 0 8px color-mix(in srgb, var(--cl-danger) 30%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .calc-step.damage-vitality .step-label {
-      color: var(--cl-danger);
-    }
-
-    :where(.crypt-lord-judgment-mount) .calc-step.damage-vitality .step-value {
-      color: var(--cl-danger);
-      text-shadow: 0 0 8px color-mix(in srgb, var(--cl-danger) 60%, transparent);
-    }
-
-    /* 污染伤害 - 紫色主题 */
-    :where(.crypt-lord-judgment-mount) .calc-step.damage-pollution {
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-arcane) 25%, transparent) 0%, color-mix(in srgb, var(--cl-arcane) 20%, transparent) 100%);
-      border: 1px solid color-mix(in srgb, var(--cl-arcane) 50%, transparent);
-      box-shadow: 0 0 8px color-mix(in srgb, var(--cl-arcane) 30%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .calc-step.damage-pollution .step-label {
-      color: var(--cl-arcane);
-    }
-
-    :where(.crypt-lord-judgment-mount) .calc-step.damage-pollution .step-value {
-      color: var(--cl-arcane);
-      text-shadow: 0 0 8px color-mix(in srgb, var(--cl-arcane) 60%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .step-label {
-      display: block;
-      font-size: 10px;
-      /* 从 11px 减小到 10px */
-      color: var(--judgment-text-muted);
-      margin-bottom: 2px;
-      /* 从 3px 减小到 2px */
-    }
-
-    :where(.crypt-lord-judgment-mount) .step-value {
-      display: block;
-      font-size: 13px;
-      /* 从 14px 减小到 13px */
-      font-weight: bold;
-      color: var(--judgment-text-primary);
-      margin-bottom: 2px;
-      /* 从 2px 保持不变 */
-    }
-
-    :where(.crypt-lord-judgment-mount) .step-formula {
-      display: block;
-
-      /* ===== 先攻判定特殊样式 ===== */
-
-      /* 先攻判定区域 */
-      :where(.crypt-lord-judgment-mount) .judgment-initiative {
-        background: linear-gradient(135deg, color-mix(in srgb, var(--cl-brass) 8%, transparent) 0%, color-mix(in srgb, var(--cl-brass) 15%, transparent) 100%);
-        border: 1px solid color-mix(in srgb, var(--cl-brass) 30%, transparent);
-        border-radius: 4px;
-        position: relative;
-        overflow: hidden;
-      }
-
-      /* 先攻判定标题 */
-      :where(.crypt-lord-judgment-mount) .judgment-initiative h4 {
-        color: var(--cl-brass);
-        text-shadow: 0 0 8px color-mix(in srgb, var(--cl-brass) 80%, transparent);
-      }
-
-      /* 先攻值显示 - 攻方 */
-      :where(.crypt-lord-judgment-mount) .calc-step.initiative-attacker {
-        background: linear-gradient(135deg, color-mix(in srgb, var(--cl-danger) 20%, transparent) 0%, color-mix(in srgb, var(--cl-brass) 15%, transparent) 100%);
-        border-color: color-mix(in srgb, var(--cl-danger) 50%, transparent);
-        box-shadow: 0 0 10px color-mix(in srgb, var(--cl-danger) 30%, transparent);
-      }
-
-      /* 先攻值显示 - 防方 */
-      :where(.crypt-lord-judgment-mount) .calc-step.initiative-defender {
-        background: linear-gradient(135deg, color-mix(in srgb, var(--cl-info) 20%, transparent) 0%, color-mix(in srgb, var(--cl-info) 15%, transparent) 100%);
-        border-color: color-mix(in srgb, var(--cl-info) 50%, transparent);
-        box-shadow: 0 0 10px color-mix(in srgb, var(--cl-info) 30%, transparent);
-      }
-
-      /* 先攻结果容器 */
-      :where(.crypt-lord-judgment-mount) .initiative-result-container {
-        margin-top: 12px;
-        padding-top: 12px;
-        border-top: 1px solid color-mix(in srgb, var(--cl-brass) 30%, transparent);
-      }
-
-      /* 先攻结果横幅 - 基础样式 */
-      :where(.crypt-lord-judgment-mount) .initiative-result-banner {
-        display: flex !important;
-        flex-direction: row !important;
-        align-items: center !important;
-        justify-content: center !important;
-        padding: 12px 20px;
-        border-radius: 6px;
-        position: relative;
-        overflow: hidden;
-        gap: 15px;
-      }
-
-      /* 抢占先机 - 金色闪电主题 */
-      :where(.crypt-lord-judgment-mount) .initiative-result-banner.seize-initiative {
-        background: linear-gradient(135deg,
-          color-mix(in srgb, var(--cl-brass) 30%, transparent) 0%,
-          color-mix(in srgb, var(--cl-brass) 25%, transparent) 50%,
-          color-mix(in srgb, var(--cl-brass) 30%, transparent) 100%);
-        border: 2px solid var(--cl-brass);
-        box-shadow:
-          0 0 20px color-mix(in srgb, var(--cl-brass) 60%, transparent),
-          inset 0 0 20px color-mix(in srgb, var(--cl-brass) 20%, transparent);
-      }
-
-      /* 抢占先机 - 闪电动画背景 */
-      :where(.crypt-lord-judgment-mount) .initiative-result-banner.seize-initiative::before {
-        content: '';
-        position: absolute;
-        top: -50%;
-        left: -50%;
-        width: 200%;
-        height: 200%;
-        background: linear-gradient(45deg,
-          transparent 30%,
-          color-mix(in srgb, var(--cl-text) 10%, transparent) 50%,
-          transparent 70%);
-        animation: lightning-sweep 2s ease-in-out infinite;
-      }
-
-      /* 攻守逆转 - 蓝色旋转主题 */
-      :where(.crypt-lord-judgment-mount) .initiative-result-banner.reverse-initiative {
-        background: linear-gradient(135deg,
-          color-mix(in srgb, var(--cl-info) 30%, transparent) 0%,
-          color-mix(in srgb, var(--cl-info) 25%, transparent) 50%,
-          color-mix(in srgb, var(--cl-info) 30%, transparent) 100%);
-        border: 2px solid var(--cl-info);
-        box-shadow:
-          0 0 20px color-mix(in srgb, var(--cl-info) 60%, transparent),
-          inset 0 0 20px color-mix(in srgb, var(--cl-info) 20%, transparent);
-      }
-
-      /* 攻守逆转 - 旋转动画背景 */
-      :where(.crypt-lord-judgment-mount) .initiative-result-banner.reverse-initiative::before {
-        content: '';
-        position: absolute;
-        top: 50%;
-        left: 50%;
-        width: 150%;
-        height: 150%;
-        background: conic-gradient(from 0deg,
-          transparent 0deg,
-          color-mix(in srgb, var(--cl-text) 10%, transparent) 30deg,
-          transparent 60deg,
-          color-mix(in srgb, var(--cl-text) 10%, transparent) 210deg,
-          transparent 240deg);
-        transform: translate(-50%, -50%);
-        animation: reverse-spin 3s linear infinite;
-      }
-
-      /* 先攻结果文字 */
-      :where(.crypt-lord-judgment-mount) .initiative-result-text {
-        font-size: 16px;
-        font-weight: bold;
-        letter-spacing: 2px;
-        position: relative;
-        z-index: 1;
-        text-align: center;
-        flex: 1;
-      }
-
-      :where(.crypt-lord-judgment-mount) .seize-initiative .initiative-result-text {
-        color: var(--cl-brass);
-        text-shadow:
-          0 0 10px var(--cl-brass),
-          0 0 20px color-mix(in srgb, var(--cl-brass) 80%, transparent),
-          0 0 30px color-mix(in srgb, var(--cl-brass) 60%, transparent);
-      }
-
-      :where(.crypt-lord-judgment-mount) .reverse-initiative .initiative-result-text {
-        color: var(--cl-info);
-        text-shadow:
-          0 0 10px var(--cl-info),
-          0 0 20px color-mix(in srgb, var(--cl-info) 80%, transparent),
-          0 0 30px color-mix(in srgb, var(--cl-info) 60%, transparent);
-      }
-
-      /* 装饰图标 - 左右两侧 */
-      :where(.crypt-lord-judgment-mount) .initiative-decor {
-        font-size: 28px;
-        position: relative;
-        z-index: 1;
-        flex-shrink: 0;
-        animation: decor-pulse 1.5s ease-in-out infinite;
-      }
-
-      :where(.crypt-lord-judgment-mount) .initiative-decor.left {
-        margin-right: 15px;
-      }
-
-      :where(.crypt-lord-judgment-mount) .initiative-decor.right {
-        margin-left: 15px;
-      }
-
-      :where(.crypt-lord-judgment-mount) .seize-initiative .initiative-decor {
-        filter: drop-shadow(0 0 8px color-mix(in srgb, var(--cl-brass) 80%, transparent));
-      }
-
-      :where(.crypt-lord-judgment-mount) .reverse-initiative .initiative-decor {
-        filter: drop-shadow(0 0 8px color-mix(in srgb, var(--cl-info) 80%, transparent));
-      }
-
-      /* 动画定义 */
-
-      /* 闪电扫过动画 */
-      @keyframes lightning-sweep {
-        0% {
-          transform: translate(-100%, -100%) rotate(45deg);
-        }
-
-        100% {
-          transform: translate(100%, 100%) rotate(45deg);
-        }
-      }
-
-      /* 旋转动画 */
-      @keyframes reverse-spin {
-        from {
-          transform: translate(-50%, -50%) rotate(0deg);
-        }
-
-        to {
-          transform: translate(-50%, -50%) rotate(360deg);
-        }
-      }
-
-      /* 装饰脉冲动画 */
-      @keyframes decor-pulse {
-
-        0%,
-        100% {
-          transform: scale(1);
-          opacity: 1;
-        }
-
-        50% {
-          transform: scale(1.2);
-          opacity: 0.8;
-        }
-      }
-
-      /* 移动端优化 */
-      @media (max-width: 768px) {
-        :where(.crypt-lord-judgment-mount) .initiative-result-banner {
-          padding: 10px 15px;
-        }
-
-        :where(.crypt-lord-judgment-mount) .initiative-result-text {
-          font-size: 14px;
-          letter-spacing: 1px;
-        }
-
-        :where(.crypt-lord-judgment-mount) .initiative-decor {
-          font-size: 22px;
-        }
-
-        :where(.crypt-lord-judgment-mount) .initiative-decor.left {
-          margin-right: 10px;
-        }
-
-        :where(.crypt-lord-judgment-mount) .initiative-decor.right {
-          margin-left: 10px;
-        }
-      }
-
-      font-size: 10px;
-      /* 从 11px 减小到 10px */
-      color: var(--judgment-text-secondary);
-      font-style: italic;
-    }
-
-    /* 关键信息高亮 */
-    :where(.crypt-lord-judgment-mount) .highlight {
-      color: var(--judgment-accent-gold);
-      font-weight: bold;
-      text-shadow: 0 0 8px color-mix(in srgb, var(--cl-brass) 50%, transparent);
-      padding: 0 2px;
-      border-radius: 2px;
-      background: color-mix(in srgb, var(--cl-brass) 10%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .highlight-number {
-      color: var(--fate-blessing-primary);
-      font-weight: bold;
-      font-family: 'Courier New', monospace;
-      text-shadow: 0 0 10px color-mix(in srgb, var(--cl-brass) 60%, transparent);
-      padding: 0 3px;
-      border-radius: 3px;
-      background: color-mix(in srgb, var(--cl-brass) 10%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .highlight-success {
-      color: var(--judgment-positive);
-      font-weight: bold;
-    }
-
-    :where(.crypt-lord-judgment-mount) .highlight-failure {
-      color: var(--judgment-negative);
-      font-weight: bold;
-    }
-
-    /* 判定结果样式 */
-    :where(.crypt-lord-judgment-mount) .judgment-result {
-      display: flex;
-      align-items: center;
-      gap: var(--judgment-spacing-md);
-      padding: var(--judgment-spacing-md);
-    }
-
-    :where(.crypt-lord-judgment-mount) .result-icon {
-      font-size: 24px;
-      /* 从 28px 进一步减小到 24px */
-      flex-shrink: 0;
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-result.critical-success .result-icon {
-      color: var(--judgment-critical-success);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-result.perfect .result-icon {
-      color: var(--judgment-perfect);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-result.success .result-icon {
-      color: var(--judgment-success);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-result.failure .result-icon {
-      color: var(--judgment-failure);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-result.critical-failure .result-icon {
-      color: var(--judgment-critical-failure);
-    }
-
-    :where(.crypt-lord-judgment-mount) .result-text {
-      font-size: 14px;
-      /* 从 16px 减小到 14px */
-      font-weight: bold;
-      color: var(--judgment-text-primary);
-    }
-
-    :where(.crypt-lord-judgment-mount) .result-description {
-      font-size: 10px;
-      /* 从 11px 减小到 10px */
-      color: var(--judgment-text-secondary);
-      margin-top: 2px;
-      /* 从 3px 减小到 2px */
-    }
-
-    /* 状态更新样式 */
-    :where(.crypt-lord-judgment-mount) .judgment-status-updates {
-      background: color-mix(in srgb, var(--cl-ink) 30%, transparent);
-      /* 从 0.2 增加到 0.3 */
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-update-container {
-      margin-bottom: var(--judgment-spacing-md);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-update-container:last-child {
-      margin-bottom: 0;
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-update-name {
-      font-size: 13px;
-      /* 从 14px 减小到 13px */
-      font-weight: bold;
-      color: var(--judgment-accent-gold);
-      margin-bottom: var(--judgment-spacing-sm);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-update-changes {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--judgment-spacing-sm);
-    }
-
-    /* 状态胶囊组件优化 - 已在上方定义 */
-
-    /* 先攻判定样式 */
-    :where(.crypt-lord-judgment-mount) .judgment-initiative {
-      background: color-mix(in srgb, var(--cl-ink) 15%, transparent);
-    }
-
-    /* 对抗判定样式 - VS对称布局 */
-    :where(.crypt-lord-judgment-mount) .judgment-combat {
-      background: color-mix(in srgb, var(--cl-ink) 25%, transparent);
-      /* 从 0.15 增加到 0.25 */
-    }
-
-    :where(.crypt-lord-judgment-mount) .combat-vs-layout {
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      gap: var(--judgment-spacing-md);
-      align-items: center;
-      padding: var(--judgment-spacing-md);
-    }
-
-    :where(.crypt-lord-judgment-mount) .combat-side {
-      padding: var(--judgment-spacing-sm);
-      border-radius: var(--judgment-border-radius);
-      background: color-mix(in srgb, var(--cl-ink) 30%, transparent);
-      /* 从 0.2 增加到 0.3 */
-    }
-
-    :where(.crypt-lord-judgment-mount) .combat-side.attacker {
-      text-align: right;
-      border-left: 3px solid var(--judgment-accent-gold);
-    }
-
-    :where(.crypt-lord-judgment-mount) .combat-side.defender {
-      text-align: left;
-      border-right: 3px solid var(--judgment-accent-bronze);
-    }
-
-    :where(.crypt-lord-judgment-mount) .combat-clash-point {
-      font-size: 24px;
-      /* 从 28px 减小到 24px */
-      color: var(--judgment-accent-gold);
-      animation: pulse 2s ease-in-out infinite;
-    }
-
-    @keyframes pulse {
-
-      0%,
-      100% {
-        transform: scale(1);
-        opacity: 1;
-      }
-
-      50% {
-        transform: scale(1.1);
-        opacity: 0.8;
-      }
-    }
-
-    :where(.crypt-lord-judgment-mount) .combat-side-label {
-      font-size: 11px;
-      /* 从 12px 减小到 11px */
-      color: var(--judgment-text-muted);
-      margin-bottom: 3px;
-      /* 从 4px 减小到 3px */
-    }
-
-    :where(.crypt-lord-judgment-mount) .combat-side-value {
-      font-size: 14px;
-      /* 从 16px 减小到 14px */
-      font-weight: bold;
-      color: var(--judgment-text-primary);
-    }
-
-    :where(.crypt-lord-judgment-mount) .combat-side.winner .combat-side-value {
-      color: var(--judgment-accent-gold);
-      text-shadow: 0 0 10px color-mix(in srgb, var(--cl-brass) 50%, transparent);
-    }
-
-    /* 伤害标签 */
-    :where(.crypt-lord-judgment-mount) .damage-tag {
-      display: inline-block;
-      padding: 3px 10px;
-      /* 从 4px 12px 减小到 3px 10px */
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-danger) 80%, transparent) 0%, color-mix(in srgb, var(--cl-danger) 14%, var(--cl-ink-2)) 100%);
-      color: var(--cl-ink);
-      font-size: 14px;
-      /* 从 16px 减小到 14px */
-      font-weight: bold;
-      border-radius: 4px;
-      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-danger) 40%, transparent);
-      animation: damage-float 1s ease-in-out infinite;
-    }
-
-    @keyframes damage-float {
-
-      0%,
-      100% {
-        transform: translateY(0);
-      }
-
-      50% {
-        transform: translateY(-5px);
-      }
-    }
-
-    /* 伤害计算样式 */
-
-    /* 状态胶囊样式 */
-    :where(.crypt-lord-judgment-mount) .status-changes-container {
-      margin-top: 10px;
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-changes-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      border-radius: 20px;
-      font-size: 12px;
-      font-weight: bold;
-      transition: all 0.3s ease;
-      position: relative;
-      overflow: hidden;
-    }
-
-    /* 正向变动 - 明亮绿色 */
-    :where(.crypt-lord-judgment-mount) .status-change-item.positive {
-      background: linear-gradient(135deg,
-        color-mix(in srgb, var(--cl-sage) 25%, transparent) 0%,
-        color-mix(in srgb, var(--cl-sage) 25%, transparent) 100%);
-      border: 1px solid color-mix(in srgb, var(--cl-sage) 60%, transparent);
-      color: var(--cl-sage);
-      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-sage) 30%, transparent),
-        inset 0 1px 0 color-mix(in srgb, var(--cl-text) 10%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change-item.positive::before {
-      content: '';
-      position: absolute;
-      top: -50%;
-      left: -50%;
-      width: 200%;
-      height: 200%;
-      background: radial-gradient(circle,
-        color-mix(in srgb, var(--cl-sage) 40%, transparent) 0%,
-        transparent 60%);
-      animation: positive-glow 2s ease-in-out infinite;
-      pointer-events: none;
-    }
-
-    @keyframes positive-glow {
-
-      0%,
-      100% {
-        opacity: 0.4;
-        transform: scale(0.8);
-      }
-
-      50% {
-        opacity: 0.8;
-        transform: scale(1.2);
-      }
-    }
-
-    /* 负向变动 - 锐利红色 */
-    :where(.crypt-lord-judgment-mount) .status-change-item.negative {
-      background: linear-gradient(135deg,
-        color-mix(in srgb, var(--cl-danger) 35%, transparent) 0%,
-        color-mix(in srgb, var(--cl-danger) 35%, transparent) 100%);
-      border: 1px solid color-mix(in srgb, var(--cl-danger) 70%, transparent);
-      color: var(--cl-danger);
-      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-danger) 40%, transparent),
-        inset 0 -1px 0 rgba(0, 0, 0, 0.2);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change-item.negative::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: linear-gradient(180deg,
-        transparent 0%,
-        color-mix(in srgb, var(--cl-ink) 20%, transparent) 100%);
-      animation: negative-drip 1.5s ease-in-out infinite;
-      pointer-events: none;
-    }
-
-    @keyframes negative-drip {
-      0% {
-        transform: translateY(-100%);
-        opacity: 0;
-      }
-
-      50% {
-        transform: translateY(0);
-        opacity: 1;
-      }
-
-      100% {
-        transform: translateY(0);
-        opacity: 0.5;
-      }
-    }
-
-    /* SVG图标样式 */
-    :where(.crypt-lord-judgment-mount) .status-change-item svg {
-      width: 16px;
-      height: 16px;
-      flex-shrink: 0;
-      position: relative;
-      z-index: 1;
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change-item span {
-      position: relative;
-      z-index: 1;
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change-item:hover {
-      transform: translateY(-2px) scale(1.05);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-    }
-
-    /* 伤害计算样式 */
-    :where(.crypt-lord-judgment-mount) .judgment-damage {
-      background: color-mix(in srgb, var(--cl-danger) 10%, transparent);
-    }
-
-    /* 移除大成功的单个粒子特效，改用JS生成的多粒子爆发 */
-
-    /* 揭示状态标记 */
-    :where(.crypt-lord-judgment-mount) .judgment-block.revealed {
-      /* 标记判定块已揭示，用于触发特效 */
-    }
-
-    /* SVG图标样式 */
-    :where(.crypt-lord-judgment-mount) .svg-icon {
-      display: inline-block;
-      vertical-align: middle;
-      fill: currentColor;
-    }
-
-    :where(.crypt-lord-judgment-mount) .svg-icon.icon-small {
-      width: 16px;
-      height: 16px;
-    }
-
-    :where(.crypt-lord-judgment-mount) .svg-icon.icon-medium {
-      width: 24px;
-      height: 24px;
-    }
-
-    :where(.crypt-lord-judgment-mount) .svg-icon.icon-large {
-      width: 32px;
-      height: 32px;
-    }
-
-    /* 重复的highlight样式已删除，使用上面的定义 */
-
-
-    /* 淡入动画 - 替代打字机效果 */
-    :where(.crypt-lord-judgment-mount) .judgment-block {
-      animation: fadeIn 0.2s ease-in;
-    }
-
-    @keyframes fadeIn {
-      from {
-        opacity: 0;
-        transform: translateY(-10px);
-      }
-
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    /* 状态胶囊组件优化 */
-    :where(.crypt-lord-judgment-mount) .status-change {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 6px 12px;
-      border-radius: 20px;
-      font-size: 13px;
-      font-weight: bold;
-      transition: var(--judgment-transition);
-    }
-
-    /* 通用正向/负向样式（作为后备） */
-    :where(.crypt-lord-judgment-mount) .status-change.positive {
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-sage) 30%, transparent) 0%, color-mix(in srgb, var(--cl-sage) 10%, transparent) 100%);
-      color: var(--judgment-positive);
-      border: 2px solid var(--judgment-positive);
-      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-sage) 20%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change.negative {
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-danger) 30%, transparent) 0%, color-mix(in srgb, var(--cl-danger) 10%, transparent) 100%);
-      color: var(--judgment-negative);
-      border: 2px solid var(--judgment-negative);
-      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-danger) 20%, transparent);
-    }
-
-    /* === 活力主题 - 红橙色系（生命力）=== */
-    :where(.crypt-lord-judgment-mount) .status-change.attr-vitality {
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-danger) 25%, transparent) 0%, color-mix(in srgb, var(--cl-brass) 15%, transparent) 100%);
-      border: 2px solid color-mix(in srgb, var(--cl-danger) 60%, transparent);
-      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-danger) 30%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change.attr-vitality.positive {
-      color: var(--cl-danger);
-      /* 番茄红 */
-      border-color: var(--cl-danger);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change.attr-vitality.negative {
-      color: var(--cl-danger);
-      /* 深红色 */
-      border-color: var(--cl-danger);
-    }
-
-    /* === 灵性主题 - 紫色系（神秘力量）=== */
-    :where(.crypt-lord-judgment-mount) .status-change.attr-spirituality {
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-arcane) 25%, transparent) 0%, color-mix(in srgb, var(--cl-arcane) 15%, transparent) 100%);
-      border: 2px solid color-mix(in srgb, var(--cl-arcane) 60%, transparent);
-      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-arcane) 30%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change.attr-spirituality.positive {
-      color: var(--cl-arcane);
-      /* 中紫色 */
-      border-color: var(--cl-arcane);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change.attr-spirituality.negative {
-      color: var(--cl-arcane);
-      /* 蓝紫色 */
-      border-color: var(--cl-arcane);
-    }
-
-    /* === 理智主题 - 蓝色系（冷静理性）=== */
-    :where(.crypt-lord-judgment-mount) .status-change.attr-sanity {
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-info) 25%, transparent) 0%, color-mix(in srgb, var(--cl-info) 15%, transparent) 100%);
-      border: 2px solid color-mix(in srgb, var(--cl-info) 60%, transparent);
-      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-info) 30%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change.attr-sanity.positive {
-      color: var(--cl-info);
-      /* 矢车菊蓝 */
-      border-color: var(--cl-info);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change.attr-sanity.negative {
-      color: var(--cl-info);
-      /* 钢青色 */
-      border-color: var(--cl-info);
-    }
-
-    /* === 人性主题 - 金色系（人性光辉）=== */
-    :where(.crypt-lord-judgment-mount) .status-change.attr-humanity {
-      background: linear-gradient(135deg, color-mix(in srgb, var(--cl-brass) 25%, transparent) 0%, color-mix(in srgb, var(--cl-brass) 15%, transparent) 100%);
-      border: 2px solid color-mix(in srgb, var(--cl-brass) 60%, transparent);
-      box-shadow: 0 2px 8px color-mix(in srgb, var(--cl-brass) 30%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change.attr-humanity.positive {
-      color: var(--cl-brass);
-      /* 金麒麟色 */
-      border-color: var(--cl-brass);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change.attr-humanity.negative {
-      color: var(--cl-brass);
-      /* 暗金色 */
-      border-color: var(--cl-brass);
-    }
-
-    /* 悬停效果增强 */
-    :where(.crypt-lord-judgment-mount) .status-change:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change.attr-vitality:hover {
-      box-shadow: 0 4px 16px color-mix(in srgb, var(--cl-danger) 50%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change.attr-spirituality:hover {
-      box-shadow: 0 4px 16px color-mix(in srgb, var(--cl-arcane) 50%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change.attr-sanity:hover {
-      box-shadow: 0 4px 16px color-mix(in srgb, var(--cl-info) 50%, transparent);
-    }
-
-    :where(.crypt-lord-judgment-mount) .status-change.attr-humanity:hover {
-      box-shadow: 0 4px 16px color-mix(in srgb, var(--cl-brass) 50%, transparent);
-    }
-
-    /* 响应式设计 */
-    @media (max-width: 768px) {
-      :where(.crypt-lord-judgment-mount) .judgment-header {
-        flex-wrap: wrap;
-        padding: 8px 10px;
-        /* 进一步减小内边距 */
-      }
-
-      :where(.crypt-lord-judgment-mount) .judgment-result-badge {
-        order: -1;
-        width: 100%;
-        text-align: center;
-        font-size: 11px;
-        /* 从 12px 减小到 11px */
-        padding: 3px 6px;
-        /* 从 4px 8px 减小 */
-      }
-
-      :where(.crypt-lord-judgment-mount) .calculation-steps {
-        grid-template-columns: 1fr;
-        gap: 4px;
-        /* 从 6px 减小到 4px */
-      }
-
-      :where(.crypt-lord-judgment-mount) .judgment-block {
-        font-size: 13px;
-        /* 从 14px 减小到 13px */
-        margin-bottom: 8px;
-        /* 减小外边距 */
-      }
-
-      :where(.crypt-lord-judgment-mount) .judgment-section {
-        padding: 8px 10px;
-        /* 从 10px 12px 进一步减小 */
-      }
-
-      :where(.crypt-lord-judgment-mount) .judgment-section h4 {
-        font-size: 11px;
-        /* 从 12px 减小到 11px */
-        margin-bottom: 4px;
-        /* 从 6px 减小到 4px */
-      }
-
-      :where(.crypt-lord-judgment-mount) .judgment-icon {
-        font-size: 16px;
-        /* 从 18px 减小到 16px */
-      }
-
-      :where(.crypt-lord-judgment-mount) .judgment-type {
-        font-size: 12px;
-        /* 从 13px 减小到 12px */
-      }
-
-      :where(.crypt-lord-judgment-mount) .judgment-scenario {
-        font-size: 10px;
-        /* 从 11px 减小到 10px */
-      }
-
-      :where(.crypt-lord-judgment-mount) .judgment-rune-seal {
-        width: 24px;
-        /* 从 28px 减小到 24px */
-        height: 24px;
-      }
-
-      /* VS布局在移动端改为垂直布局 */
-      :where(.crypt-lord-judgment-mount) .combat-vs-layout {
-        grid-template-columns: 1fr;
-        grid-template-rows: auto auto auto;
-        gap: 4px;
-        /* 从 var(--judgment-spacing-sm) 改为固定 4px */
-        padding: 8px;
-        /* 减小内边距 */
-      }
-
-      :where(.crypt-lord-judgment-mount) .combat-side.attacker,
-    :where(.crypt-lord-judgment-mount) .combat-side.defender {
-        text-align: center;
-        border-left: none;
-        border-right: none;
-        padding: 6px;
-        /* 减小内边距 */
-      }
-
-      :where(.crypt-lord-judgment-mount) .combat-side.attacker {
-        border-top: 2px solid var(--judgment-accent-gold);
-        /* 从 3px 减小到 2px */
-        order: 1;
-        /* 攻击方在上 */
-      }
-
-      :where(.crypt-lord-judgment-mount) .combat-side.defender {
-        border-bottom: 2px solid var(--judgment-accent-bronze);
-        /* 从 3px 减小到 2px */
-        order: 3;
-        /* 防守方在下 */
-      }
-
-      :where(.crypt-lord-judgment-mount) .combat-clash-point {
-        font-size: 20px;
-        /* 从 22px 减小到 20px */
-        padding: 4px 0;
-        /* 减小内边距 */
-        order: 2;
-        /* 交锋点在中间 */
-        display: flex;
-        justify-content: center;
-        /* 水平居中 */
-        align-items: center;
-        /* 垂直居中 */
-      }
-
-      :where(.crypt-lord-judgment-mount) .combat-side-label {
-        font-size: 10px;
-        /* 从 11px 减小到 10px */
-        margin-bottom: 2px;
-      }
-
-      :where(.crypt-lord-judgment-mount) .combat-side-value {
-        font-size: 13px;
-        /* 从 14px 减小到 13px */
-      }
-
-      :where(.crypt-lord-judgment-mount) .result-icon {
-        font-size: 22px;
-        /* 从 24px 减小到 22px */
-      }
-
-      :where(.crypt-lord-judgment-mount) .result-text {
-        font-size: 13px;
-        /* 从 14px 减小到 13px */
-      }
-
-      :where(.crypt-lord-judgment-mount) .damage-tag {
-        font-size: 12px;
-        /* 从 14px 减小到 12px */
-        padding: 2px 8px;
-        /* 从 3px 10px 减小 */
-      }
-
-      :where(.crypt-lord-judgment-mount) .step-label {
-        font-size: 9px;
-        /* 从 10px 减小到 9px */
-      }
-
-      :where(.crypt-lord-judgment-mount) .step-value {
-        font-size: 12px;
-        /* 从 13px 减小到 12px */
-      }
-
-      :where(.crypt-lord-judgment-mount) .step-formula {
-        font-size: 9px;
-        /* 从 10px 减小到 9px */
-      }
-    }
-
-    /* 可访问性增强 */
-    :where(.crypt-lord-judgment-mount) .judgment-header:focus {
-      outline: 2px solid var(--judgment-accent-gold);
-      outline-offset: 2px;
-    }
-
-    /* 长文本截断 */
-    :where(.crypt-lord-judgment-mount) .judgment-text-truncated {
-      max-height: 150px;
-      overflow: hidden;
-      position: relative;
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-text-truncated::after {
-      content: '';
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: 40px;
-      background: linear-gradient(to bottom, transparent, var(--judgment-bg-primary));
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-expand-btn {
-      display: block;
-      width: 100%;
-      padding: var(--judgment-spacing-sm);
-      margin-top: var(--judgment-spacing-sm);
-      background: color-mix(in srgb, var(--cl-brass) 30%, transparent);
-      border: 1px solid var(--judgment-border-color);
-      border-radius: 4px;
-      color: var(--judgment-text-primary);
-      cursor: pointer;
-      text-align: center;
-      transition: var(--judgment-transition);
-    }
-
-    :where(.crypt-lord-judgment-mount) .judgment-expand-btn:hover {
-      background: color-mix(in srgb, var(--cl-brass) 50%, transparent);
-    }
-
-    /* 触摸设备优化 */
-    @media (hover: none) and (pointer: coarse) {
-
-      /* 增大移动端点击区域 */
-      :where(.crypt-lord-judgment-mount) .judgment-header {
-        padding: 10px;
-        /* 从 var(--judgment-spacing-md) 改为固定 10px */
-        min-height: 44px;
-        /* 从 52px 减小到 44px */
-      }
-
-      :where(.crypt-lord-judgment-mount) .judgment-toggle {
-        font-size: 18px;
-        /* 从 20px 减小到 18px */
-        padding: 4px;
-        /* 从 var(--judgment-spacing-sm) 改为固定 4px */
-      }
-
-      :where(.crypt-lord-judgment-mount) .judgment-result-badge {
-        padding: 8px 16px;
-        font-size: 15px;
-      }
-
-      /* 移除hover效果，使用active代替 */
-      :where(.crypt-lord-judgment-mount) .judgment-block:hover {
-        border-color: var(--judgment-border-color);
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-      }
-
-      :where(.crypt-lord-judgment-mount) .judgment-header:hover {
-        background: var(--judgment-bg-secondary);
-      }
-
-      /* 添加触摸反馈效果 */
-      :where(.crypt-lord-judgment-mount) .judgment-header:active {
-        background: color-mix(in srgb, var(--cl-brass) 30%, transparent);
-        transform: scale(0.98);
-      }
-
-      :where(.crypt-lord-judgment-mount) .judgment-block:active {
-        border-color: var(--judgment-accent-gold);
-        box-shadow: 0 4px 12px color-mix(in srgb, var(--cl-brass) 30%, transparent);
-      }
-
-      /* 禁用tap高亮 */
-      :where(.crypt-lord-judgment-mount) .judgment-header,
-    :where(.crypt-lord-judgment-mount) .judgment-expand-btn {
-        -webkit-tap-highlight-color: transparent;
-        -webkit-touch-callout: none;
-        -webkit-user-select: none;
-        user-select: none;
-      }
-
-      /* 增大按钮点击区域 */
-      :where(.crypt-lord-judgment-mount) .judgment-expand-btn {
-        padding: 12px;
-        font-size: 15px;
-        min-height: 44px;
-        /* iOS推荐的最小触摸目标尺寸 */
-      }
-
-      /* 优化计算步骤卡片在触摸设备上的显示 */
-      :where(.crypt-lord-judgment-mount) .calc-step {
-        padding: 12px;
-        min-height: 60px;
-      }
-
-      /* 状态变动标签增大 */
-      :where(.crypt-lord-judgment-mount) .status-change {
-        padding: 6px 12px;
-        font-size: 14px;
-        min-height: 32px;
-      }
-    }
-
-.crypt-lord-judgment-mount { min-width: 0; margin: 12px 0 8px; }
-[data-crypt-lord-judgment-source] { display: none !important; }
-:where(.crypt-lord-judgment-mount) .crypt-lord-judgment-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; }
-:where(.crypt-lord-judgment-mount) .crypt-lord-judgment-controls button { border: 1px solid var(--cl-line-strong); border-radius: 4px; padding: 5px 8px; color: var(--cl-text); background: var(--cl-ink-3); cursor: pointer; }
-:where(.crypt-lord-judgment-mount) .crypt-lord-judgment-controls label { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
-:where(.crypt-lord-judgment-mount) .crypt-lord-judgment-raw pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
-.crypt-lord-judgment-mount .judgment-header { min-width: 0; flex-wrap: wrap; height: auto; min-height: 44px; }
-.crypt-lord-judgment-mount .judgment-header [role="button"]:focus-visible,
-    .crypt-lord-judgment-mount .judgment-header:focus-visible { outline: 2px solid var(--cl-sage); outline-offset: 2px; }
-.crypt-lord-judgment-mount .judgment-title,
-    .crypt-lord-judgment-mount .judgment-scenario,
-    .crypt-lord-judgment-mount .info-value,
-    .crypt-lord-judgment-mount .calc-value { min-width: 0; overflow-wrap: anywhere; }
-.crypt-lord-judgment-mount * { letter-spacing: 0 !important; }
-.crypt-lord-judgment-mount .combat-side { min-width: 0; overflow-wrap: anywhere; }
-.crypt-lord-judgment-mount .judgment-details[aria-hidden="true"] { display: none; }
-@media (max-width: 600px) {
-  .crypt-lord-judgment-mount .combat-vs-layout { flex-wrap: wrap; }
-  .crypt-lord-judgment-mount .judgment-type { font-size: 14px; }
+/* 诡秘之主原生判定模块样式 — 星序谕示 / 幽微星迹 */
+
+[data-crypt-lord-judgment-source] {
+  display: none !important;
+}
+
+.crypt-lord-judgment-mount {
+  min-width: 0;
+  margin: 14px 0 10px;
+}
+
+:where(.crypt-lord-judgment-mount) .judgment-block {
+  --j-ink: #ece6da;
+  --j-soft: #b8b1a4;
+  --j-faint: #847e74;
+  --j-raw-bg: rgba(255, 255, 255, 0.04);
+  --j-serif: "Georgia", "Noto Serif SC", "Songti SC", serif;
+  --j-sans: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+
+  --ac: #c9a35a;
+  --ac-hi: #f2cf83;
+  --ac-soft: rgba(201, 163, 90, 0.14);
+  --ac-line: rgba(201, 163, 90, 0.38);
+  --ac-glow: rgba(201, 163, 90, 0.42);
+  --res-ink: #7fb2a0;
+
+  position: relative;
+  margin: 16px 0;
+  color: var(--j-ink);
+  font-family: var(--j-sans);
+  line-height: 1.55;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+:root[data-crypt-lord-theme="light"] :where(.crypt-lord-judgment-mount) .judgment-block {
+  --j-ink: #27221b;
+  --j-soft: #635849;
+  --j-faint: #8c8170;
+  --j-raw-bg: rgba(140, 118, 84, 0.06);
+
+  --ac: #94661e;
+  --ac-hi: #d8a648;
+  --ac-soft: rgba(148, 102, 30, 0.09);
+  --ac-line: rgba(148, 102, 30, 0.36);
+  --ac-glow: rgba(148, 102, 30, 0.34);
+  --res-ink: #2b6451;
+}
+
+/* 五态结果色板（深色默认） */
+:where(.crypt-lord-judgment-mount) .judgment-block[data-outcome="crit-success"] {
+  --ac: #dfae46;
+  --ac-hi: #ffe699;
+  --ac-soft: rgba(223, 174, 70, 0.18);
+  --ac-line: rgba(223, 174, 70, 0.56);
+  --ac-glow: rgba(245, 205, 110, 0.5);
+  --res-ink: #f0c96e;
+}
+:where(.crypt-lord-judgment-mount) .judgment-block[data-outcome="perfect"] {
+  --ac: #c9a35a;
+  --ac-hi: #ecd08b;
+  --ac-soft: rgba(201, 163, 90, 0.14);
+  --ac-line: rgba(201, 163, 90, 0.4);
+  --ac-glow: rgba(201, 163, 90, 0.38);
+  --res-ink: #7fb2a0;
+}
+:where(.crypt-lord-judgment-mount) .judgment-block[data-outcome="narrow"] {
+  --ac: #7fb2a0;
+  --ac-hi: #a9d9c8;
+  --ac-soft: rgba(127, 178, 160, 0.15);
+  --ac-line: rgba(127, 178, 160, 0.42);
+  --ac-glow: rgba(127, 178, 160, 0.32);
+  --res-ink: #8ec4b1;
+}
+:where(.crypt-lord-judgment-mount) .judgment-block[data-outcome="failure"] {
+  --ac: #969087;
+  --ac-hi: #bfb8ae;
+  --ac-soft: rgba(150, 144, 135, 0.14);
+  --ac-line: rgba(150, 144, 135, 0.36);
+  --ac-glow: rgba(150, 144, 135, 0.22);
+  --res-ink: #a39c92;
+}
+:where(.crypt-lord-judgment-mount) .judgment-block[data-outcome="crit-failure"] {
+  --ac: #e07a6f;
+  --ac-hi: #ff9e94;
+  --ac-soft: rgba(224, 122, 111, 0.16);
+  --ac-line: rgba(224, 122, 111, 0.48);
+  --ac-glow: rgba(224, 122, 111, 0.42);
+  --res-ink: #eb897f;
+}
+
+/* 五态结果色板（浅色主题） */
+:root[data-crypt-lord-theme="light"] :where(.crypt-lord-judgment-mount) .judgment-block[data-outcome="crit-success"] {
+  --ac: #b57b14;
+  --ac-hi: #f2c45a;
+  --ac-soft: rgba(196, 143, 38, 0.15);
+  --ac-line: rgba(181, 123, 20, 0.54);
+  --ac-glow: rgba(212, 160, 52, 0.48);
+  --res-ink: #8f5f0b;
+}
+:root[data-crypt-lord-theme="light"] :where(.crypt-lord-judgment-mount) .judgment-block[data-outcome="perfect"] {
+  --ac: #94661e;
+  --ac-hi: #d8a648;
+  --ac-soft: rgba(148, 102, 30, 0.09);
+  --ac-line: rgba(148, 102, 30, 0.36);
+  --ac-glow: rgba(148, 102, 30, 0.34);
+  --res-ink: #2b6451;
+}
+:root[data-crypt-lord-theme="light"] :where(.crypt-lord-judgment-mount) .judgment-block[data-outcome="narrow"] {
+  --ac: #3f6e5c;
+  --ac-hi: #6db399;
+  --ac-soft: rgba(63, 110, 92, 0.09);
+  --ac-line: rgba(63, 110, 92, 0.36);
+  --ac-glow: rgba(63, 110, 92, 0.28);
+  --res-ink: #345e4e;
+}
+:root[data-crypt-lord-theme="light"] :where(.crypt-lord-judgment-mount) .judgment-block[data-outcome="failure"] {
+  --ac: #66615a;
+  --ac-hi: #948d84;
+  --ac-soft: rgba(102, 97, 90, 0.09);
+  --ac-line: rgba(102, 97, 90, 0.34);
+  --ac-glow: rgba(102, 97, 90, 0.18);
+  --res-ink: #57524b;
+}
+:root[data-crypt-lord-theme="light"] :where(.crypt-lord-judgment-mount) .judgment-block[data-outcome="crit-failure"] {
+  --ac: #a23932;
+  --ac-hi: #e06158;
+  --ac-soft: rgba(162, 57, 50, 0.11);
+  --ac-line: rgba(162, 57, 50, 0.46);
+  --ac-glow: rgba(185, 58, 49, 0.38);
+  --res-ink: #962f28;
+}
+
+/* 粒子 Canvas 层 */
+:where(.crypt-lord-judgment-mount) .fx-canvas {
+  position: absolute;
+  inset: -16px -12px;
+  width: calc(100% + 24px);
+  height: calc(100% + 32px);
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* 动效关键帧 */
+@keyframes clAmbientPulse {
+  0%, 100% { opacity: 0.48; transform: scale(0.92); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+@keyframes clTextShimmer {
+  0%, 55% { background-position: 140% 50%; }
+  100% { background-position: -60% 50%; }
+}
+@keyframes clLineSweep {
+  0% { background-position: -120% 0; }
+  100% { background-position: 220% 0; }
+}
+@keyframes clCritIdle {
+  0%, 100% { text-shadow: 0 0 0 transparent; }
+  50% { text-shadow: 0 0 10px rgba(185, 58, 49, 0.35); }
+}
+@keyframes clCritVerdictPulse {
+  0%, 100% { opacity: 0.88; text-shadow: 0 0 0 transparent; }
+  50% { opacity: 1; text-shadow: 0 0 10px var(--ac-glow); }
+}
+@keyframes clCenterUnfurl {
+  from { transform: scaleX(0); opacity: 0; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+@keyframes clStarTwinkle {
+  0% { opacity: 0; transform: scale(0.3); }
+  65% { opacity: 1; transform: scale(1.18); }
+  100% { opacity: 0.85; transform: scale(1); }
+}
+@keyframes clSlideFadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes clSlideFadeRight {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes clRollPop {
+  0% { opacity: 0; transform: scale(0.8); }
+  65% { opacity: 1; transform: scale(1.1); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes clSealTextGlow {
+  0% { text-shadow: 0 0 0 transparent; }
+  45% { text-shadow: 0 0 14px var(--ac-glow); }
+  100% { text-shadow: 0 0 0 transparent; }
+}
+@keyframes clCritShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-3px); }
+  40% { transform: translateX(3px); }
+  60% { transform: translateX(-2px); }
+  80% { transform: translateX(2px); }
+}
+
+/* 公共展开容器 */
+:where(.crypt-lord-judgment-mount) .j-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition: grid-template-rows 0.36s cubic-bezier(.22, 1, .36, 1), opacity 0.24s ease;
+}
+:where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"] > .j-collapse {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+:where(.crypt-lord-judgment-mount) .j-collapse-inner {
+  overflow: hidden;
+  min-width: 0;
+}
+:where(.crypt-lord-judgment-mount) .j-body {
+  padding: 8px 6px 8px;
+}
+
+/* 公共头部 */
+:where(.crypt-lord-judgment-mount) .j-head {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 6px;
+  min-height: 44px;
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+}
+:where(.crypt-lord-judgment-mount) .j-head:focus-visible {
+  outline: 2px solid var(--cl-sage, var(--ac));
+  outline-offset: 2px;
+}
+:where(.crypt-lord-judgment-mount) .j-head-main {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+:where(.crypt-lord-judgment-mount) .j-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--j-serif);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--j-ink);
+  line-height: 1.3;
+}
+:where(.crypt-lord-judgment-mount) .j-title svg {
+  color: var(--ac);
+  flex-shrink: 0;
+  transition: filter 0.25s ease;
+}
+:where(.crypt-lord-judgment-mount) .j-head:hover .j-title svg {
+  filter: drop-shadow(0 0 6px var(--ac-glow));
+}
+:where(.crypt-lord-judgment-mount) .j-sub {
+  font-size: 12px;
+  color: var(--j-soft);
+  margin-top: 2px;
+  line-height: 1.35;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  transition: color 0.22s ease;
+}
+:where(.crypt-lord-judgment-mount) .j-head:hover .j-sub {
+  color: var(--j-ink);
+}
+:where(.crypt-lord-judgment-mount) .j-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+:where(.crypt-lord-judgment-mount) .j-chevron {
+  color: var(--j-faint);
+  display: inline-flex;
+  transition: transform 0.26s ease, color 0.2s ease;
+}
+:where(.crypt-lord-judgment-mount) .judgment-block[data-collapsed="false"] .j-chevron {
+  transform: rotate(180deg);
+}
+:where(.crypt-lord-judgment-mount) .j-head:hover .j-chevron {
+  color: var(--ac);
+}
+
+/* 纯文字流光徽章（无方框阴影） */
+:where(.crypt-lord-judgment-mount) .badge-clean {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--j-serif);
+  font-size: 12.5px;
+}
+:where(.crypt-lord-judgment-mount) .badge-clean__rate {
+  color: var(--j-soft);
+}
+:where(.crypt-lord-judgment-mount) .badge-clean__rate b {
+  color: var(--ac);
+  font-weight: 700;
+  margin-left: 3px;
+}
+:where(.crypt-lord-judgment-mount) .badge-clean__seal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px;
+  background: radial-gradient(ellipse at center, var(--ac-soft) 0%, var(--ac-soft) 25%, transparent 72%);
+  color: var(--ac);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+:where(.crypt-lord-judgment-mount) .badge-clean__seal svg {
+  animation: clAmbientPulse 3.2s ease-in-out infinite;
+}
+:where(.crypt-lord-judgment-mount) .badge-clean__seal svg:last-child {
+  animation-delay: 1.6s;
+}
+:where(.crypt-lord-judgment-mount) .badge-clean__word {
+  background: linear-gradient(110deg, var(--ac) 35%, var(--ac-hi) 50%, var(--ac) 65%);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: clTextShimmer 4.5s ease-in-out infinite;
+}
+:where(.crypt-lord-judgment-mount) .judgment-block[data-outcome="crit-failure"] .badge-clean__word {
+  animation: clTextShimmer 4.5s ease-in-out infinite, clCritIdle 2.2s ease-in-out infinite;
+}
+
+/* 详情区共用排版 */
+:where(.crypt-lord-judgment-mount) .j-sec {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ac);
+  margin: 0 0 5px;
+  letter-spacing: 0.05em;
+}
+:where(.crypt-lord-judgment-mount) .j-req {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--j-soft);
+  line-height: 1.5;
+}
+:where(.crypt-lord-judgment-mount) .j-req-line {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:where(.crypt-lord-judgment-mount) .j-req b {
+  color: var(--j-ink);
+  font-weight: 600;
+  margin-left: 6px;
+}
+:where(.crypt-lord-judgment-mount) .g4 {
+  display: grid;
+  grid-template-columns: 0.75fr 1.9fr 0.75fr 0.8fr;
+  padding: 6px 0 2px;
+}
+:where(.crypt-lord-judgment-mount) .g4-col {
+  position: relative;
+  padding: 2px 8px;
+  text-align: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:where(.crypt-lord-judgment-mount) .g4-col small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--j-faint);
+}
+:where(.crypt-lord-judgment-mount) .g4-col strong {
+  display: block;
+  font-family: var(--j-serif);
+  font-size: 13px;
+  color: var(--j-ink);
+  margin-top: 2px;
+}
+:where(.crypt-lord-judgment-mount) .g4-col .j-roll {
+  color: var(--ac);
+  font-size: 15px;
+}
+
+:where(.crypt-lord-judgment-mount) .j-foot {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+:where(.crypt-lord-judgment-mount) .j-result {
+  font-family: var(--j-serif);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--res-ink);
+}
+:where(.crypt-lord-judgment-mount) .judgment-block[data-outcome="crit-success"] .j-result {
+  background: linear-gradient(110deg, var(--res-ink) 32%, var(--ac-hi) 50%, var(--res-ink) 68%);
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: clTextShimmer 4.2s ease-in-out infinite;
+}
+:where(.crypt-lord-judgment-mount) .judgment-block[data-outcome="crit-failure"] .j-result {
+  animation: clCritVerdictPulse 2.4s ease-in-out infinite;
+}
+:where(.crypt-lord-judgment-mount) .judgment-block[data-outcome="crit-failure"][data-collapsed="false"] .j-result {
+  animation: clCritShake 0.42s ease 0.24s both, clCritVerdictPulse 2.4s ease-in-out 0.7s infinite;
+}
+
+:where(.crypt-lord-judgment-mount) .raw-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  padding: 2px;
+  font-size: 12px;
+  color: var(--j-faint);
+  cursor: pointer;
+  border-bottom: 1px dotted var(--ac-line);
+  transition: color 0.18s ease, border-color 0.18s ease;
+}
+:where(.crypt-lord-judgment-mount) .raw-link:hover {
+  color: var(--ac);
+  border-bottom-color: var(--ac);
+}
+:where(.crypt-lord-judgment-mount) .raw-box {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  background: var(--j-raw-bg);
+  border-left: 2px solid var(--ac-line);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--j-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+:where(.crypt-lord-judgment-mount) .judgment-expand-btn {
+  margin-top: 6px;
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  font-size: 12px;
+  color: var(--ac);
+  border-bottom: 1px dotted var(--ac-line);
+  cursor: pointer;
+}
+
+/* ================= 样式一：星序谕示 (axis) ================= */
+.crypt-lord-judgment-mount[data-judgment-style="axis"] .trace-short-rule,
+.crypt-lord-judgment-mount[data-judgment-style="axis"] .trace-col-dot {
+  display: none;
+}
+
+:where(.crypt-lord-judgment-mount) .rhythm-rule {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ac);
+  margin: 4px 0;
+  transform-origin: center;
+}
+:where(.crypt-lord-judgment-mount) .axis-mid-rule {
+  margin: 11px 0 8px;
+}
+:where(.crypt-lord-judgment-mount) .rhythm-wing {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:where(.crypt-lord-judgment-mount) .rhythm-wing::before {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--ac-line));
+}
+:where(.crypt-lord-judgment-mount) .rhythm-wing--right::before {
+  order: 2;
+  background: linear-gradient(90deg, var(--ac-line), transparent);
+}
+:where(.crypt-lord-judgment-mount) .rhythm-sparkles {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 9px;
+  opacity: 0.78;
+  flex-shrink: 0;
+}
+:where(.crypt-lord-judgment-mount) .rhythm-sparkles .sp-dot {
+  animation: clAmbientPulse 2.8s ease-in-out infinite;
+}
+:where(.crypt-lord-judgment-mount) .rhythm-sparkles .sp-dot:nth-child(2) {
+  animation-delay: 0.9s;
+}
+:where(.crypt-lord-judgment-mount) .rhythm-sparkles .sp-dot:nth-child(3) {
+  animation-delay: 1.8s;
+}
+:where(.crypt-lord-judgment-mount) .rhythm-word {
+  font-family: var(--j-serif);
+  font-size: 10px;
+  letter-spacing: 0.34em;
+  color: var(--ac);
+  opacity: 0.82;
+  padding-left: 0.34em;
+  white-space: nowrap;
+}
+
+.crypt-lord-judgment-mount[data-judgment-style="axis"] .judgment-block[data-collapsed="false"] .axis-mid-rule {
+  animation: clCenterUnfurl 0.44s cubic-bezier(.22, 1, .36, 1) 0.04s both;
+}
+.crypt-lord-judgment-mount[data-judgment-style="axis"] .judgment-block[data-collapsed="false"] .axis-star {
+  animation: clStarTwinkle 0.48s cubic-bezier(.22, 1, .36, 1) 0.14s both;
+}
+.crypt-lord-judgment-mount[data-judgment-style="axis"] .judgment-block[data-collapsed="false"] .j-req-line {
+  animation: clSlideFadeUp 0.32s ease both;
+}
+.crypt-lord-judgment-mount[data-judgment-style="axis"] .judgment-block[data-collapsed="false"] .j-req-line:nth-child(2) {
+  animation-delay: 0.05s;
+}
+.crypt-lord-judgment-mount[data-judgment-style="axis"] .judgment-block[data-collapsed="false"] .j-req-line:nth-child(3) {
+  animation-delay: 0.10s;
+}
+.crypt-lord-judgment-mount[data-judgment-style="axis"] .judgment-block[data-collapsed="false"] .g4-col {
+  animation: clSlideFadeUp 0.34s cubic-bezier(.22, 1, .36, 1) both;
+}
+.crypt-lord-judgment-mount[data-judgment-style="axis"] .judgment-block[data-collapsed="false"] .g4-col:nth-child(1) { animation-delay: 0.10s; }
+.crypt-lord-judgment-mount[data-judgment-style="axis"] .judgment-block[data-collapsed="false"] .g4-col:nth-child(2) { animation-delay: 0.15s; }
+.crypt-lord-judgment-mount[data-judgment-style="axis"] .judgment-block[data-collapsed="false"] .g4-col:nth-child(3) { animation-delay: 0.20s; }
+.crypt-lord-judgment-mount[data-judgment-style="axis"] .judgment-block[data-collapsed="false"] .g4-col:nth-child(4) { animation-delay: 0.25s; }
+.crypt-lord-judgment-mount[data-judgment-style="axis"] .judgment-block[data-collapsed="false"] .j-roll {
+  animation: clRollPop 0.4s cubic-bezier(.22, 1, .36, 1) 0.22s both;
+}
+.crypt-lord-judgment-mount[data-judgment-style="axis"] .judgment-block[data-collapsed="false"] .j-result {
+  animation: clSlideFadeUp 0.34s ease 0.26s both;
+}
+.crypt-lord-judgment-mount[data-judgment-style="axis"] .judgment-block[data-collapsed="false"] .badge-clean__seal {
+  animation: clSealTextGlow 0.8s ease 0.18s both;
+}
+.crypt-lord-judgment-mount[data-judgment-style="axis"] .judgment-block[data-outcome="crit-failure"][data-collapsed="false"] .j-roll {
+  animation: clCritShake 0.38s ease 0.2s both;
+}
+
+/* ================= 样式二：幽微星迹 (trace) ================= */
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .rhythm-rule {
+  display: none;
+}
+
+:where(.crypt-lord-judgment-mount) .trace-short-rule {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 2px 6px;
+  color: var(--ac);
+}
+:where(.crypt-lord-judgment-mount) .trace-short-nodes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9px;
+  line-height: 1;
+}
+:where(.crypt-lord-judgment-mount) .trace-short-nodes svg {
+  animation: clAmbientPulse 3.4s ease-in-out infinite;
+}
+:where(.crypt-lord-judgment-mount) .trace-short-nodes .tn-sub {
+  transform: translateY(3px);
+  opacity: 0.8;
+  animation: clAmbientPulse 3.4s ease-in-out 1.1s infinite;
+}
+:where(.crypt-lord-judgment-mount) .trace-short-nodes .tn-dot {
+  transform: translateY(-2px);
+  opacity: 0.7;
+  animation: clAmbientPulse 3.4s ease-in-out 2.2s infinite;
+}
+:where(.crypt-lord-judgment-mount) .trace-short-line {
+  position: relative;
+  width: 132px;
+  height: 1px;
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--ac-line), transparent);
+  transition: width 0.32s cubic-bezier(.22, 1, .36, 1);
+}
+:where(.crypt-lord-judgment-mount) .trace-short-line::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--ac-hi), transparent);
+  background-size: 60% 100%;
+  background-repeat: no-repeat;
+  transform: translateX(-120%);
+}
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block:hover .trace-short-line {
+  width: 176px;
+}
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block:hover .trace-short-line::after {
+  animation: clLineSweep 1.1s ease;
+}
+
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-calculation {
+  margin-top: 12px;
+}
+:where(.crypt-lord-judgment-mount) .trace-col-dot {
+  display: block;
+  font-size: 8px;
+  color: var(--ac);
+  opacity: 0.55;
+  margin-top: 3px;
+}
+
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block[data-collapsed="false"] .j-req-line {
+  animation: clSlideFadeRight 0.32s ease both;
+}
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block[data-collapsed="false"] .j-req-line:nth-child(2) {
+  animation-delay: 0.05s;
+}
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block[data-collapsed="false"] .j-req-line:nth-child(3) {
+  animation-delay: 0.10s;
+}
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block[data-collapsed="false"] .g4-col {
+  animation: clSlideFadeUp 0.34s cubic-bezier(.22, 1, .36, 1) both;
+}
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block[data-collapsed="false"] .g4-col:nth-child(1) { animation-delay: 0.08s; }
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block[data-collapsed="false"] .g4-col:nth-child(2) { animation-delay: 0.13s; }
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block[data-collapsed="false"] .g4-col:nth-child(3) { animation-delay: 0.18s; }
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block[data-collapsed="false"] .g4-col:nth-child(4) { animation-delay: 0.23s; }
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block[data-collapsed="false"] .g4-col:nth-child(1) .trace-col-dot { animation: clSlideFadeUp 0.34s ease 0.14s both; }
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block[data-collapsed="false"] .g4-col:nth-child(2) .trace-col-dot { animation: clSlideFadeUp 0.34s ease 0.18s both; }
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block[data-collapsed="false"] .g4-col:nth-child(3) .trace-col-dot { animation: clSlideFadeUp 0.34s ease 0.22s both; }
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block[data-collapsed="false"] .g4-col:nth-child(4) .trace-col-dot { animation: clSlideFadeUp 0.34s ease 0.26s both; }
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block[data-collapsed="false"] .j-roll {
+  animation: clRollPop 0.4s cubic-bezier(.22, 1, .36, 1) 0.2s both;
+}
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block[data-collapsed="false"] .j-result {
+  animation: clSlideFadeRight 0.34s ease 0.26s both;
+}
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block[data-collapsed="false"] .badge-clean__seal {
+  animation: clSealTextGlow 0.8s ease 0.18s both;
+}
+.crypt-lord-judgment-mount[data-judgment-style="trace"] .judgment-block[data-outcome="crit-failure"][data-collapsed="false"] .j-roll {
+  animation: clCritShake 0.38s ease 0.2s both;
+}
+
+/* 对抗判定兼容区块 */
+:where(.crypt-lord-judgment-mount) .judgment-section + .judgment-section {
+  margin-top: 10px;
+}
+:where(.crypt-lord-judgment-mount) .judgment-section h4 {
+  margin: 0 0 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ac);
+}
+:where(.crypt-lord-judgment-mount) .combat-vs-layout {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+:where(.crypt-lord-judgment-mount) .combat-side {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 6px 8px;
+  background: var(--j-raw-bg);
+  border-left: 2px solid var(--ac-line);
+  font-size: 12px;
+}
+:where(.crypt-lord-judgment-mount) .combat-vs-divider {
+  display: flex;
+  align-items: center;
+  font-family: var(--j-serif);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ac);
+}
+:where(.crypt-lord-judgment-mount) .raw-info-list {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--j-soft);
+}
+:where(.crypt-lord-judgment-mount) .raw-info-line.highlight-initiative,
+:where(.crypt-lord-judgment-mount) .raw-info-line.highlight-result {
+  color: var(--ac);
+  font-weight: 600;
+}
+
+/* 简化特效模式 */
+.crypt-lord-judgment-mount.simplified-mode *,
+.crypt-lord-judgment-mount.simplified-mode *::before,
+.crypt-lord-judgment-mount.simplified-mode *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (max-width: 640px) {
+  :where(.crypt-lord-judgment-mount) .j-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  :where(.crypt-lord-judgment-mount) .g4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 0;
+  }
+  :where(.crypt-lord-judgment-mount) .combat-vs-layout {
+    flex-wrap: wrap;
+  }
 }
