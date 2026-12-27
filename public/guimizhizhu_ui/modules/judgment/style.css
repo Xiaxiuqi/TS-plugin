@@ -419,22 +419,37 @@
   animation: clCritShake 0.42s ease 0.24s both, clCritVerdictPulse 2.4s ease-in-out 0.7s infinite;
 }
 
-:where(.crypt-lord-judgment-mount) .raw-link {
+.crypt-lord-judgment-mount button.raw-link.crypt-lord-judgment-raw-toggle {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  appearance: none;
+  -webkit-appearance: none;
   border: 0;
+  border-radius: 0;
+  border-bottom: 1px dotted var(--ac-line);
   background: transparent;
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
   padding: 2px;
+  margin: 0;
+  min-height: 0;
+  height: auto;
+  font: inherit;
   font-size: 12px;
+  line-height: 1.4;
   color: var(--j-faint);
   cursor: pointer;
-  border-bottom: 1px dotted var(--ac-line);
   transition: color 0.18s ease, border-color 0.18s ease;
 }
-:where(.crypt-lord-judgment-mount) .raw-link:hover {
+.crypt-lord-judgment-mount button.raw-link.crypt-lord-judgment-raw-toggle:hover,
+.crypt-lord-judgment-mount button.raw-link.crypt-lord-judgment-raw-toggle:focus-visible {
   color: var(--ac);
   border-bottom-color: var(--ac);
+  background: transparent;
+  background-color: transparent;
+  box-shadow: none;
 }
 :where(.crypt-lord-judgment-mount) .raw-box {
   margin: 10px 0 0;
@@ -448,14 +463,22 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-:where(.crypt-lord-judgment-mount) .judgment-expand-btn {
+.crypt-lord-judgment-mount button.judgment-expand-btn {
   margin-top: 6px;
+  appearance: none;
+  -webkit-appearance: none;
   border: 0;
+  border-radius: 0;
+  border-bottom: 1px dotted var(--ac-line);
   background: transparent;
+  background-color: transparent;
+  box-shadow: none;
   padding: 2px 0;
+  min-height: 0;
+  height: auto;
+  font: inherit;
   font-size: 12px;
   color: var(--ac);
-  border-bottom: 1px dotted var(--ac-line);
   cursor: pointer;
 }
 
