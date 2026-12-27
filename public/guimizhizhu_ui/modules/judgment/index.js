@@ -271,7 +271,7 @@
     const unmatchedInline = [...inlineMatchedRaws].map(norm);
     const remainingLogs = allLogs.filter(raw => {
       const nRaw = norm(raw);
-      const idx = unmatchedInline.findIndex(m => nRaw === m || nRaw.startsWith(`${m} `));
+      const idx = unmatchedInline.findIndex(m => nRaw === m || nRaw.startsWith(m));
       if (idx === -1) return true;
       unmatchedInline.splice(idx, 1);
       return false;
