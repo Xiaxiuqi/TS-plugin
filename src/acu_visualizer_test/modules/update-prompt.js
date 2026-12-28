@@ -247,13 +247,16 @@ export function maybeShowV2UpdatePrompt(deps = {}) {
     }
 
     setButtonsBusy(true);
-    $status.html('<p class="acu-v2-result-sub">正在备份旧版地址并写入 2.0 正式版，即将自动刷新页面...</p>').show();
+    $status
+      .html('<p class="acu-v2-result-sub">正在备份旧版地址并写入 2.0 正式版，等待酒馆保存配置后将自动刷新（约 2.5 秒）...</p>')
+      .show();
 
     const hostWin = getParentWindow();
     const topWin = hostWin.top || hostWin;
     // 绑定顶层窗口原生 location.reload，避免子 iframe 卸载后跨窗口闭包失效
     const reloadTopWindow = topWin.Function.prototype.bind.call(topWin.location.reload, topWin.location);
-    const fallbackReloadTimer = topWin.setTimeout(reloadTopWindow, 1200);
+    // 留足酒馆 saveSettingsDebounced 落盘时间（约 1s 防抖 + 请求耗时），避免提前刷新导致写入丢失
+    const fallbackReloadTimer = topWin.setTimeout(reloadTopWindow, 3500);
 
     try {
       await Promise.resolve(
@@ -272,7 +275,7 @@ export function maybeShowV2UpdatePrompt(deps = {}) {
         ),
       );
       topWin.clearTimeout(fallbackReloadTimer);
-      reloadTopWindow();
+      topWin.setTimeout(reloadTopWindow, 2500);
     } catch (error) {
       topWin.clearTimeout(fallbackReloadTimer);
       console.error('[ACU] 替换脚本失败:', error);
