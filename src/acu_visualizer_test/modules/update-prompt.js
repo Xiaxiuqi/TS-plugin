@@ -251,10 +251,9 @@ export function maybeShowV2UpdatePrompt(deps = {}) {
 
     const hostWin = getParentWindow();
     const topWin = hostWin.top || hostWin;
-    // 在顶层窗口挂兜底定时器：防止 updateScriptTreesWith 更新当前脚本时销毁脚本 iframe 导致子窗口定时器被取消
-    const fallbackReloadTimer = topWin.setTimeout(() => {
-      topWin.location.reload();
-    }, 1200);
+    // 绑定顶层窗口原生 location.reload，避免子 iframe 卸载后跨窗口闭包失效
+    const reloadTopWindow = topWin.Function.prototype.bind.call(topWin.location.reload, topWin.location);
+    const fallbackReloadTimer = topWin.setTimeout(reloadTopWindow, 1200);
 
     try {
       await Promise.resolve(
@@ -273,9 +272,7 @@ export function maybeShowV2UpdatePrompt(deps = {}) {
         ),
       );
       topWin.clearTimeout(fallbackReloadTimer);
-      topWin.setTimeout(() => {
-        topWin.location.reload();
-      }, 200);
+      reloadTopWindow();
     } catch (error) {
       topWin.clearTimeout(fallbackReloadTimer);
       console.error('[ACU] 替换脚本失败:', error);
