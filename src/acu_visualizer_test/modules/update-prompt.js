@@ -1,6 +1,6 @@
 // ACU Visualizer 1.x -> 2.0 正式版更新提醒弹窗模块
 
-import { getCore, getParentWindow } from '../core/bridge.js';
+import { getCore, getParentWindow, getSillyTavern } from '../core/bridge.js';
 import { STORAGE_KEYS } from '../core/constants.js';
 import { removeWithEvents } from '../core/dom-cleanup.js';
 
@@ -252,7 +252,7 @@ export function maybeShowV2UpdatePrompt(deps = {}) {
     const hostWin = getParentWindow();
     const topWin = hostWin.top || hostWin;
     const reloadTopWindow = topWin.Function.prototype.bind.call(topWin.location.reload, topWin.location);
-    const fallbackReloadTimer = topWin.setTimeout(reloadTopWindow, 3000);
+    const fallbackReloadTimer = topWin.setTimeout(reloadTopWindow, 4000);
 
     try {
       await Promise.resolve(
@@ -270,8 +270,9 @@ export function maybeShowV2UpdatePrompt(deps = {}) {
           { type: located.scope },
         ),
       );
+      await Promise.resolve(getSillyTavern()?.getContext?.()?.saveSettingsDebounced?.());
       topWin.clearTimeout(fallbackReloadTimer);
-      topWin.setTimeout(reloadTopWindow, 3000);
+      reloadTopWindow();
     } catch (error) {
       topWin.clearTimeout(fallbackReloadTimer);
       console.error('[ACU] 替换脚本失败:', error);
