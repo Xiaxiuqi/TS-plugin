@@ -18,6 +18,7 @@ import {
   getTableExpandedState,
   saveInnerScrollPositionState,
 } from './theme.js';
+import { maybeShowV2UpdatePrompt } from './update-prompt.js';
 import {
   generateDataHash,
   generateDiffMap,
@@ -259,6 +260,7 @@ export function insertTableAfterLatestAIMessage(deps = {}) {
   state.scroll.currentTableScrollTop = getInnerScrollPositionState();
   setTimeout(() => deps.applySavedScrollPositionImmediately?.(), 50);
   state.flags.isFirstRender = false;
+  maybeShowV2UpdatePrompt(deps);
 }
 
 export function bindTableEvents(deps = {}) {

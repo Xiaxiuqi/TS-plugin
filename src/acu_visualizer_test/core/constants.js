@@ -17,6 +17,7 @@ export const STORAGE_KEYS = Object.freeze({
   TAB_STATUS: 'acu_tab_status_v8_1',
   CELL_HISTORY: 'acu_cell_history_v8_8',
   CLEANUP_SETTINGS: 'acu_cleanup_settings_v8_9',
+  V2_UPDATE_DISMISSED: 'acu_v2_update_prompt_dismissed',
 });
 
 export const STORAGE_SIZE_LIMIT_MB = 4;
