@@ -9,7 +9,7 @@ const DISCORD_URL = 'https://discord.com/channels/1134557553011998840/1486958957
 const NEW_SCRIPT_NAME = '兼容性可视化表格2.0';
 const SCRIPT_SCOPES = ['global', 'preset', 'character'];
 
-let hasShownInThisPage = false;
+let hasClosedInThisSession = false;
 
 function isPromptDismissed() {
   try {
@@ -137,16 +137,15 @@ function closeUpdateModal($container) {
 }
 
 export function maybeShowV2UpdatePrompt(deps = {}) {
-  if (hasShownInThisPage || isPromptDismissed()) return;
+  if (hasClosedInThisSession || isPromptDismissed()) return;
 
   const { $ } = deps.core || getCore();
   if (!$) return;
 
   const $container = $('.acu-table-container').first();
   if ($container.length === 0) return;
+  if ($container.find('.acu-v2-update-overlay').length > 0) return;
 
-  hasShownInThisPage = true;
-  closeUpdateModal($container);
   $container.addClass('acu-has-update-modal');
 
   const modalHtml = `
@@ -212,6 +211,7 @@ export function maybeShowV2UpdatePrompt(deps = {}) {
 
   $overlay.on('click.acuV2', '[data-action="close"], [data-action="skip"]', e => {
     e.stopPropagation();
+    hasClosedInThisSession = true;
     persistCheckboxIfNeeded();
     closeUpdateModal($container);
   });
