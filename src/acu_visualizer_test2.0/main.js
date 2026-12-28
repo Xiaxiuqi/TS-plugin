@@ -55,20 +55,6 @@ export function bootstrapAcuVisualizerTest() {
   const hostDocument = hostWindow.document || document;
 
   try {
-    const pendingReloadTs = Number(localStorage.getItem('acu_v2_pending_reload') || 0);
-    if (pendingReloadTs > 0) {
-      localStorage.removeItem('acu_v2_pending_reload');
-      if (Date.now() - pendingReloadTs < 15000) {
-        const topWin = hostWindow.top || hostWindow;
-        topWin.setTimeout(() => topWin.location.reload(), 1200);
-        return null;
-      }
-    }
-  } catch (error) {
-    console.warn('[ACU 2.0] check pending reload failed:', error);
-  }
-
-  try {
     hostWindow.ACUVisualizerTest?.destroy?.();
   } catch (error) {
     console.warn('[ACU TEST] destroy previous instance failed:', error);

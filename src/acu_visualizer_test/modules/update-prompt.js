@@ -1,6 +1,6 @@
 // ACU Visualizer 1.x -> 2.0 正式版更新提醒弹窗模块
 
-import { getCore, getParentWindow, getSillyTavern } from '../core/bridge.js';
+import { getCore, getParentWindow } from '../core/bridge.js';
 import { STORAGE_KEYS } from '../core/constants.js';
 import { removeWithEvents } from '../core/dom-cleanup.js';
 
@@ -169,7 +169,7 @@ export function maybeShowV2UpdatePrompt(deps = {}) {
               <button type="button" class="acu-v2-btn acu-v2-btn-primary" data-action="replace">
                 直接替换当前版本
               </button>
-              <p class="acu-v2-option-note">将旧版内容备份至「作者备注」（【旧版：原脚本内容】），替换脚本为 2.0 正式版并自动刷新页面。随时可以使用作者备注中的旧版地址替换回新版以退回当前版本（或前往discord主贴查看标注信息）</p>
+              <p class="acu-v2-option-note">将旧版内容备份至「作者备注」（【旧版：原脚本内容】），替换脚本为 2.0 正式版（替换后请手动刷新页面）。随时可以使用作者备注中的旧版地址替换回新版以退回当前版本（或前往discord主贴查看标注信息）</p>
             </div>
 
             <div class="acu-v2-option-item">
@@ -228,7 +228,7 @@ export function maybeShowV2UpdatePrompt(deps = {}) {
     }
   };
 
-  // 1. 直接替换当前版本并自动刷新
+  // 1. 直接替换当前版本（完成后提示用户手动刷新页面）
   $overlay.on('click.acuV2', '[data-action="replace"]', async e => {
     e.stopPropagation();
     persistCheckboxIfNeeded();
@@ -247,19 +247,9 @@ export function maybeShowV2UpdatePrompt(deps = {}) {
     }
 
     setButtonsBusy(true);
-    $status.html('<p class="acu-v2-result-sub">正在备份旧版地址并写入 2.0 正式版，即将自动刷新页面...</p>').show();
-
-    const hostWin = getParentWindow();
-    const topWin = hostWin.top || hostWin;
-    const reloadTopWindow = topWin.Function.prototype.bind.call(topWin.location.reload, topWin.location);
-    const fallbackReloadTimer = topWin.setTimeout(reloadTopWindow, 4000);
+    $status.html('<p class="acu-v2-result-sub">正在备份旧版地址并写入 2.0 正式版...</p>').show();
 
     try {
-      try {
-        localStorage.setItem('acu_v2_pending_reload', String(Date.now()));
-      } catch (storageErr) {
-        // ignore
-      }
       await Promise.resolve(
         api.updateScriptTreesWith(
           trees =>
@@ -275,11 +265,14 @@ export function maybeShowV2UpdatePrompt(deps = {}) {
           { type: located.scope },
         ),
       );
-      await Promise.resolve(getSillyTavern()?.getContext?.()?.saveSettingsDebounced?.());
-      topWin.clearTimeout(fallbackReloadTimer);
-      reloadTopWindow();
+      showResultState(`
+        <div class="acu-v2-result-box">
+          <p><strong>已替换为 2.0 正式版</strong>（旧版地址已备份至「作者备注」）。</p>
+          <p class="acu-v2-result-sub">请手动刷新页面以完成加载并同步脚本列表。</p>
+          <p class="acu-v2-result-sub">Discord 主贴：<a href="${escapeHtml(DISCORD_URL)}" target="_blank" rel="noopener noreferrer">${escapeHtml(DISCORD_URL)}</a></p>
+        </div>
+      `);
     } catch (error) {
-      topWin.clearTimeout(fallbackReloadTimer);
       console.error('[ACU] 替换脚本失败:', error);
       setButtonsBusy(false);
       showResultState(`
