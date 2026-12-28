@@ -255,6 +255,11 @@ export function maybeShowV2UpdatePrompt(deps = {}) {
     const fallbackReloadTimer = topWin.setTimeout(reloadTopWindow, 4000);
 
     try {
+      try {
+        localStorage.setItem('acu_v2_pending_reload', String(Date.now()));
+      } catch (storageErr) {
+        // ignore
+      }
       await Promise.resolve(
         api.updateScriptTreesWith(
           trees =>
