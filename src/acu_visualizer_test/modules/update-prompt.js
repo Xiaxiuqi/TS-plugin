@@ -1,6 +1,6 @@
 // ACU Visualizer 1.x -> 2.0 正式版更新提醒弹窗模块
 
-import { getCore, getParentWindow } from '../core/bridge.js';
+import { getCore, getParentWindow, getSillyTavern } from '../core/bridge.js';
 import { STORAGE_KEYS } from '../core/constants.js';
 import { removeWithEvents } from '../core/dom-cleanup.js';
 
@@ -247,16 +247,21 @@ export function maybeShowV2UpdatePrompt(deps = {}) {
     }
 
     setButtonsBusy(true);
-    $status
-      .html('<p class="acu-v2-result-sub">正在备份旧版地址并写入 2.0 正式版，等待酒馆保存配置后将自动刷新（约 2.5 秒）...</p>')
-      .show();
+    $status.html('<p class="acu-v2-result-sub">正在备份旧版地址并写入 2.0 正式版...</p>').show();
 
     const hostWin = getParentWindow();
     const topWin = hostWin.top || hostWin;
-    // 绑定顶层窗口原生 location.reload，避免子 iframe 卸载后跨窗口闭包失效
     const reloadTopWindow = topWin.Function.prototype.bind.call(topWin.location.reload, topWin.location);
-    // 留足酒馆 saveSettingsDebounced 落盘时间（约 1s 防抖 + 请求耗时），避免提前刷新导致写入丢失
-    const fallbackReloadTimer = topWin.setTimeout(reloadTopWindow, 3500);
+
+    const isUpdatedInTrees = () => {
+      try {
+        const trees = api.getScriptTrees({ type: located.scope });
+        const current = findScriptInTrees(trees, script => script.id === located.scriptId);
+        return Boolean(current && typeof current.content === 'string' && current.content.trim() === NEW_IMPORT);
+      } catch (err) {
+        return false;
+      }
+    };
 
     try {
       await Promise.resolve(
@@ -274,10 +279,44 @@ export function maybeShowV2UpdatePrompt(deps = {}) {
           { type: located.scope },
         ),
       );
-      topWin.clearTimeout(fallbackReloadTimer);
-      topWin.setTimeout(reloadTopWindow, 2500);
+
+      // 轮询校验确实已写入新版内容，未确认前绝不刷新
+      let verified = isUpdatedInTrees();
+      if (!verified) {
+        const deadline = Date.now() + 5000;
+        while (!verified && Date.now() < deadline) {
+          await new Promise(resolve => setTimeout(resolve, 250));
+          verified = isUpdatedInTrees();
+        }
+      }
+
+      if (!verified) {
+        setButtonsBusy(false);
+        showResultState(`
+          <div class="acu-v2-result-box">
+            <p><strong>未检测到脚本内容成功替换为 2.0</strong>，已取消自动刷新。请手动将脚本内容替换为：</p>
+            <code class="acu-v2-code">${escapeHtml(NEW_IMPORT)}</code>
+            <p class="acu-v2-result-sub">Discord 主贴：<a href="${escapeHtml(DISCORD_URL)}" target="_blank" rel="noopener noreferrer">${escapeHtml(DISCORD_URL)}</a></p>
+          </div>
+        `);
+        return;
+      }
+
+      // 确认已替换为新版后，尝试立即刷盘酒馆设置再延时刷新
+      try {
+        const stCtx = getSillyTavern()?.getContext?.();
+        if (typeof stCtx?.saveSettingsDebounced?.flush === 'function') {
+          await Promise.resolve(stCtx.saveSettingsDebounced.flush());
+        } else if (typeof stCtx?.saveSettings === 'function') {
+          await Promise.resolve(stCtx.saveSettings());
+        }
+      } catch (saveErr) {
+        console.warn('[ACU] flush saveSettings 跳过:', saveErr);
+      }
+
+      $status.html('<p class="acu-v2-result-sub">已确认替换为 2.0 正式版，正在保存并刷新页面...</p>').show();
+      topWin.setTimeout(reloadTopWindow, 1500);
     } catch (error) {
-      topWin.clearTimeout(fallbackReloadTimer);
       console.error('[ACU] 替换脚本失败:', error);
       setButtonsBusy(false);
       showResultState(`
