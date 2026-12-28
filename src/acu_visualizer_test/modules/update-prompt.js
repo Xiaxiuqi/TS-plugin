@@ -249,6 +249,13 @@ export function maybeShowV2UpdatePrompt(deps = {}) {
     setButtonsBusy(true);
     $status.html('<p class="acu-v2-result-sub">正在备份旧版地址并写入 2.0 正式版，即将自动刷新页面...</p>').show();
 
+    const hostWin = getParentWindow();
+    const topWin = hostWin.top || hostWin;
+    // 在顶层窗口挂兜底定时器：防止 updateScriptTreesWith 更新当前脚本时销毁脚本 iframe 导致子窗口定时器被取消
+    const fallbackReloadTimer = topWin.setTimeout(() => {
+      topWin.location.reload();
+    }, 1200);
+
     try {
       await Promise.resolve(
         api.updateScriptTreesWith(
@@ -265,11 +272,12 @@ export function maybeShowV2UpdatePrompt(deps = {}) {
           { type: located.scope },
         ),
       );
-      setTimeout(() => {
-        const hostWin = getParentWindow();
-        hostWin.location.reload();
-      }, 300);
+      topWin.clearTimeout(fallbackReloadTimer);
+      topWin.setTimeout(() => {
+        topWin.location.reload();
+      }, 200);
     } catch (error) {
+      topWin.clearTimeout(fallbackReloadTimer);
       console.error('[ACU] 替换脚本失败:', error);
       setButtonsBusy(false);
       showResultState(`
