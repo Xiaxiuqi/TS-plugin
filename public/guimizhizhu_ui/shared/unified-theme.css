@@ -247,24 +247,17 @@
   }
 }
 
-/* In-chat status bar and action options: frame on the shared palette. */
-:root :is(.crypt-lord-native-floor-status-bar, .crypt-lord-action-options) {
+/* In-chat action options: frame on the shared palette. (Status bar uses transparent axis layout.) */
+:root .crypt-lord-action-options {
   --cl-gold: var(--cl-brass); --cl-bronze: var(--cl-brass); --cl-border: var(--cl-line); --cl-panel: var(--cl-ink);
   --cl-panel-soft: var(--cl-ink-2); --cl-muted: var(--cl-text-soft); --cl-edge: var(--cl-line); --cl-edge-soft: var(--cl-ink-3);
   --cl-action-gold: var(--cl-brass); --cl-action-text: var(--cl-text); --cl-action-muted: var(--cl-text-soft); --cl-accent: var(--cl-sage);
 }
-:root :is(.crypt-lord-native-floor-status-bar, .crypt-lord-action-options) {
+:root .crypt-lord-action-options {
   border: 1px solid var(--cl-edge) !important; border-radius: 8px; background: var(--cl-panel) !important;
   color: var(--cl-text); box-shadow: 0 6px (0, 0, 0, .28); font-family: var(--cl-font, "Microsoft YaHei", sans-serif);
 }
-:root :is(.crypt-lord-native-floor-status-bar__header, .crypt-lord-action-options__header) { border-bottom-color: var(--cl-edge-soft); background: var(--cl-panel-soft); }
-:root .crypt-lord-native-floor-status-bar__status-item { border-right-color: var(--cl-edge-soft); }
-:root .crypt-lord-native-floor-status-bar__wallet { border-color: var(--cl-edge-soft); background: transparent; }
-:root .crypt-lord-native-floor-status-bar__progress { border-color: var(--cl-edge); background: var(--cl-panel-soft); }
-:root .crypt-lord-native-floor-status-bar__progress-fill { background: linear-gradient(90deg, var(--cl-accent), var(--cl-gold)); }
-:root :is(.crypt-lord-native-floor-status-bar__button, .crypt-lord-native-floor-status-bar__send) { border-color: var(--cl-edge); border-radius: 6px; }
-:root :is(.crypt-lord-native-floor-status-bar__button, .crypt-lord-native-floor-status-bar__send):hover { border-color: var(--cl-gold); background: var(--cl-edge-soft); }
-:root .crypt-lord-native-floor-status-bar__status-item[role="button"]:hover { background: var(--cl-panel-soft); }
+:root .crypt-lord-action-options__header { border-bottom-color: var(--cl-edge-soft); background: var(--cl-panel-soft); }
 :root .crypt-lord-action-options__row { background: transparent; border-radius: 6px; }
 :root .crypt-lord-action-options__row:hover { background: var(--cl-panel-soft); }
 :root .crypt-lord-action-options__number { border-color: var(--cl-edge); color: var(--cl-accent); }
