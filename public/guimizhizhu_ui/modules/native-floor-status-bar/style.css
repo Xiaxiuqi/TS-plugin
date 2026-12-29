@@ -496,6 +496,9 @@
   white-space: pre-wrap;
   font-size: 12px;
 }
+.crypt-lord-native-floor-status-bar__flow-label {
+  color: var(--sb-faint);
+}
 .crypt-lord-native-floor-status-bar__gain {
   color: color-mix(in srgb, var(--sb-ink) 55%, var(--cl-sage, #3f6e5c));
   font-weight: 600;
