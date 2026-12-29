@@ -76,6 +76,10 @@
   color: var(--ac);
   margin: 0;
 }
+.crypt-lord-native-floor-status-bar__axis-rule--bottom {
+  height: 1px;
+  overflow: visible;
+}
 .crypt-lord-native-floor-status-bar__axis-wing {
   flex: 1;
   display: flex;

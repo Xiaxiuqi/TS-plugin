@@ -59,14 +59,22 @@
   }
 
   function currentTheme() {
+    const hostDoc = afterNative.getHost()?.document || document;
+    const rootTheme = hostDoc?.documentElement?.getAttribute?.('data-crypt-lord-theme');
+    if (rootTheme === 'light' || rootTheme === 'dark') return rootTheme;
     try { return window.localStorage?.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
   }
 
   function applyTheme(theme) {
     const normalized = theme === 'light' ? 'light' : 'dark';
     try { window.localStorage?.setItem(THEME_KEY, normalized); } catch { /* unavailable storage */ }
+    try { modules['cryptLord.appearance']?.set?.(normalized); } catch { /* optional appearance module */ }
+    const hostDocument = afterNative.getHost()?.document || document;
+    if (hostDocument?.documentElement) {
+      if (normalized === 'light') hostDocument.documentElement.setAttribute('data-crypt-lord-theme', 'light');
+      else hostDocument.documentElement.removeAttribute('data-crypt-lord-theme');
+    }
     mounted.forEach(element => { element.dataset.theme = normalized; });
-    const hostDocument = afterNative.getHost()?.document;
     Array.from(hostDocument?.querySelectorAll?.('.crypt-lord-original-ui') || []).forEach(element => {
       element.dataset.theme = normalized;
     });
