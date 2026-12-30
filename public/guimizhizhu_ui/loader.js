@@ -561,6 +561,11 @@
       validate: api => validateMethods('cryptLord.originalPlotGuide', api, ['status', 'parseCurrentDate', 'parseEntryDateRange', 'currentEra', 'search', 'lookup', 'dispose']),
     },
     {
+      path: 'core/persona-mod-injector.js',
+      key: 'cryptLord.personaModInjector',
+      validate: api => validateMethods('cryptLord.personaModInjector', api, ['status', 'renderEjs', 'extractScanText', 'promptFor', 'dispose']),
+    },
+    {
       path: 'core/source-castle-state.js',
       key: 'cryptLord.sourceCastleState',
       validate: api => validateMethods('cryptLord.sourceCastleState', api, ['status', 'collect', 'assertCurrent', 'formatLogs', 'dispose']),
