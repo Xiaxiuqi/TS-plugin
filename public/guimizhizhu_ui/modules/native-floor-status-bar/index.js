@@ -36,6 +36,8 @@
   let epoch = 0;
   let scanToken = 0;
   let generating = false;
+  let particleObserver = null;
+  let visibilityCleanup = null;
 
   function isRecord(value) {
     return Boolean(value && typeof value === 'object' && !Array.isArray(value));
@@ -84,11 +86,55 @@
     return applyTheme(currentTheme() === 'light' ? 'dark' : 'light');
   }
 
+  function pauseParticleFrame(sys) {
+    if (sys.raf) {
+      sys.view.cancelAnimationFrame?.(sys.raf);
+      sys.raf = 0;
+    }
+    if (sys.ctx && (sys.w || sys.canvas?.width)) {
+      sys.ctx.clearRect?.(0, 0, sys.w || sys.canvas.width, sys.h || sys.canvas.height);
+    }
+  }
+
+  function scheduleParticleFrame(bar, sys) {
+    if (disposed || sys.raf || !sys.visible || sys.doc.hidden || !bar.isConnected) return;
+    sys.raf = sys.view.requestAnimationFrame(sys.loop);
+  }
+
+  function ensureParticleObservers(doc) {
+    const view = doc?.defaultView || window;
+    const IO = view.IntersectionObserver || window.IntersectionObserver;
+    if (!particleObserver && typeof IO === 'function') {
+      particleObserver = new IO(entries => {
+        for (const entry of entries) {
+          const sys = particleSystems.get(entry.target);
+          if (!sys) continue;
+          const nextVisible = Boolean(entry.isIntersecting);
+          if (sys.visible === nextVisible) continue;
+          sys.visible = nextVisible;
+          if (nextVisible) scheduleParticleFrame(entry.target, sys);
+          else pauseParticleFrame(sys);
+        }
+      }, { rootMargin: '120px 0px' });
+    }
+    if (!visibilityCleanup && doc?.addEventListener) {
+      const onVisibility = () => {
+        const hidden = Boolean(doc.hidden);
+        for (const [bar, sys] of particleSystems.entries()) {
+          if (hidden) pauseParticleFrame(sys);
+          else if (sys.visible) scheduleParticleFrame(bar, sys);
+        }
+      };
+      doc.addEventListener('visibilitychange', onVisibility);
+      visibilityCleanup = () => doc.removeEventListener?.('visibilitychange', onVisibility);
+    }
+  }
+
   function stopParticles(bar) {
     const sys = particleSystems.get(bar);
     if (!sys) return;
-    const view = bar.ownerDocument?.defaultView || window;
-    if (sys.raf) view.cancelAnimationFrame?.(sys.raf);
+    particleObserver?.unobserve?.(bar);
+    if (sys.raf) sys.view.cancelAnimationFrame?.(sys.raf);
     sys.canvas?.remove();
     particleSystems.delete(bar);
   }
@@ -106,24 +152,49 @@
     const ctx = canvas.getContext?.('2d');
     if (!ctx) return;
     bar.prepend(canvas);
-    const sys = { canvas, ctx, motes: [], raf: 0, last: 0 };
+    ensureParticleObservers(doc);
+    const sys = {
+      canvas, ctx, doc, view, motes: [], raf: 0, last: 0,
+      lastFrame: 0, lastMeasure: 0, w: 0, h: 0, rect: null,
+      visible: !particleObserver, loop: null,
+    };
     particleSystems.set(bar, sys);
     const loop = now => {
+      sys.raf = 0;
       if (disposed || !bar.isConnected || !particleSystems.has(bar)) {
         stopParticles(bar);
         return;
       }
-      const rect = bar.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        const dpr = Math.min(view.devicePixelRatio || 1, 2);
-        const w = Math.max(1, Math.round(rect.width + 24));
-        const h = Math.max(1, Math.round(rect.height + 24));
-        if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-          canvas.width = w * dpr;
-          canvas.height = h * dpr;
+      if (doc.hidden || !sys.visible) {
+        pauseParticleFrame(sys);
+        return;
+      }
+      if (sys.lastFrame && now - sys.lastFrame < 32) {
+        sys.raf = view.requestAnimationFrame(loop);
+        return;
+      }
+      const dt = sys.lastFrame ? Math.min(3, Math.max(0.5, (now - sys.lastFrame) / 16.67)) : 1;
+      sys.lastFrame = now;
+      if (!sys.w || !sys.h || now - sys.lastMeasure > 240) {
+        const measured = bar.getBoundingClientRect();
+        if (measured.width > 0 && measured.height > 0) {
+          sys.rect = measured;
+          sys.lastMeasure = now;
+          const dpr = Math.min(view.devicePixelRatio || 1, 2);
+          const w = Math.max(1, Math.round(measured.width + 24));
+          const h = Math.max(1, Math.round(measured.height + 24));
+          sys.w = w;
+          sys.h = h;
+          if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+            canvas.width = w * dpr;
+            canvas.height = h * dpr;
+          }
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, w, h);
+      }
+      const rect = sys.rect;
+      if (rect && sys.w > 0 && sys.h > 0) {
+        ctx.clearRect(0, 0, sys.w, sys.h);
         const isDark = (bar.dataset.theme || currentTheme()) !== 'light';
         if (now - sys.last > 240 && sys.motes.length < 10) {
           sys.last = now;
@@ -152,9 +223,9 @@
         }
         for (let i = sys.motes.length - 1; i >= 0; i--) {
           const m = sys.motes[i];
-          m.life += 1;
-          m.x += m.vx;
-          m.y += m.vy;
+          m.life += dt;
+          m.x += m.vx * dt;
+          m.y += m.vy * dt;
           const t = m.life / m.max;
           if (t >= 1) { sys.motes.splice(i, 1); continue; }
           ctx.globalAlpha = Math.sin(t * Math.PI) * 0.78;
@@ -167,7 +238,9 @@
       }
       sys.raf = view.requestAnimationFrame(loop);
     };
-    sys.raf = view.requestAnimationFrame(loop);
+    sys.loop = loop;
+    if (particleObserver) particleObserver.observe(bar);
+    else scheduleParticleFrame(bar, sys);
   }
 
   function remove(messageId) {
@@ -317,18 +390,44 @@
     return wallet;
   }
 
+  function statusRevision(stat, world, isLatest) {
+    return [
+      isLatest ? '1' : '0',
+      stat?.当前序列 ?? '',
+      world?.当前时间纪元 ?? stat?.当前时间纪元 ?? '',
+      stat?.消化进度 ?? '',
+      stat?.$战斗经验等级 ?? '',
+      JSON.stringify(stat?.货币 ?? null),
+      JSON.stringify(stat?.稳定长期支出 ?? null),
+      stat?.货币变动记录?.length ?? 0,
+    ].join('\0');
+  }
+
   function render(messageId, message, isLatest = false) {
-    remove(messageId);
-    if (disposed || generating || message?.role !== 'assistant' || message?.is_hidden) return false;
+    const id = Number(messageId);
+    if (disposed || generating || message?.role !== 'assistant' || message?.is_hidden) {
+      remove(id);
+      return false;
+    }
     // 超出变量保留楼层数的旧楼层已没有变量，不再挂空状态栏。
-    if (!isLatest && !isRecord(message?.data?.stat_data)) return false;
+    if (!isLatest && !isRecord(message?.data?.stat_data)) {
+      remove(id);
+      return false;
+    }
+    const stat = isRecord(message?.data?.stat_data) ? message.data.stat_data : {};
+    const world = isRecord(message?.data?.world_data) ? message.data.world_data : {};
+    const revision = statusRevision(stat, world, isLatest);
+    const existing = mounted.get(id);
+    if (existing && existing.isConnected && existing._revision === revision) {
+      existing.dataset.theme = currentTheme();
+      return true;
+    }
+    remove(id);
     const bar = afterNative.createElement('section');
     bar.className = 'crypt-lord-original-ui crypt-lord-native-floor-status-bar';
     bar.dataset.theme = currentTheme();
     bar.dataset.latest = isLatest ? 'true' : 'false';
-
-    const stat = isRecord(message?.data?.stat_data) ? message.data.stat_data : {};
-    const world = isRecord(message?.data?.world_data) ? message.data.world_data : {};
+    bar._revision = revision;
     const header = createElement('header', 'crypt-lord-native-floor-status-bar__header');
     const brandLockup = createElement('div', 'crypt-lord-native-floor-status-bar__brand-lockup');
     const logoSlot = createElement('span', 'crypt-lord-native-floor-status-bar__logo-slot');
@@ -461,6 +560,10 @@
     } catch (error) {
       if (guard()) {
         Array.from(mounted.keys()).forEach(remove);
+      particleObserver?.disconnect?.();
+      particleObserver = null;
+      visibilityCleanup?.();
+      visibilityCleanup = null;
         console.warn(`[${KEY}] 状态条读取失败，未修改楼层`, error);
       }
       return false;
@@ -479,10 +582,18 @@
     return visible.size;
   }
 
+  function isForeignChatMutation(record) {
+    const target = record?.target;
+    if (!target || typeof target.closest !== 'function') return true;
+    return !target.closest('.crypt-lord-native-floor-status-bar, .crypt-lord-judgment-mount, .crypt-lord-action-options, .crypt-lord-response-inspector');
+  }
+
   function observeReplacements() {
     if (observer) return;
     const sub = afterNative.observeChat?.(records => {
-      const identityChanged = records.some(item => item.type === 'attributes');
+      const foreign = records.filter(isForeignChatMutation);
+      if (!foreign.length) return;
+      const identityChanged = foreign.some(item => item.type === 'attributes' && item.target?.matches?.('.mes'));
       if (identityChanged) { scanToken++; Array.from(mounted.keys()).forEach(remove); }
       if (disposed || generating) return;
       scheduleScan(120);
@@ -519,6 +630,10 @@
         bind(events.CHAT_CHANGED, () => {
           epoch++; scanToken++; generating = false;
           Array.from(mounted.keys()).forEach(remove);
+      particleObserver?.disconnect?.();
+      particleObserver = null;
+      visibilityCleanup?.();
+      visibilityCleanup = null;
           scheduleScan(50);
         });
       }
@@ -553,6 +668,10 @@
       subscriptions.forEach(handle => { try { handle.stop(); } catch { /* idempotent */ } });
       subscriptions = [];
       Array.from(mounted.keys()).forEach(remove);
+      particleObserver?.disconnect?.();
+      particleObserver = null;
+      visibilityCleanup?.();
+      visibilityCleanup = null;
       try { contract.releaseGlobal(KEY, api); } catch { /* Loader owns final cleanup. */ }
       if (modules[KEY] === api) delete modules[KEY];
       return true;

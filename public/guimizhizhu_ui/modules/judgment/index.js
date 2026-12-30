@@ -15,6 +15,7 @@
   const records = new Map(), subscriptions = [], particleSystems = new Map();
   let session = null, observer = null, pending = null, disposed = false, hostDocument = null;
   let symbols = null, simplified = false, serial = 0, currentStyle = 'axis';
+  let particleObserver = null, visibilityCleanup = null;
 
   const OUTCOME_PARTICLES = {
     'crit-success': { hi: '#ffe596', ambient: 9, fail: false },
@@ -24,11 +25,55 @@
     'crit-failure': { hi: '#f07870', ambient: 7, fail: true },
   };
 
+  function pauseParticleFrame(sys) {
+    if (sys.raf) {
+      sys.view.cancelAnimationFrame?.(sys.raf);
+      sys.raf = 0;
+    }
+    if (sys.ctx && (sys.w || sys.canvas?.width)) {
+      sys.ctx.clearRect?.(0, 0, sys.w || sys.canvas.width, sys.h || sys.canvas.height);
+    }
+  }
+
+  function scheduleParticleFrame(block, sys) {
+    if (disposed || sys.raf || !sys.visible || sys.doc.hidden || !block.isConnected) return;
+    sys.raf = sys.view.requestAnimationFrame(sys.loop);
+  }
+
+  function ensureParticleObservers(doc) {
+    const view = doc?.defaultView || window;
+    const IO = view.IntersectionObserver || window.IntersectionObserver;
+    if (!particleObserver && typeof IO === 'function') {
+      particleObserver = new IO(entries => {
+        for (const entry of entries) {
+          const sys = particleSystems.get(entry.target);
+          if (!sys) continue;
+          const nextVisible = Boolean(entry.isIntersecting);
+          if (sys.visible === nextVisible) continue;
+          sys.visible = nextVisible;
+          if (nextVisible) scheduleParticleFrame(entry.target, sys);
+          else pauseParticleFrame(sys);
+        }
+      }, { rootMargin: '120px 0px' });
+    }
+    if (!visibilityCleanup && doc?.addEventListener) {
+      const onVisibility = () => {
+        const hidden = Boolean(doc.hidden);
+        for (const [block, sys] of particleSystems.entries()) {
+          if (hidden) pauseParticleFrame(sys);
+          else if (sys.visible) scheduleParticleFrame(block, sys);
+        }
+      };
+      doc.addEventListener('visibilitychange', onVisibility);
+      visibilityCleanup = () => doc.removeEventListener?.('visibilitychange', onVisibility);
+    }
+  }
+
   function stopParticles(block) {
     const sys = particleSystems.get(block);
     if (!sys) return;
-    const view = block.ownerDocument?.defaultView || window;
-    if (sys.raf) view.cancelAnimationFrame?.(sys.raf);
+    particleObserver?.unobserve?.(block);
+    if (sys.raf) sys.view.cancelAnimationFrame?.(sys.raf);
     sys.canvas?.remove();
     particleSystems.delete(block);
   }
@@ -43,7 +88,12 @@
     const ctx = canvas.getContext?.('2d');
     if (!ctx) return;
     block.prepend(canvas);
-    const sys = { canvas, ctx, ambient: [], raf: 0, lastAmbient: 0 };
+    ensureParticleObservers(doc);
+    const sys = {
+      canvas, ctx, doc, view, ambient: [], raf: 0, lastAmbient: 0,
+      lastFrame: 0, lastMeasure: 0, w: 0, h: 0, rect: null,
+      visible: !particleObserver, loop: null,
+    };
     particleSystems.set(block, sys);
     const drawStar = (x, y, r, rot) => {
       ctx.save();
@@ -60,21 +110,41 @@
       ctx.restore();
     };
     const loop = now => {
+      sys.raf = 0;
       if (disposed || !block.isConnected || !particleSystems.has(block)) {
         stopParticles(block);
         return;
       }
-      const rect = block.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        const dpr = Math.min(view.devicePixelRatio || 1, 2);
-        const w = Math.max(1, Math.round(rect.width + 24));
-        const h = Math.max(1, Math.round(rect.height + 32));
-        if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-          canvas.width = w * dpr;
-          canvas.height = h * dpr;
+      if (doc.hidden || !sys.visible) {
+        pauseParticleFrame(sys);
+        return;
+      }
+      if (sys.lastFrame && now - sys.lastFrame < 32) {
+        sys.raf = view.requestAnimationFrame(loop);
+        return;
+      }
+      const dt = sys.lastFrame ? Math.min(3, Math.max(0.5, (now - sys.lastFrame) / 16.67)) : 1;
+      sys.lastFrame = now;
+      if (!sys.w || !sys.h || now - sys.lastMeasure > 240) {
+        const measured = block.getBoundingClientRect();
+        if (measured.width > 0 && measured.height > 0) {
+          sys.rect = measured;
+          sys.lastMeasure = now;
+          const dpr = Math.min(view.devicePixelRatio || 1, 2);
+          const w = Math.max(1, Math.round(measured.width + 24));
+          const h = Math.max(1, Math.round(measured.height + 32));
+          sys.w = w;
+          sys.h = h;
+          if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
+            canvas.width = w * dpr;
+            canvas.height = h * dpr;
+          }
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         }
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, w, h);
+      }
+      const rect = sys.rect;
+      if (rect && sys.w > 0 && sys.h > 0) {
+        ctx.clearRect(0, 0, sys.w, sys.h);
         const outcome = block.dataset.outcome || 'perfect';
         const cfg = OUTCOME_PARTICLES[outcome] || OUTCOME_PARTICLES.perfect;
         if (now - sys.lastAmbient > 240 && sys.ambient.length < cfg.ambient) {
@@ -102,9 +172,9 @@
         }
         for (let i = sys.ambient.length - 1; i >= 0; i--) {
           const p = sys.ambient[i];
-          p.life += 1;
-          p.x += p.vx;
-          p.y += p.vy;
+          p.life += dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
           const t = p.life / p.max;
           if (t >= 1) { sys.ambient.splice(i, 1); continue; }
           ctx.globalAlpha = Math.sin(t * Math.PI) * 0.8;
@@ -116,7 +186,9 @@
       }
       sys.raf = view.requestAnimationFrame(loop);
     };
-    sys.raf = view.requestAnimationFrame(loop);
+    sys.loop = loop;
+    if (particleObserver) particleObserver.observe(block);
+    else scheduleParticleFrame(block, sys);
   }
 
   function ensureSvgSymbols(doc) {
@@ -212,10 +284,15 @@
       if (previous) release(previous);
       return false;
     }
-    const text = textOf(mesText);
     const previous = records.get(mesText);
     const state = modules[JUDGMENT_STATE_KEY];
-    if (!state || !text.includes('判定请求')) {
+    const rawText = mesText.textContent || '';
+    if (!state || !rawText.includes('判定请求')) {
+      if (previous) release(previous);
+      return false;
+    }
+    const text = textOf(mesText);
+    if (!text.includes('判定请求')) {
       if (previous) release(previous);
       return false;
     }
@@ -391,6 +468,10 @@
       subscriptions.forEach(handle => handle.stop?.());
       subscriptions.length = 0;
       clear();
+      particleObserver?.disconnect?.();
+      particleObserver = null;
+      visibilityCleanup?.();
+      visibilityCleanup = null;
       symbols?.remove();
       symbols = null;
       try { contract.releaseGlobal(KEY, api); } catch { /* Loader owns final cleanup. */ }
