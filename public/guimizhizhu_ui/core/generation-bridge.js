@@ -303,7 +303,7 @@
     });
     if (!inspected.passed) return inspected;
     const normalized = responseNormalizer.normalize(inspected.text);
-    if (!normalized.raw || !normalized.message) return { passed: false, autoRetryable: false };
+    if (!normalized.raw || !normalized.message) return { passed: false };
     return { ...inspected, text: normalized.message, parseText: normalized.raw, floorText: normalized.raw };
   }
 

@@ -573,7 +573,7 @@
     if (!isTransactionValid(txn)) return false;
     const retry = state.retry;
     if (!txn || !retry || txn.responseCommitted || Number.isInteger(txn.assistantMessageId) ||
-      retry.manualTakeover || retry.count >= retry.limit) return false;
+      retry.count >= retry.limit) return false;
     retry.count += 1;
     debugEvent('generation', 'generation-retry', `${reason}; ${retry.count}/${retry.limit}`, 'warn');
     const bridge = await getBridge();
@@ -740,24 +740,12 @@
 
       const bridge = await getBridge();
       if (!isTransactionValid(txn)) return false;
-      let inspected;
-      while (isTransactionValid(txn)) {
-        txn.generatedRaw = String(finalText ?? '');
-        inspected = await bridge.inspectNarrative(txn.generatedRaw, {
-          generationId,
-          retryCount: state.retry?.count || 0,
-          retryLimit: state.retry?.limit || 0,
-          signal: txn.controller.signal,
-          guard: () => isTransactionValid(txn) && !txn.controller.signal.aborted,
-          isTrueNewGame: !(await snapshotFloors()).some(row => row.role === 'assistant' && row.message_id < txn.userMessageId),
-        });
-        if (inspected?.manualTakeover && state.retry) state.retry.manualTakeover = true;
-        if (!isTransactionValid(txn)) return false;
-        if (!inspected?.autoRetryable) break;
-        const next = await retryNarrative(txn, '剧情生成质量异常', false);
-        if (!next || typeof next !== 'object') return false;
-        finalText = next.text; generationId = next.generationId;
-      }
+      txn.generatedRaw = String(finalText ?? '');
+      const inspected = await bridge.inspectNarrative(txn.generatedRaw, {
+        generationId,
+        signal: txn.controller.signal,
+        guard: () => isTransactionValid(txn) && !txn.controller.signal.aborted,
+      });
       if (!isTransactionValid(txn)) return false;
       if (!inspected?.passed) {
         if (!isTransactionValid(txn)) return false;
