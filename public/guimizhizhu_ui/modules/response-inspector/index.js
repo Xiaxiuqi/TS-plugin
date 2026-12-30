@@ -251,23 +251,8 @@
         if (!same(current, state.loaded.floor) || displayed?.getAttribute('is_user') === 'true')
           invalidate('原生楼层已变化，请重新读取');
       }
-      const tools = new Map();
-      for (const row of rows) {
-        if (row.role !== 'assistant' || !Number.isInteger(row.message_id)) continue;
-        const messageElement = host.getDisplayedMessageElement(row.message_id);
-        if (!messageElement?.isConnected || messageElement.getAttribute('is_user') === 'true') continue;
-        let button = state.tools.get(row.message_id);
-        if (!button || !messageElement.contains(button)) {
-          button?.remove();
-          const anchor = messageElement.querySelector('.mes_text,.custom-mes_text');
-          if (!anchor) continue;
-          button = tool(`查看楼层 #${row.message_id} 提取内容`, 'file-lines', () => void open(row.message_id), '提取内容');
-          button.className = 'crypt-lord-inspector-floor-tool'; anchor.insertAdjacentElement('afterend', button);
-        }
-        button.disabled = state.generating; tools.set(row.message_id, button);
-      }
-      for (const [id, button] of state.tools) if (tools.get(id) !== button) button.remove();
-      state.tools = tools;
+      for (const [, button] of state.tools) button.remove();
+      state.tools.clear();
     } catch { state.tools.forEach(button => button.remove()); state.tools.clear(); }
     finally { state.scanning = false; if (state.rescan) { state.rescan = false; schedule(); } }
   }
