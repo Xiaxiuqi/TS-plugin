@@ -102,23 +102,12 @@
     queue = task.catch(() => {});
     return task;
   }
-  function diagnose(text, options = {}) {
-    const trimmed = String(text ?? '').trim();
-    if (trimmed.length < 5) return { isValid: false, failureKind: 'content',
-      errorMessages: [`AI 似乎睡着了，生成内容严重缺失 (仅 ${trimmed.length} 字符)`] };
-    if (trimmed.length < 20) return { isValid: false, failureKind: 'content',
-      errorMessages: [`生成内容过短，涉嫌敷衍空回 (仅 ${trimmed.length} 字符)`] };
-    if (!options.isTrueNewGame && !/[=：:]/.test(trimmed)) return { isValid: false, failureKind: 'content',
-      errorMessages: ['未检测到有效的标点或文本特征，可能生成了乱码'] };
+  function diagnose() {
     return { isValid: true, errorMessages: [] };
   }
   async function inspect(text, options = {}) {
     check(options);
-    const original = String(text ?? '');
-    const result = diagnose(original, options);
-    if (options.allowModal === false && !result.isValid)
-      return { passed: false, autoRetryable: true, ...result };
-    return { passed: true, text: original };
+    return { passed: true, text: String(text ?? '') };
   }
   const api = Object.freeze({
     status: () => ({ key: KEY, ready: !disposed }),

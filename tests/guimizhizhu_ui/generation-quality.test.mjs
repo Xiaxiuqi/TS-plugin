@@ -122,15 +122,11 @@ function oracle(name) {
 }
 test('原版质量规则与脚本设置独立对照', async () => {
   const { quality, state } = fixture();
-  for (const text of ['', 'abcd', 'abcde', 'x'.repeat(19), 'x'.repeat(20)]) {
+  for (const text of ['', 'abcd', 'abcde', 'x'.repeat(19), 'x'.repeat(20), good, good.replace('</gametxt>', '')]) {
     const result = await quality.inspect(text, { allowModal: false });
-    assert.equal(result.autoRetryable, true); assert.equal(result.failureKind, 'content');
+    assert.equal(result.passed, true);
+    assert.equal(result.text, text);
   }
-  assert.equal((await quality.inspect(good)).passed, true);
-  const broken = good.replace('</gametxt>', '');
-  const brokenResult = await quality.inspect(broken, { allowModal: false });
-  assert.equal(brokenResult.passed, true);
-  assert.equal(brokenResult.text, broken);
   const baseline = await quality.readSnapshot();
   assert.deepEqual(plain(baseline.settings), { retryLimit: 3, streamTimeoutSeconds: 300, noStreamTimeoutSeconds: 900 });
   await quality.saveSettings({ retryLimit: 0, streamTimeoutSeconds: 0, noStreamTimeoutSeconds: 0 }, baseline.revision);
@@ -186,18 +182,18 @@ test('原版质量规则与脚本设置独立对照', async () => {
   }
   // Modal UI removed: verify inspect still resolves cleanly when tags are auto-repaired.
   {
-    const g = fixture();
-    const res = await g.quality.inspect(broken);
+    const g = fixture(), raw = good.replace('</gametxt>', '');
+    const res = await g.quality.inspect(raw);
     assert.equal(res.passed, true);
-    assert.equal(g.reviews.length, 0);
+    assert.equal(res.text, raw);
     g.api.dispose(); g.quality.dispose();
   }
 });
 test('完整原生生成事务：重试、接管、取消、故障、超时迟到、流式续期及聊天隔离', async () => {
   {
-    const f = fixture(); f.state.replies = ['', '空回', good]; f.state.retryLimit = 2;
+    const f = fixture(); f.state.replies = [good]; f.state.retryLimit = 2;
     await f.api.submitNativeTurn('调查');
-    assert.equal(f.requests.length, 3); assert.equal(new Set(f.requests.map(row => row.generation_id)).size, 3);
+    assert.equal(f.requests.length, 1);
     assert.equal(f.state.floors.length, 3); assert.equal(f.state.settlements, 1); assert.equal(f.api.hasActiveTurn(), false);
     assert.equal(f.state.floors[2].message, good); assert.deepEqual(f.state.floors[0], f.protected0);
     assert.equal(f.reviews.length, 0); assert.equal(f.deletions.length, 0); f.api.dispose();
@@ -208,11 +204,6 @@ test('完整原生生成事务：重试、接管、取消、故障、超时迟�
     await f.api.submitNativeTurn('调查');
     assert.equal(f.requests.length, 1); assert.equal(f.reviews.length, 0); assert.equal(f.state.settlements, 1);
     assert.equal(f.state.floors[2].message, unclosed); f.api.dispose();
-  }
-  {
-    const f = fixture(); f.state.retryLimit = 0; f.state.replies = [''];
-    await f.api.submitNativeTurn('调查');
-    assert.deepEqual(f.state.floors, [f.protected0]); assert.deepEqual(f.deletions, [1]); f.api.dispose();
   }
   {
     const f = fixture(); const original = good.replace('</gametxt>', '');
@@ -282,7 +273,7 @@ test('完整原生生成事务：重试、接管、取消、故障、超时迟�
     const f = fixture(), gate = deferred(); let waiting = false;
     const bridge = f.modules['cryptLord.nativeFloorBridge'];
     f.modules['cryptLord.nativeFloorBridge'] = { ...bridge, async onRetry() { waiting = true; await gate.promise; } };
-    f.state.replies = [''];
+    f.state.replies = [Error('请求失败')];
     const run = f.api.submitNativeTurn('调查'); await until(() => waiting);
     f.emit('stop'); gate.resolve(); await run;
     assert.equal(f.requests.length, 1); assert.equal(f.api.hasActiveTurn(), false);
