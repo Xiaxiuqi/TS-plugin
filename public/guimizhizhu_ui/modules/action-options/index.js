@@ -89,13 +89,26 @@
     } finally { if (active()) button.disabled = false; }
   }
 
+  function currentTheme() {
+    const hostDoc = afterNative.getHost()?.document || document;
+    const rootTheme = hostDoc?.documentElement?.getAttribute?.('data-crypt-lord-theme');
+    if (rootTheme === 'light' || rootTheme === 'dark') return rootTheme;
+    try { return window.localStorage?.getItem('cryptLord.originalUi.theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
+  }
+
+  function autoSizeTextarea(el) {
+    if (!el || !el.style) return;
+    el.style.height = 'auto';
+    if (el.scrollHeight > 0) el.style.height = `${el.scrollHeight}px`;
+  }
+
   function createSection(messageId, actions, source, reader, token, guard) {
     const section = afterNative.createElement('section');
     section.setAttribute(ROOT_ATTR, '');
     section.setAttribute(INSTANCE_ATTR, root.loader?.instanceId || '');
     section.setAttribute(MESSAGE_ID_ATTR, String(messageId));
     section.className = 'crypt-lord-original-ui crypt-lord-action-options';
-    try { section.dataset.theme = window.localStorage?.getItem('cryptLord.originalUi.theme') === 'light' ? 'light' : 'dark'; } catch { section.dataset.theme = 'dark'; }
+    section.dataset.theme = currentTheme();
     // The section folds on its title like the character panel; fold state is kept per floor.
     const heading = afterNative.createElement('header');
     heading.setAttribute('role', 'button');
@@ -111,12 +124,10 @@
       event.preventDefault(); setFolded(section.dataset.collapsed !== 'true');
     });
     heading.className = 'crypt-lord-action-options__header';
-    const title = afterNative.createElement('strong');
-    title.textContent = '可选行动';
-    const chevron = afterNative.createElement('i');
-    chevron.className = 'fa-solid fa-chevron-down crypt-lord-action-options__chevron';
-    chevron.setAttribute('aria-hidden', 'true');
-    heading.append(title, chevron);
+    const title = afterNative.createElement('span');
+    title.className = 'crypt-lord-action-options__rule-label';
+    title.textContent = '✦ 可选行动 ✦';
+    heading.append(title);
     const signature = reader.floorSignature(source, messageId);
     let draft = drafts.get(messageId);
     if (!draft || draft.signature !== signature) {
@@ -127,32 +138,49 @@
     function draw() {
       list.replaceChildren();
       if (!draft.values.length) {
-        const empty = afterNative.createElement('span'); empty.textContent = '暂无行动选项'; list.append(empty);
+        const empty = afterNative.createElement('span');
+        empty.className = 'crypt-lord-action-options__empty';
+        empty.textContent = '暂无行动选项';
+        list.append(empty);
       }
       draft.values.forEach((value, index) => {
         const row = afterNative.createElement('div'); row.className = 'crypt-lord-action-options__row';
+        const node = afterNative.createElement('span');
+        node.className = 'crypt-lord-action-options__node';
+        node.setAttribute('aria-hidden', 'true');
+        const body = afterNative.createElement('div');
+        body.className = 'crypt-lord-action-options__body';
         const number = afterNative.createElement('span');
         number.className = 'crypt-lord-action-options__number';
-        number.textContent = String(index + 1);
+        number.textContent = `${index + 1}.`;
         const text = afterNative.createElement('textarea');
-        text.className = 'crypt-lord-action-options__text'; text.rows = 2; text.maxLength = 300;
+        text.className = 'crypt-lord-action-options__text'; text.rows = 1; text.maxLength = 300;
         text.value = value.text; text.setAttribute('aria-label', `行动选项 ${index + 1}`);
-        text.addEventListener('input', () => { value.text = text.value; });
+        text.addEventListener('input', () => {
+          value.text = text.value;
+          autoSizeTextarea(text);
+        });
+        body.append(number, text);
         const controls = afterNative.createElement('div'); controls.className = 'crypt-lord-action-options__tools';
-        function tool(name, icon, handler) {
+        function tool(label, danger, handler) {
           const button = afterNative.createElement('button'); button.type = 'button';
-          button.className = 'crypt-lord-action-options__button'; button.title = name; button.setAttribute('aria-label', name);
-          button.innerHTML = `<i class="fa-solid fa-${icon}" aria-hidden="true"></i>`;
+          button.className = danger
+            ? 'crypt-lord-action-options__button crypt-lord-action-options__button--danger'
+            : 'crypt-lord-action-options__button';
+          button.title = label; button.setAttribute('aria-label', label);
+          button.textContent = danger ? '删除' : '填入';
           button.addEventListener('click', () => handler(button)); controls.append(button); return button;
         }
-        tool(`填入行动 ${index + 1}`, 'arrow-down', button => { void fillAction(text, source, reader, token, section, button, guard); });
-        tool(`删除行动 ${index + 1}`, 'trash-can', () => {
+        tool(`填入行动 ${index + 1}`, false, button => { void fillAction(text, source, reader, token, section, button, guard); });
+        tool(`删除行动 ${index + 1}`, true, () => {
           if (disposed || generating || token !== epoch || guard && !guard()) return;
           const selected = draft.values.indexOf(value);
           if (selected < 0) return;
           draft.values.splice(selected, 1); draw();
         });
-        row.append(number, text, controls); list.append(row);
+        row.append(node, body, controls); list.append(row);
+        const view = text.ownerDocument?.defaultView || window;
+        view.requestAnimationFrame?.(() => autoSizeTextarea(text));
       });
     }
     draw();
