@@ -155,22 +155,70 @@
     if (loaded.warnings.length) throw Error(`产业配置异常：${loaded.warnings.join('；')}`);
     return structuredClone(loaded.pathways);
   }
+  const ANGEL_KING_RANKS = new Set([0.9, 0.8, 0.5, 0.4, 0.3, 0.1]);
+
+  function findAngelKingPathway(text, pathways) {
+    if (!text.startsWith('序列0.') || !pathways || typeof pathways !== 'object') return '';
+    const dash = text.indexOf('-');
+    if (dash < 0) return '';
+    const rank = Number.parseFloat(text.slice(2, dash));
+    if (!ANGEL_KING_RANKS.has(rank)) return '';
+    const pureName = text.slice(dash + 1).trim();
+    if (!pureName) return '';
+    const sequenceOne = `序列1-${pureName}`;
+    let match = '';
+    for (const [pathway, sequences] of Object.entries(pathways)) {
+      if (!Array.isArray(sequences) || !sequences.includes(sequenceOne)) continue;
+      if (rank === 0.3 && pathway.replace(/途径$/, '').trim() !== '学徒') continue;
+      if (match) return '';
+      match = pathway.replace(/途径$/, '').trim();
+    }
+    return match;
+  }
+
+  function sequenceOrderWeight(fragment) {
+    if (fragment.startsWith('支柱-')) return -2;
+    if (fragment.startsWith('旧日-')) return -1;
+    const m = fragment.match(/^序列(\d+(?:\.\d+)?)-/);
+    if (m) return Number.parseFloat(m[1]);
+    if (fragment.includes('普通人')) return 100;
+    return 101;
+  }
+
+  function principalSequenceOf(sequenceStr) {
+    const raw = String(sequenceStr || '').trim();
+    if (!raw) return '';
+    const fragments = raw.split(/[\/、,，;；]+/).map(s => s.trim()).filter(Boolean);
+    if (fragments.length <= 1) return raw;
+    let best = fragments[0], bestWeight = sequenceOrderWeight(best);
+    for (let i = 1; i < fragments.length; i++) {
+      const w = sequenceOrderWeight(fragments[i]);
+      if (w < bestWeight) { best = fragments[i]; bestWeight = w; }
+    }
+    return best;
+  }
+
   function principal(industry, data, pathways = {}, industries = data?.stat_data?.产业) {
     const name = String(industry?.负责人 || '').trim();
     const npcPool = data?.npc_data;
     const relationPool = data?.stat_data?.人物关系列表;
     const npc = name && record(npcPool) && Object.hasOwn(npcPool, name) ? npcPool[name] : null;
     const relation = name && record(relationPool) && Object.hasOwn(relationPool, name) ? relationPool[name] : null;
-    const sequence = String(npc?.当前序列 || '').trim();
+    const sequence = principalSequenceOf(npc?.当前序列);
+    const kingMatch = sequence.match(/^序列(0\.(?:9|8|5|4|3|1))-/);
     const source = !name ? 'no-principal' : !record(npc) || npc.当前序列 === undefined ? 'unrecognized'
       : !record(relation) || relation.好感度 === undefined ? 'no-relation' : sequence.includes('普通人') ? 'normal-person'
+      : kingMatch ? `sequence-${kingMatch[1]}`
       : /^序列([0-9])-/.test(sequence) ? `sequence-${sequence.match(/^序列([0-9])-/)[1]}`
       : sequence.startsWith('旧日-') ? 'old-day' : sequence.startsWith('支柱-') ? 'pillar' : 'normal-person';
-    const baseTier = source.startsWith('sequence-') ? 11 - Number(source.slice(9))
+    const baseTier = kingMatch ? 10
+      : source.startsWith('sequence-') ? 11 - Number(source.slice(9))
       : source === 'old-day' || source === 'pillar' ? 12
       : source === 'normal-person' ? 1 : 0;
-    const pathway = Object.entries(pathways).find(([, sequences]) =>
-      Array.isArray(sequences) && sequences.includes(sequence))?.[0]?.replace(/途径$/, '').trim() || '';
+    const pathway = kingMatch
+      ? findAngelKingPathway(sequence, pathways)
+      : (Object.entries(pathways).find(([, sequences]) =>
+        Array.isArray(sequences) && sequences.includes(sequence))?.[0]?.replace(/途径$/, '').trim() || '');
     const matched = baseTier > 0 && baseTier < 12 && source !== 'normal-person' &&
       SPECIALTY[industry?.类型]?.includes(pathway);
     const generalist = baseTier > 0 && baseTier < 12 && source !== 'normal-person' && GENERALIST.has(pathway);
