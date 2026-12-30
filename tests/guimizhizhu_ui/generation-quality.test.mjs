@@ -135,9 +135,9 @@ test('原版质量规则、标签修复、人工接管与脚本设置独立对�
   }
   assert.equal((await quality.inspect(good)).passed, true);
   const broken = good.replace('</gametxt>', '');
-  const repairedResult = await quality.inspect(broken, { allowModal: false });
-  assert.equal(repairedResult.passed, true);
-  assert.equal(repairedResult.isRepaired, true);
+  const brokenResult = await quality.inspect(broken, { allowModal: false });
+  assert.equal(brokenResult.passed, true);
+  assert.equal(brokenResult.text, broken);
   assert.equal(reviews.length, 0);
   const baseline = await quality.readSnapshot();
   assert.deepEqual(plain(baseline.settings), { retryLimit: 3, streamTimeoutSeconds: 300, noStreamTimeoutSeconds: 900 });
@@ -211,10 +211,11 @@ test('完整原生生成事务：重试、接管、取消、故障、超时迟�
     assert.equal(f.reviews.length, 0); assert.equal(f.deletions.length, 0); f.api.dispose();
   }
   {
-    const f = fixture(); f.state.replies = [good.replace('</gametxt>', '')];
+    const f = fixture(), unclosed = good.replace('</gametxt>', '');
+    f.state.replies = [unclosed];
     await f.api.submitNativeTurn('调查');
     assert.equal(f.requests.length, 1); assert.equal(f.reviews.length, 0); assert.equal(f.state.settlements, 1);
-    assert.match(f.state.floors[2].message, /<\/gametxt>/); f.api.dispose();
+    assert.equal(f.state.floors[2].message, unclosed); f.api.dispose();
   }
   {
     const f = fixture(); f.state.retryLimit = 0; f.state.replies = [''];
@@ -228,7 +229,7 @@ test('完整原生生成事务：重试、接管、取消、故障、超时迟�
     assert.equal(await f.api.processNativeAssistantFloor(2), true);
     assert.equal(f.reviews.length, 0);
     assert.equal(f.state.settlements, 1);
-    assert.match(f.state.floors[2].message, /<\/gametxt>/); f.api.dispose();
+    assert.equal(f.state.floors[2].message, original); f.api.dispose();
   }
   for (const boundary of ['chat', 'dispose', 'source']) {
     const f = fixture(), gate = deferred();

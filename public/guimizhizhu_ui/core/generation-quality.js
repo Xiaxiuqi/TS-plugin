@@ -150,13 +150,11 @@
       return true;
     };
     guard();
-    const original = String(text ?? ''), fixed = autoFixTags(original, ['wlog']);
-    const result = diagnose(fixed, options);
-    if (result.isValid) return { passed: true, text: fixed };
+    const original = String(text ?? '');
+    const result = diagnose(original, options);
     if (options.allowModal === false && result.failureKind === 'content')
       return { passed: false, autoRetryable: true, ...result };
-    const repaired = autoFixTags(fixed);
-    return { passed: true, text: repaired, isRepaired: repaired !== original };
+    return { passed: true, text: original };
   }
   const api = Object.freeze({
     status: () => ({ key: KEY, ready: !disposed }),
