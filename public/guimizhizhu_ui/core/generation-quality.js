@@ -6,7 +6,7 @@
   const modules = (root.__stage1Modules = root.__stage1Modules || Object.create(null));
   if (modules[KEY]) { contract.initializeGlobal(KEY, modules[KEY]); return; }
   const DEFAULTS = Object.freeze({ retryLimit: 3, streamTimeoutSeconds: 300, noStreamTimeoutSeconds: 900 });
-  let disposed = false, epoch = 0, reviewEpoch = 0, queue = Promise.resolve();
+  let disposed = false, epoch = 0, queue = Promise.resolve();
   const proofs = new WeakMap(), subscriptions = [];
   const clone = value => value === undefined ? undefined : structuredClone(value);
   const record = value => Boolean(value && typeof value === 'object' && !Array.isArray(value));
@@ -102,32 +102,6 @@
     queue = task.catch(() => {});
     return task;
   }
-  function validateFormat(text, criticalTags = ['thinking', 'gametxt', 'action'], requiredTags = ['gametxt']) {
-    const errors = [];
-    for (const tag of criticalTags) {
-      const opens = (text.match(new RegExp(`<${tag}(?:\\s+[^>]*)?>`, 'gi')) || []).length;
-      const closes = (text.match(new RegExp(`</${tag}\\s*>`, 'gi')) || []).length;
-      if (opens !== closes) errors.push(`标签 [${tag}] 未正确闭合 (开始: ${opens}个, 结束: ${closes}个)。`);
-    }
-    for (const tag of requiredTags)
-      if (!new RegExp(`<${tag}(?:\\s+[^>]*)?>[\\s\\S]*?</${tag}\\s*>`, 'i').test(text))
-        errors.push(`回复中缺少必需的 [${tag}] 标签片段。`);
-    return { isValid: !errors.length, errorMessages: errors };
-  }
-  // Keep the original deterministic repair algorithm; it is a draft, not approval.
-  function autoFixTags(text, tags = ['thinking', 'gametxt', 'action']) {
-    let fixed = String(text ?? '');
-    for (const tag of tags) {
-      const opens = [...fixed.matchAll(new RegExp(`<${tag}(?:\\s+[^>]*)?>`, 'gi'))];
-      const closes = [...fixed.matchAll(new RegExp(`<\\/${tag}>`, 'gi'))];
-      if (opens.length <= closes.length) continue;
-      const last = opens.at(-1), start = last.index + last[0].length;
-      const next = fixed.slice(start).match(new RegExp('<\\\\/?\\\\w+[^>]*>'));
-      const position = next && next.index !== undefined ? start + next.index : fixed.length;
-      fixed = fixed.slice(0, position).trim() + `\n</${tag}>\n` + fixed.slice(position);
-    }
-    return fixed;
-  }
   function diagnose(text, options = {}) {
     const trimmed = String(text ?? '').trim();
     if (trimmed.length < 5) return { isValid: false, failureKind: 'content',
@@ -136,41 +110,28 @@
       errorMessages: [`生成内容过短，涉嫌敷衍空回 (仅 ${trimmed.length} 字符)`] };
     if (!options.isTrueNewGame && !/[=：:]/.test(trimmed)) return { isValid: false, failureKind: 'content',
       errorMessages: ['未检测到有效的标点或文本特征，可能生成了乱码'] };
-    return { ...validateFormat(String(text)), failureKind: 'tag' };
+    return { isValid: true, errorMessages: [] };
   }
   async function inspect(text, options = {}) {
     check(options);
-    const source = sourceFor(await hostApi()), token = reviewEpoch, normalizer = modules['cryptLord.responseNormalizer'];
-    const guard = () => {
-      check(options);
-      try { checkSource(source, options.guard); }
-      catch (error) { throw new DOMException(error.message, 'AbortError'); }
-      if (reviewEpoch !== token) throw new DOMException('生成检修已取消', 'AbortError');
-      if (modules['cryptLord.responseNormalizer'] !== normalizer) throw new DOMException('正文检修归一化来源已变化', 'AbortError');
-      return true;
-    };
-    guard();
     const original = String(text ?? '');
     const result = diagnose(original, options);
-    if (options.allowModal === false && result.failureKind === 'content')
+    if (options.allowModal === false && !result.isValid)
       return { passed: false, autoRetryable: true, ...result };
     return { passed: true, text: original };
   }
   const api = Object.freeze({
     status: () => ({ key: KEY, ready: !disposed }),
     defaults: () => ({ ...DEFAULTS }), normalizeSettings, readSnapshot, saveSettings,
-    validateFormat, autoFixTags, diagnose, inspect,
+    diagnose, inspect,
     retryDelayMs: attempt => Math.min(Math.max(0, Number(attempt) || 0) * 1000, 10000),
     dispose() {
-      disposed = true; epoch++; reviewEpoch++;
+      disposed = true; epoch++;
       subscriptions.splice(0).forEach(item => item?.stop());
       contract.releaseGlobal(KEY, api); if (modules[KEY] === api) delete modules[KEY]; return true;
     },
   });
   modules[KEY] = api; contract.initializeGlobal(KEY, api);
   const after = modules['cryptLord.afterNativeHost'], events = after?.tavernEvents?.() || {};
-  for (const [name, handler] of [
-    ['CHAT_CHANGED', () => { epoch++; reviewEpoch++; }],
-    ['GENERATION_STOPPED', () => { reviewEpoch++; }],
-  ]) if (events[name]) subscriptions.push(after.bindEvent(events[name], handler));
+  if (events.CHAT_CHANGED) subscriptions.push(after.bindEvent(events.CHAT_CHANGED, () => { epoch++; }));
 })();

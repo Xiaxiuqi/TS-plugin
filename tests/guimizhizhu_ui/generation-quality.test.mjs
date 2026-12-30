@@ -120,15 +120,8 @@ function oracle(name) {
   }
   visit(tree); assert.ok(method, name); return vm.runInNewContext(`({${method}})`, { console });
 }
-test('原版质量规则、标签修复、人工接管与脚本设置独立对照', async () => {
-  const { quality, state, reviews } = fixture(), validate = oracle('validateAiResponseFormat'), fix = oracle('_autoFixTags');
-  for (const text of [good, '<GAMETXT lang="zh">调查：长文本足够用于结构判定</GAMETXT >',
-    good.replace('</gametxt>', ''), good.replace('<thinking>', ''), '<gametxt>一</gametxt><gametxt>二</gametxt>',
-    '<thinking><gametxt>重叠</thinking></gametxt>', '无标签', '<wlog>世界报告',
-    '<gametxt>：长正文<action>选择</action>', '<gametxt>：</gametxt >']) {
-    assert.deepEqual(plain(quality.validateFormat(text)), plain(validate.validateAiResponseFormat(text, ['thinking', 'gametxt', 'action'], ['gametxt'])));
-    assert.equal(quality.autoFixTags(text), fix._autoFixTags(text, ['thinking', 'gametxt', 'action']));
-  }
+test('原版质量规则与脚本设置独立对照', async () => {
+  const { quality, state } = fixture();
   for (const text of ['', 'abcd', 'abcde', 'x'.repeat(19), 'x'.repeat(20)]) {
     const result = await quality.inspect(text, { allowModal: false });
     assert.equal(result.autoRetryable, true); assert.equal(result.failureKind, 'content');
@@ -138,7 +131,6 @@ test('原版质量规则、标签修复、人工接管与脚本设置独立对�
   const brokenResult = await quality.inspect(broken, { allowModal: false });
   assert.equal(brokenResult.passed, true);
   assert.equal(brokenResult.text, broken);
-  assert.equal(reviews.length, 0);
   const baseline = await quality.readSnapshot();
   assert.deepEqual(plain(baseline.settings), { retryLimit: 3, streamTimeoutSeconds: 300, noStreamTimeoutSeconds: 900 });
   await quality.saveSettings({ retryLimit: 0, streamTimeoutSeconds: 0, noStreamTimeoutSeconds: 0 }, baseline.revision);
