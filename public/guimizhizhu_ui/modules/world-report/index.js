@@ -73,8 +73,31 @@
   }
   function renderReport(report, parent, context, inline = false) {
     const root = node('div', 'crypt-lord-report'), groups = [['active', '在场人物推演'], ['offscreen', '幕后暗流涌动'], ['legacy', '旧版人物推演']];
+    if (report.news.length) {
+      const newspaper = disclosure(root, '', context, 'news', !inline);
+      newspaper.classList.add('crypt-lord-report__news');
+      const summary = newspaper.querySelector('summary');
+      if (summary) {
+        summary.className = 'crypt-lord-report__news-masthead';
+        const leftEar = node('span', 'crypt-lord-report__news-ear', '第五纪 1349\nEDITION');
+        const brand = node('span', 'crypt-lord-report__news-brand', 'THE BACKLUND GAZETTE');
+        const rightEar = node('span', 'crypt-lord-report__news-ear', `日报与传闻 · ${report.news.length} 则\n1 PENNY`);
+        summary.replaceChildren(leftEar, brand, rightEar);
+      }
+      const subbar = node('div', 'crypt-lord-report__news-subbar');
+      subbar.append(node('span', '', '社会逸闻 · 校刊摘要'), node('span', '', '航运 · 政情 · 商贸'));
+      const grid = node('div', 'crypt-lord-report__news-grid');
+      grid.dataset.count = String(report.news.length);
+      report.news.forEach((item, index) => {
+        const article = node('article', index === 0 ? 'crypt-lord-report__news-lead' : '');
+        if (item.date) article.append(node('h4', '', item.date));
+        article.append(node('p', '', item.content));
+        grid.append(article);
+      });
+      newspaper.append(subbar, grid);
+    }
     let body = root;
-    const hasSync = groups.some(([key]) => report[key].length) || report.news.length;
+    const hasSync = groups.some(([key]) => report[key].length);
     if (hasSync && inline) body = disclosure(root, '世界线同步报告', context, 'sync');
     for (const [key, label] of groups) {
       if (!report[key].length) continue;
@@ -82,15 +105,6 @@
       section.append(node('h3', '', `${label} · ${report[key].length}`));
       for (const item of report[key]) card(section, item, context, key);
       body.append(section);
-    }
-    if (report.news.length) {
-      const newspaper = disclosure(body, `日报与传闻 · ${report.news.length}`, context, 'news', !inline);
-      newspaper.classList.add('crypt-lord-report__news');
-      newspaper.append(node('h3', '', 'The Backlund Gazette'));
-      for (const item of report.news) {
-        const article = node('article'); if (item.date) article.append(node('h4', '', item.date));
-        article.append(node('p', '', item.content)); newspaper.append(article);
-      }
     }
     if (report.worldLog) {
       const log = disclosure(root, '世界运行报告', context, 'log', !inline);

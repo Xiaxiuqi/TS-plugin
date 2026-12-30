@@ -58,10 +58,163 @@
 .crypt-lord-report__statuses { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; padding-left: 0 !important; color: color-mix(in srgb, var(--crypt-lord-report-text) 65%, var(--cl-info)); }
 .crypt-lord-report__experience { display: grid; grid-template-columns: minmax(64px, auto) minmax(30px, 1fr) auto; gap: 10px; align-items: center; font-size: 12px; }
 .crypt-lord-report__experience progress { width: 100%; height: 6px; accent-color: var(--cl-sage); }
-.crypt-lord-report__news { border-top: 1px solid color-mix(in srgb, var(--cl-line-strong) 38%, transparent); }
-.crypt-lord-report__news > h3 { padding: 12px 0 6px; font: bold 20px Georgia, serif; color: inherit; }
-.crypt-lord-report__news article { padding: 12px 0; border-top: 1px solid color-mix(in srgb, var(--cl-line-strong) 19%, transparent); }
-.crypt-lord-report__news article h4 { color: color-mix(in srgb, var(--crypt-lord-report-text) 65%, var(--cl-brass)); font-size: 12px; }
+.crypt-lord-report__news {
+  --np-paper: #1c2028;
+  --np-ink: #e4dccd;
+  --np-ink-soft: rgba(228, 220, 205, 0.68);
+  --np-rule: rgba(214, 178, 108, 0.42);
+  --np-rule-soft: rgba(214, 178, 108, 0.22);
+  --np-accent: #deb86c;
+  --np-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  position: relative;
+  margin: 10px 0 12px;
+  padding: 12px 18px 16px !important;
+  border: 1px solid var(--np-rule);
+  background-color: var(--np-paper);
+  background-image: var(--np-grain), radial-gradient(ellipse at 50% 0%, rgba(255, 245, 220, 0.03), transparent 70%);
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.24);
+  color: var(--np-ink);
+  font-family: "Noto Serif SC", "Songti SC", "Georgia", serif;
+}
+:root[data-crypt-lord-theme="light"] .crypt-lord-report__news,
+.crypt-lord-report__news[data-theme="light"] {
+  --np-paper: #efe4ce;
+  --np-ink: #221a12;
+  --np-ink-soft: rgba(34, 26, 18, 0.72);
+  --np-rule: rgba(46, 34, 22, 0.56);
+  --np-rule-soft: rgba(46, 34, 22, 0.26);
+  --np-accent: #7a4b1e;
+  --np-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.055'/%3E%3C/svg%3E");
+  background-image: var(--np-grain), radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, 0.16), transparent 70%);
+  box-shadow: inset 0 0 26px rgba(80, 56, 28, 0.12), 0 3px 12px rgba(0, 0, 0, 0.08);
+}
+.crypt-lord-report__news::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid var(--np-rule-soft);
+  pointer-events: none;
+}
+.crypt-lord-report__news-masthead {
+  display: grid;
+  grid-template-columns: 108px 1fr 108px;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0 8px;
+  list-style: none;
+  cursor: pointer;
+}
+.crypt-lord-report__news-masthead::-webkit-details-marker { display: none; }
+.crypt-lord-report__news[open] > .crypt-lord-report__news-masthead { border-bottom: 3px double var(--np-rule); }
+.crypt-lord-report__news-ear {
+  border: 1px solid var(--np-rule-soft);
+  padding: 3px 6px;
+  font-size: 10px;
+  line-height: 1.35;
+  text-align: center;
+  color: var(--np-ink-soft);
+  letter-spacing: 0.05em;
+  white-space: pre-line;
+}
+.crypt-lord-report__news-brand {
+  text-align: center;
+  font-family: "Georgia", "Times New Roman", "Noto Serif SC", serif;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--np-ink);
+}
+.crypt-lord-report__news-subbar {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 2px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--np-rule);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--np-ink-soft);
+}
+.crypt-lord-report__news-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px 28px;
+}
+.crypt-lord-report__news-grid article {
+  position: relative;
+  padding: 0;
+  border: none;
+}
+.crypt-lord-report__news-grid article h4 {
+  margin: 0 0 4px;
+  color: var(--np-accent);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+.crypt-lord-report__news-grid article p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: justify;
+}
+.crypt-lord-report__news-lead::first-letter {
+  /* Apply drop-cap to first paragraph below date */
+}
+.crypt-lord-report__news-lead p::first-letter {
+  float: left;
+  font-family: "Georgia", "Times New Roman", "Noto Serif SC", serif;
+  font-size: 28px;
+  line-height: 0.92;
+  font-weight: 700;
+  padding: 2px 6px 0 0;
+  color: var(--np-ink);
+}
+/* 5条排版：第1条跨前2列，第2条占第3列，第3-5条排第2行3列；所有列间竖线在gap正中精确对齐 */
+.crypt-lord-report__news-grid[data-count="5"] article:nth-child(1),
+.crypt-lord-report__news-grid[data-count="2"] article:nth-child(1) { grid-column: 1 / 3; }
+.crypt-lord-report__news-grid[data-count="1"] article:nth-child(1),
+.crypt-lord-report__news-grid[data-count="4"] article:nth-child(1) { grid-column: 1 / -1; }
+.crypt-lord-report__news-grid[data-count="5"] article:nth-child(1)::after,
+.crypt-lord-report__news-grid[data-count="5"] article:nth-child(2)::after,
+.crypt-lord-report__news-grid[data-count="2"] article:nth-child(1)::after,
+.crypt-lord-report__news-grid[data-count="4"] article:nth-child(1)::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -12px;
+  height: 3px;
+  border-top: 1px solid var(--np-rule);
+  border-bottom: 1px solid var(--np-rule);
+  pointer-events: none;
+}
+.crypt-lord-report__news-grid[data-count="5"] article:nth-child(1)::before,
+.crypt-lord-report__news-grid[data-count="5"] article:nth-child(3)::before,
+.crypt-lord-report__news-grid[data-count="5"] article:nth-child(4)::before,
+.crypt-lord-report__news-grid[data-count="2"] article:nth-child(1)::before,
+.crypt-lord-report__news-grid[data-count="3"] article:nth-child(1)::before,
+.crypt-lord-report__news-grid[data-count="3"] article:nth-child(2)::before,
+.crypt-lord-report__news-grid[data-count="4"] article:nth-child(2)::before,
+.crypt-lord-report__news-grid[data-count="4"] article:nth-child(3)::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -14px;
+  width: 1px;
+  background: var(--np-rule-soft);
+  pointer-events: none;
+}
+@media (max-width: 620px) {
+  .crypt-lord-report__news { padding: 10px 12px 14px !important; }
+  .crypt-lord-report__news-masthead { grid-template-columns: 1fr; text-align: center; }
+  .crypt-lord-report__news-ear { display: none; }
+  .crypt-lord-report__news-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .crypt-lord-report__news-grid article { grid-column: auto !important; padding-bottom: 10px; border-bottom: 1px dashed var(--np-rule-soft); }
+  .crypt-lord-report__news-grid article:last-child { border-bottom: none; padding-bottom: 0; }
+  .crypt-lord-report__news-grid article::before,
+  .crypt-lord-report__news-grid article::after { display: none; }
+}
 .crypt-lord-report__time { color: color-mix(in srgb, var(--crypt-lord-report-text) 65%, var(--cl-info)); font-size: 12px; }
 .crypt-lord-report__log { margin: 8px 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
 .crypt-lord-report__warning { color: color-mix(in srgb, var(--crypt-lord-report-text) 65%, var(--cl-brass)); font-size: 12px; }
