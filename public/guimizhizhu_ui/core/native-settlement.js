@@ -333,6 +333,55 @@
     return cycles > 0;
   }
 
+  const FACTION_OFFICE_TABLES = ['正式任职', '额外行使的职权'];
+  const STAT_TOP_RECORD_TABLES = ['居所', '产业', '<User>接受的任务'];
+
+  function normalizeRecordKey(rawKey) {
+    return String(rawKey ?? '').replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+  }
+
+  function normalizeNewTableKeys(table, previous = {}) {
+    if (!table || typeof table !== 'object' || Array.isArray(table)) return table;
+    const prev = previous && typeof previous === 'object' && !Array.isArray(previous) ? previous : {};
+    let changed = false;
+    const normalized = {};
+    for (const [rawKey, item] of Object.entries(table)) {
+      if (rawKey === '$meta') { normalized.$meta = item; continue; }
+      const existed = Object.hasOwn(prev, rawKey);
+      const key = existed ? rawKey : normalizeRecordKey(rawKey);
+      if (!key) { changed = true; continue; }
+      if (key !== rawKey) changed = true;
+      if (Object.hasOwn(normalized, key)) { changed = true; continue; }
+      if (!existed && key !== rawKey && Object.hasOwn(prev, key)) { changed = true; continue; }
+      normalized[key] = item;
+    }
+    return changed ? normalized : table;
+  }
+
+  function normalizeStatRecordTables(data, previousData) {
+    const stat = data?.stat_data;
+    if (!stat || typeof stat !== 'object' || Array.isArray(stat)) return false;
+    const prevStat = previousData?.stat_data;
+    let changed = false;
+    for (const tableKey of STAT_TOP_RECORD_TABLES) {
+      if (!stat[tableKey] || typeof stat[tableKey] !== 'object' || Array.isArray(stat[tableKey])) continue;
+      const next = normalizeNewTableKeys(stat[tableKey], prevStat?.[tableKey]);
+      if (next !== stat[tableKey]) { stat[tableKey] = next; changed = true; }
+    }
+    const factions = stat.势力;
+    if (factions && typeof factions === 'object' && !Array.isArray(factions)) {
+      for (const [factionKey, faction] of Object.entries(factions)) {
+        if (factionKey === '$meta' || !faction || typeof faction !== 'object' || Array.isArray(faction)) continue;
+        for (const officeTable of FACTION_OFFICE_TABLES) {
+          if (!faction[officeTable] || typeof faction[officeTable] !== 'object' || Array.isArray(faction[officeTable])) continue;
+          const next = normalizeNewTableKeys(faction[officeTable], prevStat?.势力?.[factionKey]?.[officeTable]);
+          if (next !== faction[officeTable]) { faction[officeTable] = next; changed = true; }
+        }
+      }
+    }
+    return changed;
+  }
+
   function apply(data, previousData, context = {}) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
       return Object.freeze({ data, changed: false, applied: Object.freeze([]), rewards: Object.freeze({ theaterPoints: 0 }) });
@@ -340,6 +389,7 @@
     const changed = !equal(previousData || {}, data);
     const applied = [];
     if (changed || context.strict) {
+      if (normalizeStatRecordTables(data, previousData)) applied.push('stat-record-keys');
       try {
         if (context.mapData && modules['cryptLord.worldMapState']?.correct(data.stat_data, context.mapData))
           applied.push('map-location-correction');

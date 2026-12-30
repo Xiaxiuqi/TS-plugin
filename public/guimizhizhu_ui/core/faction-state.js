@@ -36,6 +36,13 @@
   const TYPES = ['农产品', '工业品', '服务'];
   const BRANCHES = ['海军', '陆军', '空军'];
   const POPULATION_TYPES = new Set(['世俗领地', '教会教区', '地下势力实控区']);
+  const FACTION_RANKS = Object.freeze([
+    '外围或见习成员', '正式成员', '高级成员', '基层副级', '基层正级',
+    '中层副级', '中层正级', '上层副级', '上层正级', '高层副级', '高层正级', '最高副手', '最高首领',
+  ]);
+  const FACTION_RANK_SET = new Set(FACTION_RANKS);
+  const OFFICE_STATES = Object.freeze(['正常行权', '行权受限', '荣誉任职', '被架空']);
+  const OFFICE_STATE_SET = new Set(OFFICE_STATES);
   const DEFAULT_ANCHORS = {
     支柱: 5000000, 旧日: 3000000, '0': 1000000, '0.1': 1000000,
     '0.3': 400000, '0.4': 400000, '0.5': 400000, '0.8': 200000,
@@ -226,8 +233,57 @@
     return rank === 4 ? 10000 : rank === 3 ? 50000 : rank === 2 ? 100000
       : rank <= 1 && rank >= .8 ? 200000 : rank <= .5 && rank >= .3 ? 400000 : rank <= .1 ? 1000000 : 0;
   }
+  function normalizeOffices(offices) {
+    if (!record(offices)) return offices;
+    const cleaned = {};
+    if (record(offices.$meta)) cleaned.$meta = offices.$meta;
+    for (const [rawOffice, rawEntry] of Object.entries(offices)) {
+      if (rawOffice === '$meta' || !record(rawEntry)) continue;
+      const office = String(rawOffice).trim();
+      if (!office) continue;
+      const entry = { ...rawEntry };
+      const rank = String(entry.正式职级 || '').trim();
+      if (rank) entry.正式职级 = FACTION_RANK_SET.has(rank) ? rank : rank;
+      const state = String(entry.行权状态 || '').trim();
+      entry.行权状态 = OFFICE_STATE_SET.has(state) ? state : '正常行权';
+      if (!Object.hasOwn(cleaned, office)) cleaned[office] = entry;
+    }
+    return cleaned;
+  }
+
+  function normalizeAuthorities(authorities) {
+    if (!record(authorities)) return authorities;
+    const cleaned = {};
+    if (record(authorities.$meta)) cleaned.$meta = authorities.$meta;
+    for (const [rawOffice, rawAuthority] of Object.entries(authorities)) {
+      if (rawOffice === '$meta' || !record(rawAuthority)) continue;
+      const office = String(rawOffice).trim();
+      if (!office) continue;
+      const entry = { ...rawAuthority };
+      const kind = String(entry.性质 || '').trim();
+      if (kind) entry.性质 = kind;
+      const rank = String(entry.对应职级 || '').trim();
+      if (rank) entry.对应职级 = FACTION_RANK_SET.has(rank) ? rank : rank;
+      if (kind === '实际掌控') {
+        delete entry.代行期限;
+      } else if (kind === '受命代行' && record(entry.代行期限)) {
+        const term = {};
+        if (typeof entry.代行期限.结束时间 === 'string' && entry.代行期限.结束时间.trim())
+          term.结束时间 = entry.代行期限.结束时间.trim();
+        if (typeof entry.代行期限.解除条件 === 'string' && entry.代行期限.解除条件.trim())
+          term.解除条件 = entry.代行期限.解除条件.trim();
+        if (term.结束时间 || term.解除条件) entry.代行期限 = term;
+        else delete entry.代行期限;
+      }
+      if (!Object.hasOwn(cleaned, office)) cleaned[office] = entry;
+    }
+    return cleaned;
+  }
+
   function normalize(value, config = defaults()) {
     const faction = clone(value);
+    if (record(faction.正式任职)) faction.正式任职 = normalizeOffices(faction.正式任职);
+    if (record(faction.额外行使的职权)) faction.额外行使的职权 = normalizeAuthorities(faction.额外行使的职权);
     if (!record(faction.实控区域)) faction.实控区域 = {};
     let population = 0, area = 0;
     const regions = entries(faction.实控区域, ['总面积', '实控区域汇总名单']);
@@ -281,6 +337,7 @@
       const faction = normalize(raw, config);
       const regions = entries(faction.实控区域, ['总面积', '实控区域汇总名单']);
       return { key, faction, regions, gods: entries(faction.直辖的半神和真神信息),
+        offices: entries(faction.正式任职), authorities: entries(faction.额外行使的职权),
         armies: BRANCHES.map(branch => ({ branch, units: entries(faction.世俗军队?.[branch]) })),
         population: !regions.length ? '没有实控区'
           : !regions.some(([, region]) => POPULATION_TYPES.has(String(region.区域类型 || '').trim()))
@@ -289,6 +346,7 @@
   }
   const api = Object.freeze({
     status: () => ({ key: KEY, ready: !disposed }), defaults, load, assertRules, loadNative, assertNative, normalize, prepare, apply, list,
+    FACTION_RANKS, OFFICE_STATES, normalizeOffices, normalizeAuthorities,
     hasPopulation: type => POPULATION_TYPES.has(String(type || '').trim()),
     dispose() {
       disposed = true; epoch++; subscriptions.splice(0).forEach(item => item?.stop());

@@ -254,6 +254,26 @@
       metric('人口数量', row.population), metric('锚的供给量', faction.锚的供给量),
       metric('锚的需求', faction.锚的需求 === '' ? '未指定' : faction.锚的需求));
     parent.append(metrics, element('p', 'crypt-lord-organization-console__overview', faction.势力概述 || '暂无概述'));
+    if (row.offices?.length || row.authorities?.length) {
+      const appointments = factionSection(parent, '任职与职权');
+      for (const [office, info] of row.offices || []) {
+        const item = element('div', 'crypt-lord-organization-console__faction-row');
+        item.append(element('strong', '', office), element('span', '', info.正式职级 || '未定级'));
+        dataLine(item, '行权状态', info.行权状态 || '正常行权');
+        appointments.appendChild(item);
+      }
+      for (const [office, auth] of row.authorities || []) {
+        const item = element('div', 'crypt-lord-organization-console__faction-row');
+        item.append(element('strong', '', office), element('span', '', auth.性质 || '未知'));
+        dataLine(item, '对应职级', auth.对应职级 || '未定级');
+        if (auth.性质 === '受命代行' && auth.代行期限) {
+          const term = [auth.代行期限.结束时间 && `截止：${auth.代行期限.结束时间}`, auth.代行期限.解除条件 && `条件：${auth.代行期限.解除条件}`]
+            .filter(Boolean).join('；');
+          if (term) dataLine(item, '代行期限', term);
+        }
+        appointments.appendChild(item);
+      }
+    }
     const gods = factionSection(parent, '直辖半神与真神');
     for (const [key, god] of row.gods) {
       const item = element('div', 'crypt-lord-organization-console__faction-row');
