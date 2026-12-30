@@ -587,6 +587,14 @@
       edit('资产', '资产'), edit('收入来源', '收入来源'));
     dataLine(content, '创建时间', industry.创建时间 || '未记录');
     dataLine(content, '上次结算', industry.上次结算时间 || '未记录');
+    const capitalChanges = Object.entries(industry.产业当前资本变动记录 || {})
+      .filter(([k, v]) => k !== '$meta' && v !== undefined && v !== null && String(v).trim());
+    if (capitalChanges.length) {
+      const box = element('div', 'crypt-lord-organization-console__derived');
+      box.appendChild(element('strong', '', '资本变动记录'));
+      for (const [timeKey, desc] of capitalChanges) dataLine(box, timeKey, String(desc));
+      content.appendChild(box);
+    }
     details.appendChild(content);
     card.appendChild(details);
     return card;

@@ -285,6 +285,7 @@
   function create(name, gameTime = '') {
     return {
       名称: String(name).trim(), 类型: '第一产业', 当前投入资本总额: '0 金镑',
+      产业当前资本变动记录: {},
       规模: '小型', 利润倍率: 1, 月均资本回报率: 0, 技术先进指数: 50,
       固定成本率: 8, 运营效率: 50, 市场饱和度: 50, 产业情况概述: '',
       负责人: '', '$轻负荷运营': false, 资产: '', 收入来源: '',
@@ -452,6 +453,7 @@
       if (amounts.some((amount, index) => index >= perf.maxLevel && amount > 0)) throw Error('当前产业规模尚未解锁已分配的生产等级');
       if (item['$轻负荷运营'] !== undefined && typeof item['$轻负荷运营'] !== 'boolean') throw Error('轻负荷运营必须是开关');
       item.利润倍率 = Number(item.利润倍率 ?? 1);
+      if (!record(item.产业当前资本变动记录)) item.产业当前资本变动记录 = {};
       Object.assign(item, principal(item, data, rules.pathways, industries).fields);
       item.规模 = perf.scale;
       item.创建时间 ||= time;
@@ -467,6 +469,7 @@
     if (malformed(industries)) throw Error('产业字典格式异常');
     for (const [key, item] of Object.entries(industries)) {
       if (key === '$meta') continue;
+      if (!record(item.产业当前资本变动记录)) item.产业当前资本变动记录 = {};
       Object.assign(item, principal(item, data, pathways, industries).fields);
       item.规模 = evaluate(item, config).scale;
     }

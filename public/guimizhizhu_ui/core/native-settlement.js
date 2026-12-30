@@ -368,6 +368,16 @@
       const next = normalizeNewTableKeys(stat[tableKey], prevStat?.[tableKey]);
       if (next !== stat[tableKey]) { stat[tableKey] = next; changed = true; }
     }
+    if (stat.产业 && typeof stat.产业 === 'object' && !Array.isArray(stat.产业)) {
+      for (const [indKey, item] of Object.entries(stat.产业)) {
+        if (indKey === '$meta' || !item || typeof item !== 'object' || Array.isArray(item)) continue;
+        const prevRecords = prevStat?.产业?.[indKey]?.产业当前资本变动记录;
+        if (item.产业当前资本变动记录 === undefined && prevRecords && typeof prevRecords === 'object' && !Array.isArray(prevRecords)) {
+          item.产业当前资本变动记录 = structuredClone(prevRecords);
+          changed = true;
+        }
+      }
+    }
     const factions = stat.势力;
     if (factions && typeof factions === 'object' && !Array.isArray(factions)) {
       for (const [factionKey, faction] of Object.entries(factions)) {
