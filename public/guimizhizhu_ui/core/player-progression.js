@@ -51,8 +51,10 @@
     if (typeof config.defaultSystem !== 'string' || RESERVED.has(config.defaultSystem) ||
       !Object.hasOwn(config.systems, config.defaultSystem)) throw Error('默认能力体系不存在');
     for (const [name, rates] of entries(config.systems)) {
-      if (!record(rates) || !STATS.every(key => numeric(rates[key]) && Number(rates[key]) >= 0) ||
-        Math.abs(STATS.reduce((sum, key) => sum + Number(rates[key]), 0) - 1) > 1e-9) throw Error(`能力体系「${name}」六维比例须合计为1`);
+      if (!record(rates) || !STATS.every(key => numeric(rates[key]) && Number(rates[key]) >= 0))
+        throw Error(`能力体系「${name}」六维比例须合计为1`);
+      const sum = STATS.reduce((acc, key) => acc + Number(rates[key]), 0);
+      if (sum <= 0 || sum > 1 + 1e-9) throw Error(`能力体系「${name}」六维比例须在 0 到 1 之间`);
     }
     for (const [, value] of [...entries(config.aliases), ...entries(rules.abilitySystemDB)])
       if (typeof value !== 'string' || !value.trim() || RESERVED.has(value)) throw Error('能力体系映射或别名无效');
@@ -75,7 +77,8 @@
       const exact = quota * Number(rates[key]), value = Math.floor(exact); total += value;
       return { key, index, value, remainder: exact - value };
     });
-    const left = Math.round(quota - total);
+    const rateSum = STATS.reduce((sum, key) => sum + Number(rates[key]), 0);
+    const left = Math.round(quota * rateSum - total);
     if (!Number.isInteger(left) || left < 0 || left > parts.length) throw Error('基础配额无法安全分配');
     parts.slice().sort((a, b) => b.remainder - a.remainder || a.index - b.index).slice(0, left).forEach(part => { part.value++; });
     return Object.fromEntries(parts.map(part => [part.key, part.value]));
