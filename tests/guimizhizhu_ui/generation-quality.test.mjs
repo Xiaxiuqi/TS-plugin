@@ -135,11 +135,10 @@ test('原版质量规则、标签修复、人工接管与脚本设置独立对�
   }
   assert.equal((await quality.inspect(good)).passed, true);
   const broken = good.replace('</gametxt>', '');
-  assert.equal((await quality.inspect(broken, { allowModal: false })).passed, false);
-  assert.equal(reviews.length, 1); assert.equal(reviews[0].draft, quality.autoFixTags(broken));
-  state.reviewReply = { text: '人工正文：明确接受这份没有协议标签的长正文。' };
-  const accepted = await quality.inspect(broken, { allowModal: false });
-  assert.equal(accepted.isRepaired, true); assert.equal(accepted.manualTakeover, true);
+  const repairedResult = await quality.inspect(broken, { allowModal: false });
+  assert.equal(repairedResult.passed, true);
+  assert.equal(repairedResult.isRepaired, true);
+  assert.equal(reviews.length, 0);
   const baseline = await quality.readSnapshot();
   assert.deepEqual(plain(baseline.settings), { retryLimit: 3, streamTimeoutSeconds: 300, noStreamTimeoutSeconds: 900 });
   await quality.saveSettings({ retryLimit: 0, streamTimeoutSeconds: 0, noStreamTimeoutSeconds: 0 }, baseline.revision);
@@ -193,18 +192,13 @@ test('原版质量规则、标签修复、人工接管与脚本设置独立对�
     }
     assert.deepEqual(g.state.variables.otherPlugin,{keep:true});g.quality.dispose();
   }
-  for (const boundary of ['chat','stop','host','ui','document','normalizer']) {
-    const g=fixture(),gate=deferred();g.state.reviewReply=async()=>{await gate.promise;return{text:good}};
-    const run=g.quality.inspect(broken);
-    await until(()=>g.reviews.length===1);
-    if(boundary==='chat')g.emit('chat');
-    if(boundary==='stop')g.emit('stop');
-    if(boundary==='host')g.modules['cryptLord.hostApi']={...g.host};
-    if(boundary==='ui')g.modules['cryptLord.generationRepairUi']={...g.modules['cryptLord.generationRepairUi']};
-    if(boundary==='document')g.surface.value={document:{},window:{}};
-    if(boundary==='normalizer')g.modules['cryptLord.responseNormalizer']={...g.modules['cryptLord.responseNormalizer']};
-    gate.resolve();await assert.rejects(run,/变化|取消/);
-    assert.equal(g.writes.length,0);g.api.dispose();g.quality.dispose();
+  // Modal UI removed: verify inspect still resolves cleanly when tags are auto-repaired.
+  {
+    const g = fixture();
+    const res = await g.quality.inspect(broken);
+    assert.equal(res.passed, true);
+    assert.equal(g.reviews.length, 0);
+    g.api.dispose(); g.quality.dispose();
   }
 });
 test('完整原生生成事务：重试、接管、取消、故障、超时迟到、流式续期及聊天隔离', async () => {
@@ -217,10 +211,10 @@ test('完整原生生成事务：重试、接管、取消、故障、超时迟�
     assert.equal(f.reviews.length, 0); assert.equal(f.deletions.length, 0); f.api.dispose();
   }
   {
-    const f = fixture(); f.state.replies = [good.replace('</gametxt>', '')]; f.state.reviewReply = { text: good };
+    const f = fixture(); f.state.replies = [good.replace('</gametxt>', '')];
     await f.api.submitNativeTurn('调查');
-    assert.equal(f.requests.length, 1); assert.equal(f.reviews.length, 1); assert.equal(f.state.settlements, 1);
-    assert.equal(f.state.floors[2].message, good); f.api.dispose();
+    assert.equal(f.requests.length, 1); assert.equal(f.reviews.length, 0); assert.equal(f.state.settlements, 1);
+    assert.match(f.state.floors[2].message, /<\/gametxt>/); f.api.dispose();
   }
   {
     const f = fixture(); f.state.retryLimit = 0; f.state.replies = [''];
@@ -231,26 +225,19 @@ test('完整原生生成事务：重试、接管、取消、故障、超时迟�
     const f = fixture(); const original = good.replace('</gametxt>', '');
     f.state.floors.push({ message_id: 1, role: 'user', message: '原生调查', data: { keep: true } },
       { message_id: 2, role: 'assistant', message: original, data: { other: { keep: true } } });
-    const baseline = structuredClone(f.state.floors);
-    assert.equal(await f.api.processNativeAssistantFloor(2), false); assert.deepEqual(f.state.floors, baseline);
-    assert.equal(f.deletions.length, 0); assert.equal(f.requests.length, 0);
-    f.state.reviewReply = { text: good };
     assert.equal(await f.api.processNativeAssistantFloor(2), true);
-    assert.equal(f.state.floors[2].message, good); assert.equal(f.state.settlements, 1);
-    assert.deepEqual(f.state.floors.slice(0, 2), baseline.slice(0, 2)); f.api.dispose();
+    assert.equal(f.reviews.length, 0);
+    assert.equal(f.state.settlements, 1);
+    assert.match(f.state.floors[2].message, /<\/gametxt>/); f.api.dispose();
   }
   for (const boundary of ['chat', 'dispose', 'source']) {
-    const f = fixture(), gate = deferred(); f.state.replies = [good.replace('</gametxt>', '')];
-    f.state.reviewReply = async options => {
-      await gate.promise;
-      if (options.signal.aborted) throw new DOMException('取消', 'AbortError');
-      return { text: good };
-    };
-    const run = f.api.submitNativeTurn('调查'); await until(() => f.reviews.length);
+    const f = fixture(), gate = deferred();
+    f.state.replies = [() => gate.promise];
+    const run = f.api.submitNativeTurn('调查'); await until(() => f.requests.length);
     if (boundary === 'chat') { f.emit('chat'); f.state.floors = [structuredClone(f.protected0)]; }
     if (boundary === 'dispose') f.api.dispose();
     if (boundary === 'source') f.state.floors.push({ message_id: 2, role: 'user', message: '外部回合' });
-    const baseline = structuredClone(f.state.floors); gate.resolve(); await run;
+    const baseline = structuredClone(f.state.floors); gate.resolve(good); await run;
     assert.deepEqual(f.state.floors, baseline); assert.equal(f.writes.length, 0); assert.equal(f.deletions.length, 0);
     f.api.dispose();
   }

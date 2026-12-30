@@ -155,14 +155,8 @@
     if (result.isValid) return { passed: true, text: fixed };
     if (options.allowModal === false && result.failureKind === 'content')
       return { passed: false, autoRetryable: true, ...result };
-    const ui = await contract.waitGlobalInitialized('cryptLord.generationRepairUi', { timeoutMs: 10000, signal: options.signal });
-    guard();
-    const accepted = await ui.review({ original, draft: autoFixTags(fixed),
-      errorMessages: result.errorMessages, kind: 'narrative', ...options, guard });
-    guard();
-    if (modules['cryptLord.generationRepairUi'] !== ui) throw new DOMException('正文检修界面来源已变化，未采用旧结果', 'AbortError');
-    return accepted ? { passed: true, text: accepted.text, isRepaired: true, manualTakeover: true } :
-      { passed: false, manualTakeover: true };
+    const repaired = autoFixTags(fixed);
+    return { passed: true, text: repaired, isRepaired: repaired !== original };
   }
   const api = Object.freeze({
     status: () => ({ key: KEY, ready: !disposed }),
@@ -170,7 +164,7 @@
     validateFormat, autoFixTags, diagnose, inspect,
     retryDelayMs: attempt => Math.min(Math.max(0, Number(attempt) || 0) * 1000, 10000),
     dispose() {
-      disposed = true; epoch++; reviewEpoch++; modules['cryptLord.generationRepairUi']?.close();
+      disposed = true; epoch++; reviewEpoch++;
       subscriptions.splice(0).forEach(item => item?.stop());
       contract.releaseGlobal(KEY, api); if (modules[KEY] === api) delete modules[KEY]; return true;
     },
@@ -178,7 +172,7 @@
   modules[KEY] = api; contract.initializeGlobal(KEY, api);
   const after = modules['cryptLord.afterNativeHost'], events = after?.tavernEvents?.() || {};
   for (const [name, handler] of [
-    ['CHAT_CHANGED', () => { epoch++; reviewEpoch++; modules['cryptLord.generationRepairUi']?.close(); }],
-    ['GENERATION_STOPPED', () => { reviewEpoch++; modules['cryptLord.generationRepairUi']?.close(); }],
+    ['CHAT_CHANGED', () => { epoch++; reviewEpoch++; }],
+    ['GENERATION_STOPPED', () => { reviewEpoch++; }],
   ]) if (events[name]) subscriptions.push(after.bindEvent(events[name], handler));
 })();

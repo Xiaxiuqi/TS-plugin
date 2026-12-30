@@ -23,7 +23,6 @@
   let subscriptions = [];
   let disposed = false;
   let observer = null;
-  let repairQueued = false;
   let scanTimer = null;
 
   function scheduleScan(delay = 150) {
@@ -478,14 +477,6 @@
     }
     Array.from(mounted.keys()).filter(id => !visible.has(id)).forEach(remove);
     return visible.size;
-  }
-
-  function needsRepair() {
-    for (const [id, bar] of mounted) {
-      const message = afterNative.getDisplayedMessageElement(id);
-      if (!message || !bar.isConnected || message.contains?.(bar) === false) return true;
-    }
-    return false;
   }
 
   function observeReplacements() {

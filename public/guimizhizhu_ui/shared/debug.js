@@ -227,7 +227,6 @@
       'cryptLord.inputAdapter',
       'cryptLord.actionOptions',
       'cryptLord.nativeEditor',
-      'cryptLord.nativeFloorEditorUi',
       'cryptLord.nativeSettlement',
       'cryptLord.nativeFloorStatusBar',
     ];

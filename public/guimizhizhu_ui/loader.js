@@ -51,8 +51,6 @@
   })();
   const cssResources = [
     'shared/styles.css',
-    'modules/native-floor-editor/style.css',
-    'modules/generation-repair/style.css',
     'modules/action-options/style.css',
     'modules/native-floor-status-bar/style.css',
     'modules/world-map/style.css',
@@ -796,11 +794,6 @@
       ]),
     },
     {
-      path: 'modules/generation-repair/index.js',
-      key: 'cryptLord.generationRepairUi',
-      validate: api => validateMethods('cryptLord.generationRepairUi', api, ['status', 'review', 'close', 'dispose']),
-    },
-    {
       path: 'modules/native-floor/index.js',
       key: 'cryptLord.nativeFloor',
       validate: api => validateMethods('cryptLord.nativeFloor', api, ['status', 'submitNativeTurn', 'dispose']),
@@ -814,11 +807,6 @@
       path: 'modules/input-adapter/index.js',
       key: 'cryptLord.inputAdapter',
       validate: api => validateMethods('cryptLord.inputAdapter', api, ['status', 'submit', 'setInputText', 'dispose']),
-    },
-    {
-      path: 'modules/native-floor-editor/index.js',
-      key: 'cryptLord.nativeFloorEditorUi',
-      validate: api => validateMethods('cryptLord.nativeFloorEditorUi', api, ['status', 'mount', 'open', 'openData', 'close', 'reload', 'save', 'sync', 'unmount', 'dispose']),
     },
     {
       path: 'modules/native-floor-status-bar/index.js',

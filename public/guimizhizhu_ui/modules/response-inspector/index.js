@@ -58,7 +58,6 @@
     field('reload').disabled = busy || state.generating;
     field('floor').disabled = busy || state.generating || pending;
     field('copy').disabled = busy || !currentText();
-    field('edit').disabled = busy || !state.loaded || state.generating || pending;
     field('card-row').hidden = state.category !== 'characterCard';
     if (!state.cardBusy) field('card-auto').checked = state.cardPending?.kind === 'config' ?
       state.cardPending.automatic : state.cardConfig?.config.automatic === true;
@@ -210,14 +209,6 @@
       if (active(token)) message('已复制所选内容。'); return true;
     } catch { if (active(token)) message('无法访问剪贴板，可直接选择文本。'); return false; }
   }
-  async function edit() {
-    if (state.busy || state.cardBusy || !state.loaded) return;
-    const id = state.loaded.messageId, token = state.token;
-    try {
-      const editor = await contract.waitGlobalInitialized('cryptLord.nativeFloorEditorUi', { timeoutMs: 10000 });
-      if (active(token) && close()) await editor.open(id);
-    } catch (error) { if (active(token)) message(`编辑器不可用：${error.message}`); }
-  }
   function clamp() {
     if (!openNow()) return;
     const rect = state.panel.getBoundingClientRect(), view = win();
@@ -306,8 +297,7 @@
     const refresh = tool('重新读取提取内容', 'rotate-right', () => void reload()); refresh.dataset.inspectReload = '';
     field('header').append(refresh, tool('关闭提取内容', 'xmark', close));
     const copyButton = tool('复制当前分区', 'copy', () => void copy()); copyButton.dataset.inspectCopy = '';
-    const editButton = tool('编辑楼层正文', 'pen-to-square', () => void edit()); editButton.dataset.inspectEdit = '';
-    field('tools').append(copyButton, editButton);
+    field('tools').append(copyButton);
     for (const [category, caption, icon] of CATEGORIES) {
       const button = tool(caption, icon, () => setCategory(category), caption);
       button.dataset.inspectCategory = category; button.id = `crypt-lord-inspect-tab-${category}`;

@@ -3,7 +3,6 @@
 
   const KEY = 'cryptLord.gameShell';
   const HOST_KEY = 'cryptLord.afterNativeHost';
-  const EDITOR_KEY = 'cryptLord.nativeFloorEditorUi';
   const INPUT_KEY = 'cryptLord.inputAdapter';
   const MAP_KEY = 'cryptLord.worldMap';
   const STATE_STORE_KEY = 'cryptLord.stateStore';
@@ -1112,14 +1111,6 @@
     }
   }
 
-  async function openEditor() {
-    if (!Number.isInteger(state.current?.message_id)) return;
-    const messageId = state.current.message_id, token = state.chatToken;
-    const editor = await contract.waitGlobalInitialized(EDITOR_KEY, { timeoutMs: 10000 });
-    if (state.disposed || token !== state.chatToken || state.current?.message_id !== messageId) return;
-    await editor.open(messageId);
-  }
-
   async function openVariableEditor() {
     if (!Number.isInteger(state.current?.message_id)) {
       notify('请先选择或生成一条真实 assistant 楼层。', 'warning');
@@ -1457,7 +1448,6 @@
     facts.appendChild(list);
     const tools = element('div', 'crypt-lord-game-shell__left-tools');
     tools.append(
-      button('编辑当前 AI', 'crypt-lord-game-shell__small-button', () => { void openEditor(); }),
       button('查看行动', 'crypt-lord-game-shell__small-button', () => showFeature(FEATURES[0])),
       button('变量修改器', 'crypt-lord-game-shell__small-button', () => { void openVariableEditor(); }),
     );
