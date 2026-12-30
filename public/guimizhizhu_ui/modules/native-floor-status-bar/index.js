@@ -396,7 +396,6 @@
       stat?.当前序列 ?? '',
       world?.当前时间纪元 ?? stat?.当前时间纪元 ?? '',
       stat?.消化进度 ?? '',
-      stat?.$战斗经验等级 ?? '',
       JSON.stringify(stat?.货币 ?? null),
       JSON.stringify(stat?.稳定长期支出 ?? null),
       stat?.货币变动记录?.length ?? 0,
@@ -507,11 +506,6 @@
     fill.style.width = `${digestion}%`;
     progress.appendChild(fill);
     progressItem.appendChild(progress);
-    progressItem.appendChild(createElement(
-      'small',
-      'crypt-lord-native-floor-status-bar__battle-exp',
-      `战斗经验 Lv.${Math.max(0, Math.floor(numberValue(stat, ['$战斗经验等级', '战斗经验等级'], 0)))}`,
-    ));
     statusGrid.appendChild(progressItem);
 
     bar.append(

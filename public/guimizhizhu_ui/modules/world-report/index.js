@@ -42,11 +42,6 @@
     if (item.identity) name.append(node('span', 'crypt-lord-report__identity', item.identity));
     heading.append(name);
     section.append(heading);
-    if (item.experience) {
-      const { level, exp, need, full, percentage } = item.experience, row = node('div', 'crypt-lord-report__experience');
-      const meter = node('progress'); meter.max = 100; meter.value = percentage; meter.setAttribute('aria-label', `${item.name}战斗经验`);
-      row.append(node('strong', '', `Lv.${level}${full ? '（满）' : ''}`), meter, node('span', '', `${exp}/${need}`)); section.append(row);
-    }
     fields(section, [['行为链', item.behavior]]);
     if (item.statuses.length) {
       const statuses = node('ul', 'crypt-lord-report__statuses');
