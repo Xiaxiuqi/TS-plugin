@@ -180,9 +180,59 @@
     return cycles > 0;
   }
 
+  function eraTuple(value) {
+    const t = parseEra(value);
+    if (!t || t.month < 1 || t.month > 12 || t.day < 1 || t.day > 31 ||
+      t.hour < 0 || t.hour > 23 || t.minute < 0 || t.minute > 59) return null;
+    return [t.era, t.year, t.month, t.day, t.hour, t.minute];
+  }
+
+  function pruneExpiredRecords(data, era) {
+    const stat = data?.stat_data;
+    if (!stat || typeof stat !== 'object') return false;
+    const now = eraTuple(era);
+    const reached = endText => {
+      if (!now) return false;
+      const end = eraTuple(endText);
+      if (!end) return false;
+      for (let i = 0; i < 6; i++) {
+        if (now[i] !== end[i]) return now[i] > end[i];
+      }
+      return true;
+    };
+    let changed = false;
+    const effects = stat.临时形态与伪装;
+    if (effects && typeof effects === 'object' && !Array.isArray(effects)) {
+      for (const [name, effect] of Object.entries(effects)) {
+        if (name === '$meta' || !effect || typeof effect !== 'object') continue;
+        if (effect.是否已解除 === true || effect.是否已解除 === 'true' || reached(effect.结束时间)) {
+          delete effects[name];
+          changed = true;
+        }
+      }
+    }
+    const factions = stat.势力;
+    if (factions && typeof factions === 'object' && !Array.isArray(factions)) {
+      for (const [key, faction] of Object.entries(factions)) {
+        if (key === '$meta' || !faction || typeof faction !== 'object') continue;
+        const authorities = faction.额外行使的职权;
+        if (!authorities || typeof authorities !== 'object' || Array.isArray(authorities)) continue;
+        for (const [office, authority] of Object.entries(authorities)) {
+          if (office === '$meta' || !authority || typeof authority !== 'object') continue;
+          if (authority.性质 === '受命代行' && reached(authority.代行期限?.结束时间)) {
+            delete authorities[office];
+            changed = true;
+          }
+        }
+      }
+    }
+    return changed;
+  }
+
   function applyTime(data, previousData, applied, context) {
     const info = timeWindow(previousData, data);
     if (!info) return;
+    if (pruneExpiredRecords(data, info.newEra)) applied.push('expired-records');
     const world = data.world_data;
     if (info.first) {
       world._lastTimeEra = info.newEra;
