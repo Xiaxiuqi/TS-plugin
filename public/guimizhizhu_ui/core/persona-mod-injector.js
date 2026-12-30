@@ -93,9 +93,9 @@
   function normalizeEntry(item) {
     const name = String(item?.name || item?.comment || '').trim();
     const content = String(item?.content || '');
-    const disabled = item?.disable === true || item?.enabled === false;
     const isConstant = item?.strategy?.type === 'constant' || item?.constant === true;
-    if (!name || !content.trim() || disabled || isConstant || name.includes('总览')) return null;
+    // 酒馆里会把这本 MOD 的条目全部关闭（类似 2历史孔隙），由脚本按需读取注入；仅跳过蓝灯总控。
+    if (!name || !content.trim() || isConstant || name.includes('总览')) return null;
     const rawKeys = item?.strategy?.keys ?? item?.key ?? item?.keys ?? [];
     const keys = (Array.isArray(rawKeys) ? rawKeys : [])
       .map(k => String(k || '').trim())
@@ -121,14 +121,10 @@
 
   async function findPersonaModBook(host) {
     const bound = await host.getCharWorldbookNames?.('current').catch(() => null);
-    const boundSet = new Set([bound?.primary, ...(Array.isArray(bound?.additional) ? bound.additional : [])].filter(Boolean));
-    for (const name of boundSet) {
-      // 如果用户已经在角色绑定世界书里原生开启了该 MOD，则不再重复注入
-      if (String(name).includes(BOOK_HINT)) return { book: null, alreadyBound: true };
-    }
-    const allNames = await host.getWorldbookNames?.().catch(() => []);
-    const found = (Array.isArray(allNames) ? allNames : []).find(name => String(name).includes(BOOK_HINT)) || null;
-    return { book: found, alreadyBound: false };
+    const names = [bound?.primary, ...(Array.isArray(bound?.additional) ? bound.additional : [])].filter(Boolean);
+    const chatBook = modules['cryptLord.afterNativeHost']?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chatMetadata?.world_info;
+    if (chatBook) names.push(chatBook);
+    return names.find(name => String(name).includes(BOOK_HINT)) || null;
   }
 
   function matchKey(text, lowerText, key) {
@@ -159,8 +155,8 @@
 
   async function promptFor(type, overrides = null) {
     const host = overrides?.host || await contract.waitGlobalInitialized('cryptLord.hostApi', { timeoutMs: 10000 });
-    const { book, alreadyBound } = await findPersonaModBook(host);
-    if (!book || alreadyBound) return null;
+    const book = await findPersonaModBook(host);
+    if (!book) return null;
     const chat = overrides?.chat || modules['cryptLord.afterNativeHost']?.getHost?.()?.window?.SillyTavern?.getContext?.()?.chat;
     if (!Array.isArray(chat) || !chat.length) return null;
     const rewrite = ['swipe', 'regenerate'].includes(type) && chat.at(-1) && !chat.at(-1).is_user;

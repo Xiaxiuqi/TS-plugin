@@ -22,7 +22,7 @@ function createHarness() {
     {
       comment: '【Pro】阿蒙',
       constant: false,
-      disable: false,
+      disable: true,
       order: 10,
       key: ['阿蒙', '时天使'],
       content: `<Character_Amon>
@@ -39,16 +39,15 @@ function createHarness() {
     {
       comment: '【Pro】克莱恩·莫雷蒂',
       constant: false,
-      disable: false,
+      disable: true,
       order: 20,
       key: ['克莱恩', '周明瑞'],
       content: '<Character_Klein>克莱恩档案</Character_Klein>',
     },
   ];
-  let boundAdditional = [];
+  let boundAdditional = ['【MOD】更好的原著人物人设 by imusA'];
   const host = {
     getCharWorldbookNames: async () => ({ primary: '1源堡', additional: boundAdditional }),
-    getWorldbookNames: async () => ['1源堡', '【MOD】更好的原著人物人设 by imusA'],
     getWorldbook: async name => (name.includes('更好的原著人物人设') ? modEntries : []),
   };
   modules['cryptLord.hostApi'] = host;
@@ -116,8 +115,8 @@ test('人物人设 MOD 按需触发：跳过蓝灯总控、忽略背景表格、
   assert.match(p1351.content, /神弃之地时期（1350年后）/);
   assert.doesNotMatch(p1351.content, /廷根暗中游走时期/);
 
-  // 若用户在酒馆里已原生绑定该 MOD，则脚本跳过注入避免重复发送
-  setBoundAdditional(['【MOD】更好的原著人物人设 by imusA']);
+  // 若未绑定该 MOD，则跳过不拉取全库世界书
+  setBoundAdditional([]);
   assert.equal(await api.promptFor('normal'), null);
 
   api.dispose();
