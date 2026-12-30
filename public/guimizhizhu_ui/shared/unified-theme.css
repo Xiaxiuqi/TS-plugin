@@ -133,7 +133,7 @@
 :where([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :where(details) { border-color: var(--cl-line); }
 /* Host (SillyTavern) rules color bare inputs and <small>; keep them on the panel palette. */
 /* A host extension paints every input with `--cp-fill !important`; fields must win that fight. */
-:is([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea) {
+:is([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea:not(.crypt-lord-action-options__text)) {
   background-color: var(--cl-field) !important; color: var(--cl-text) !important; border-color: var(--cl-line-strong) !important;
 }
 :is([class^="crypt-lord-"], [class*=" crypt-lord-"], .wb-profiles) :is(input[type="checkbox"]:not([class]), input[type="radio"]):not(.crypt-lord-system-settings input) { background-color: transparent !important; }
@@ -247,28 +247,7 @@
   }
 }
 
-/* In-chat action options: frame on the shared palette. (Status bar uses transparent axis layout.) */
-:root .crypt-lord-action-options {
-  --cl-gold: var(--cl-brass); --cl-bronze: var(--cl-brass); --cl-border: var(--cl-line); --cl-panel: var(--cl-ink);
-  --cl-panel-soft: var(--cl-ink-2); --cl-muted: var(--cl-text-soft); --cl-edge: var(--cl-line); --cl-edge-soft: var(--cl-ink-3);
-  --cl-action-gold: var(--cl-brass); --cl-action-text: var(--cl-text); --cl-action-muted: var(--cl-text-soft); --cl-accent: var(--cl-sage);
-}
-:root .crypt-lord-action-options {
-  border: 1px solid var(--cl-edge) !important; border-radius: 8px; background: var(--cl-panel) !important;
-  color: var(--cl-text); box-shadow: 0 6px (0, 0, 0, .28); font-family: var(--cl-font, "Microsoft YaHei", sans-serif);
-}
-:root .crypt-lord-action-options__header { border-bottom-color: var(--cl-edge-soft); background: var(--cl-panel-soft); }
-:root .crypt-lord-action-options__row { background: transparent; border-radius: 6px; }
-:root .crypt-lord-action-options__row:hover { background: var(--cl-panel-soft); }
-:root .crypt-lord-action-options__number { border-color: var(--cl-edge); color: var(--cl-accent); }
-:root :is(.crypt-lord-action-options__button, .crypt-lord-action-options__text) { border-color: var(--cl-edge); border-radius: 6px; }
-:root .crypt-lord-action-options__button:hover:not(:disabled) { border-color: var(--cl-accent); background: var(--cl-panel-soft); color: var(--cl-accent); }
-:root .crypt-lord-action-options__header { cursor: pointer; user-select: none; }
-:root .crypt-lord-action-options__header:focus-visible { outline: 2px solid var(--cl-accent); outline-offset: -2px; }
-.crypt-lord-action-options__chevron { margin-left: auto; color: var(--cl-action-muted); font-size: 12px; transition: transform .15s; }
-.crypt-lord-action-options[data-collapsed="true"] .crypt-lord-action-options__chevron { transform: rotate(-90deg); }
-.crypt-lord-action-options[data-collapsed="true"] .crypt-lord-action-options__list { display: none; }
-.crypt-lord-action-options[data-collapsed="true"] .crypt-lord-action-options__header { border-bottom-color: transparent; }
+/* In-chat action options uses transparent 星序 header + 幽微星迹 axis layout in modules/action-options/style.css. */
 
 /* ---------- Trait tiers: ported from the original regex CSS (rarity-* + text-gradient-glow). ---------- */
 .crypt-lord-trait-tier { font-weight: 700; }
