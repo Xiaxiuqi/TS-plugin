@@ -161,9 +161,7 @@
         if (previous?.signature === signature && previous.node.isConnected && message.contains(previous.node)) continue;
         const container = node('section', 'crypt-lord-report-mount');
         container.setAttribute('aria-label', `楼层 #${id} 世界线报告`);
-        const toolbar = node('div', 'crypt-lord-report__toolbar');
-        toolbar.append(tool('在窗口查看世界线报告', 'up-right-from-square', () => void open(id)));
-        container.append(toolbar); renderReport(report, container, ['floor', id], true);
+        renderReport(report, container, ['floor', id], true);
         if (after.mount(id, 'world-report', container)) state.mounted.set(id, { node: container, signature });
       }
       for (const id of state.mounted.keys()) if (!visible.has(id)) remove(id);
