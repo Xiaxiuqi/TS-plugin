@@ -554,10 +554,6 @@
     } catch (error) {
       if (guard()) {
         Array.from(mounted.keys()).forEach(remove);
-      particleObserver?.disconnect?.();
-      particleObserver = null;
-      visibilityCleanup?.();
-      visibilityCleanup = null;
         console.warn(`[${KEY}] 状态条读取失败，未修改楼层`, error);
       }
       return false;

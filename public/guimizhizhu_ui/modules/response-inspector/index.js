@@ -240,6 +240,13 @@
   async function scan() {
     if (state.disposed || state.generating) return;
     if (!surfaceValid()) { close(true); return; }
+    if (!openNow()) {
+      if (state.tools.size) {
+        for (const [, button] of state.tools) button.remove();
+        state.tools.clear();
+      }
+      return;
+    }
     if (state.scanning) { state.rescan = true; return; }
     state.scanning = true; const epoch = state.epoch, token = state.scanToken;
     try {

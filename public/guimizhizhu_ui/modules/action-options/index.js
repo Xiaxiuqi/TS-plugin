@@ -221,7 +221,10 @@
     if (!active()) return false;
     try {
       const reader = await contract.waitGlobalInitialized(SOURCE_KEY, { timeoutMs: 10000 });
-      const source = await reader.read(active);
+      let source = await reader.read(active, { tailOnly: true });
+      if (!source.rows.some(row => row.role === 'assistant' && !row.is_hidden)) {
+        source = await reader.read(active);
+      }
       await reader.assert(source, active);
       if (!active()) return false;
       const visible = new Set();

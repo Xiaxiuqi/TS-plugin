@@ -184,14 +184,18 @@
       return false;
     }
   }
-  function queueRefresh() {
-    if (state.queued || state.disposed || state.generating) return;
-    state.queued = true;
-    queueMicrotask(() => { state.queued = false; if (!state.disposed && !state.generating) void refresh(); });
+  function queueRefresh(delayMs = 120) {
+    if (state.disposed || state.generating) return;
+    if (state.refreshTimer != null) return;
+    state.refreshTimer = win().setTimeout(() => {
+      state.refreshTimer = null;
+      if (!state.disposed && !state.generating) void refresh();
+    }, delayMs);
   }
   function updated() {
     if (state.disposed) return;
-    state.scanToken++; clearFloors();
+    state.scanToken++;
+    if (state.generating) clearFloors();
     if (state.panel?.dataset.open === 'true') {
       state.token++; state.busy = false; state.loaded = null; state.main.replaceChildren(); controls();
       if (state.generating) state.status.textContent = '正在生成，等待完整楼层';
@@ -254,7 +258,14 @@
       events.MESSAGE_DELETED, events.MESSAGE_SWIPED, events.MESSAGE_RECEIVED].filter(Boolean))) bind(name, updated);
     win().addEventListener('cryptLord:variables-updated', updated);
     state.subscriptions.push({ stop: () => win().removeEventListener('cryptLord:variables-updated', updated) });
-    const chatSub = after.observeChat?.(() => queueRefresh());
+    const chatSub = after.observeChat?.(records => {
+      const foreign = Array.isArray(records) && records.some(r => {
+        const t = r?.target;
+        return !t || typeof t.closest !== 'function' ||
+          !t.closest('.crypt-lord-report-mount, .crypt-lord-native-floor-status-bar, .crypt-lord-judgment-mount, .crypt-lord-action-options');
+      });
+      if (foreign) queueRefresh();
+    });
     if (chatSub) state.subscriptions.push(chatSub);
     controls(); queueRefresh(); return true;
   }
@@ -268,6 +279,7 @@
   const api = Object.freeze({ status: () => ({ key: KEY, ready: !state.disposed, busy: state.busy, reports: state.mounted.size }),
     mount, open, close, reload, refresh,
     dispose() {
+      if (state.refreshTimer != null) { win().clearTimeout(state.refreshTimer); state.refreshTimer = null; }
       close(false); state.disposed = true; state.scanToken++; clearFloors(); state.folds.clear(); state.observer?.disconnect();
       state.subscriptions.forEach(item => item?.stop()); state.panel?.remove(); contract.releaseGlobal(KEY, api);
       if (modules[KEY] === api) delete modules[KEY];
