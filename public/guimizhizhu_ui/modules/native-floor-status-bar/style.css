@@ -523,6 +523,17 @@
   }
 }
 
+@media (max-width: 600px) {
+  .crypt-lord-native-floor-status-bar * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .crypt-lord-native-floor-status-bar__logo--silver,
+  .crypt-lord-native-floor-status-bar__logo--gold {
+    filter: none;
+  }
+}
+
 @media (max-width: 680px) {
   .crypt-lord-native-floor-status-bar__status-grid {
     grid-template-columns: 1fr;

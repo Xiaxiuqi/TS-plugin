@@ -34,6 +34,7 @@
     }, delay);
   }
   let epoch = 0;
+  let openingSettledEpoch = -1;
   let scanToken = 0;
   let generating = false;
   let particleObserver = null;
@@ -145,6 +146,7 @@
     const view = doc.defaultView || window;
     if (view.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
     if (doc.documentElement?.dataset?.clAppearanceMotion === 'off') return;
+    if (view.innerWidth <= 600 || (Number.isFinite(view.navigator?.hardwareConcurrency) && view.navigator.hardwareConcurrency <= 4)) return;
     if (!view.requestAnimationFrame) return;
     const canvas = doc.createElement('canvas');
     canvas.className = 'crypt-lord-native-floor-status-bar__fx-canvas';
@@ -523,7 +525,12 @@
 
   // A new chat's greeting carries its UpdateVariable patch; settle it before reading floor 0.
   async function settleOpening() {
-    try { await modules['cryptLord.stateStore']?.ensureOpeningState?.(); }
+    if (openingSettledEpoch === epoch) return;
+    const chatEpoch = epoch;
+    try {
+      await modules['cryptLord.stateStore']?.ensureOpeningState?.();
+      if (chatEpoch === epoch) openingSettledEpoch = chatEpoch;
+    }
     catch (error) { console.warn(`[${KEY}] 开场变量补结算失败，状态条暂按楼层原数据显示`, error); }
   }
 
@@ -628,7 +635,7 @@
         });
       }
       const hostWindow = afterNative.getHost()?.window || window;
-      const updated = () => { void scan(); };
+      const updated = () => { scheduleScan(50); };
       hostWindow.addEventListener?.('cryptLord:variables-updated', updated);
       subscriptions.push({ stop: () => hostWindow.removeEventListener?.('cryptLord:variables-updated', updated) });
     }
@@ -653,6 +660,7 @@
       if (disposed) return true;
       disposed = true;
       epoch++; scanToken++;
+      if (scanTimer !== null) { clearTimeout(scanTimer); scanTimer = null; }
       observer?.disconnect();
       observer = null;
       subscriptions.forEach(handle => { try { handle.stop(); } catch { /* idempotent */ } });

@@ -99,7 +99,7 @@
         !Number.isInteger(selected) || selected < 0 || !Array.isArray(page.swipes) ||
         !Array.isArray(page.swipes_data) || !Array.isArray(page.swipes_info) ||
         selected >= page.swipes.length || selected >= page.swipes_data.length ||
-        page.swipes[selected] !== row.message || signature(page.swipes_data[selected]) !== signature(row.data))
+        page.swipes[selected] !== row.message || (page.swipes_data[selected] !== row.data && signature(page.swipes_data[selected]) !== signature(row.data)))
         throw Error('原生楼层正文、变量或所选分支已变化，请重新读取');
     }
     return { rows, swipes, scope };
