@@ -7,10 +7,11 @@
   if (modules[KEY]) { contract.initializeGlobal(KEY, modules[KEY]); return; }
   const state = { settings: service.defaults(), saved: service.defaults(), revision: null,
     catalog: { fonts: service.fallbackFonts(), warnings: [] }, section: null, fields: {},
-    disposed: false, editing: false, dirty: false, busy: false, epoch: 0, fontToken: 0,
+    disposed: false, generating: false, editing: false, dirty: false, busy: false, epoch: 0, fontToken: 0,
     observer: null, scanTimer: null,
     scanning: false, rescan: false, subscriptions: [], touched: new Map(), fontAbort: null, faces: [],
     fontAliases: new Map(), fontSignature: '', fontWait: null };
+  const isGenerating = () => state.generating || Boolean(host.isGenerating?.());
   const ownedDocument = host.getHost()?.document || document;
   const doc = () => ownedDocument;
   const win = () => doc().defaultView || window;
@@ -70,7 +71,7 @@
     fillSelection();
   }
   async function scan() {
-    if (!valid(state.epoch)) return;
+    if (!valid(state.epoch) || isGenerating()) return;
     if (state.scanning) { state.rescan = true; return; }
     state.scanning = true;
     try {
@@ -84,9 +85,9 @@
       }
     } finally { state.scanning = false; if (state.rescan) { state.rescan = false; scheduleScan(); } }
   }
-  function scheduleScan() {
-    if (state.disposed || state.scanTimer) return;
-    state.scanTimer = win().setTimeout(() => { state.scanTimer = null; void scan(); }, 300);
+  function scheduleScan(delay = 300) {
+    if (state.disposed || isGenerating() || state.scanTimer) return;
+    state.scanTimer = win().setTimeout(() => { state.scanTimer = null; if (!isGenerating()) void scan(); }, delay);
   }
   function clearFonts() {}
   async function loadFont() {}
@@ -213,6 +214,7 @@
   function start() {
     if (state.disposed || state.observer || !doc().body) return;
     state.observer = new (win().MutationObserver)(mutations => {
+      if (state.disposed || isGenerating()) return;
       // 楼层内挂载的插件 UI（状态栏、选项、判定卡片）只给新节点上样式，不重读全部楼层。
       const selector = '.mes[mesid],.mes_text,.custom-mes_text,[class^="crypt-lord-"]';
       const inFloorSurface = value => value.nodeType === 1 && value.matches('[class^="crypt-lord-"]') &&
@@ -231,13 +233,25 @@
     win().addEventListener('resize', repaint);
     const events = host.tavernEvents();
     if (events?.CHAT_CHANGED) state.subscriptions.push(host.bindEvent(events.CHAT_CHANGED, () => {
+      state.generating = false;
       close(); state.epoch++; clearFonts(); state.fontSignature = '';
       for (const [element, original] of state.touched) if (original.reading) { restore(element, original); state.touched.delete(element); }
       void reload();
     }));
+    if (events?.GENERATION_STARTED) state.subscriptions.push(host.bindEvent(events.GENERATION_STARTED, (type, options, dryRun) => {
+      if (['quiet', 'quiet_prompt', 'dryRun'].includes(type) || dryRun || options?.dryRun || options?.quiet_prompt) return;
+      state.generating = true;
+      win().clearTimeout(state.scanTimer);
+      state.scanTimer = null;
+    }));
+    for (const event of [events?.GENERATION_ENDED, events?.GENERATION_STOPPED].filter(Boolean))
+      state.subscriptions.push(host.bindEvent(event, () => {
+        state.generating = false;
+        scheduleScan(150);
+      }));
     for (const event of [events?.CHARACTER_MESSAGE_RENDERED, events?.MESSAGE_UPDATED, events?.MESSAGE_SWIPED,
       events?.MESSAGE_DELETED, events?.MESSAGE_SWIPE_DELETED, events?.MESSAGE_EDITED].filter(Boolean))
-      state.subscriptions.push(host.bindEvent(event, scheduleScan));
+      state.subscriptions.push(host.bindEvent(event, () => scheduleScan()));
     void reload(); scheduleScan();
   }
   const api = Object.freeze({

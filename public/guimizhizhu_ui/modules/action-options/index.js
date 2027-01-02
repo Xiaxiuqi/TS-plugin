@@ -21,7 +21,17 @@
   const mounted = new Map();
   const drafts = new Map(), sections = new Set(), collapsed = new Set();
   let subscriptions = [];
+  let scanTimer = null;
   let disposed = false, generating = false, epoch = 0, request = 0;
+
+  function scheduleScan(delay = 100) {
+    if (disposed || generating) return;
+    if (scanTimer !== null) clearTimeout(scanTimer);
+    scanTimer = setTimeout(() => {
+      scanTimer = null;
+      if (!disposed && !generating) void scan();
+    }, delay);
+  }
 
   function actionsFor(message) {
     return modules[NORMALIZER_KEY]?.actionsForFloor?.(message) || [];
@@ -255,12 +265,13 @@
     if (!subscriptions.length) {
       const events = afterNative.tavernEvents();
       if (events) {
-        bind(events.CHARACTER_MESSAGE_RENDERED, messageId => { void refresh(messageId); });
-        bind(events.MESSAGE_UPDATED, messageId => { void refresh(messageId); });
+        bind(events.CHARACTER_MESSAGE_RENDERED, () => { scheduleScan(100); });
+        bind(events.MESSAGE_UPDATED, () => { scheduleScan(100); });
         for (const name of ['MESSAGE_EDITED', 'MESSAGE_SWIPED', 'MESSAGE_SWIPE_DELETED'])
           if (events[name]) bind(events[name], () => { void scan(); });
         bind(events.MESSAGE_DELETED, messageId => { remove(Number(messageId)); });
         bind(events.CHAT_CHANGED, () => {
+          if (scanTimer !== null) { clearTimeout(scanTimer); scanTimer = null; }
           epoch++; request++; generating = false;
           drafts.clear();
           Array.from(mounted.keys()).forEach(remove);
@@ -268,6 +279,7 @@
         });
         if (events.GENERATION_STARTED) bind(events.GENERATION_STARTED, (type, options, dryRun) => {
           if (dryRun || type === 'quiet' || options?.quiet_prompt) return;
+          if (scanTimer !== null) { clearTimeout(scanTimer); scanTimer = null; }
           generating = true; epoch++; request++; Array.from(mounted.keys()).forEach(remove);
           for (const section of sections) section.querySelectorAll('button,textarea').forEach(item => { item.disabled = true; });
         });
@@ -295,6 +307,7 @@
     dispose() {
       if (disposed) return true;
       disposed = true;
+      if (scanTimer !== null) { clearTimeout(scanTimer); scanTimer = null; }
       epoch++; request++;
       drafts.clear(); collapsed.clear();
       for (const section of sections) section.querySelectorAll('button,textarea').forEach(item => { item.disabled = true; });

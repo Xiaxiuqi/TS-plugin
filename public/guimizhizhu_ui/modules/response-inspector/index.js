@@ -264,7 +264,7 @@
     finally { state.scanning = false; if (state.rescan) { state.rescan = false; schedule(); } }
   }
   function schedule() {
-    if (state.disposed) return;
+    if (state.disposed || state.generating || !openNow()) return;
     state.scanToken++;
     if (state.timer !== null) return;
     state.timer = win().setTimeout(() => { state.timer = null; void scan(); }, 80);

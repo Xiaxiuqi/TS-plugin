@@ -101,7 +101,12 @@
   let hostDocument = null;
   let observer = null;
   let pending = null;
+  let generating = false;
   let disposed = false;
+
+  function isGenerating() {
+    return generating || Boolean(modules[HOST_KEY]?.isGenerating?.());
+  }
 
   function getHostDocument() {
     const afterNative = root.__stage1Modules?.[HOST_KEY] || root.afterNativeHost;
@@ -350,7 +355,7 @@
   }
 
   function scanAll() {
-    if (disposed) return 0;
+    if (disposed || isGenerating()) return 0;
     const doc = getHostDocument();
     if (doc !== hostDocument) {
       clear();
@@ -378,9 +383,12 @@
     return hydrated;
   }
 
-  function schedule() {
-    if (disposed || pending !== null) return;
-    pending = window.setTimeout(() => { pending = null; scanAll(); }, 200);
+  function schedule(delay = 200) {
+    if (disposed || isGenerating() || pending !== null) return;
+    pending = window.setTimeout(() => {
+      pending = null;
+      if (!disposed && !isGenerating()) scanAll();
+    }, delay);
   }
 
   function observe() {
@@ -388,6 +396,7 @@
     const Observer = hostDocument.defaultView?.MutationObserver || window.MutationObserver;
     const target = hostDocument.querySelector('#chat') || hostDocument.body;
     observer = new Observer(changes => {
+      if (disposed || isGenerating()) return;
       if (changes.some(change => {
         const element = change.target.nodeType === 1 ? change.target : change.target.parentElement;
         if (element?.closest('.crypt-lord-story-mount')) return false;
@@ -409,11 +418,27 @@
     observe();
     if (!subscriptions.length) {
       const host = modules[HOST_KEY], events = host?.tavernEvents?.() || {};
+      if (events.GENERATION_STARTED) {
+        const handle = host.bindEvent(events.GENERATION_STARTED, (type, options, dryRun) => {
+          if (['quiet', 'quiet_prompt', 'dryRun'].includes(type) || dryRun || options?.dryRun || options?.quiet_prompt) return;
+          generating = true;
+          if (pending !== null) { window.clearTimeout(pending); pending = null; }
+        });
+        if (handle) subscriptions.push(handle);
+      }
+      for (const name of ['GENERATION_ENDED', 'GENERATION_STOPPED']) {
+        if (!events[name]) continue;
+        const handle = host.bindEvent(events[name], () => {
+          generating = false;
+          schedule(120);
+        });
+        if (handle) subscriptions.push(handle);
+      }
       for (const name of ['MESSAGE_RECEIVED', 'CHARACTER_MESSAGE_RENDERED', 'MESSAGE_SWIPED', 'MESSAGE_UPDATED',
         'MESSAGE_EDITED', 'MESSAGE_DELETED', 'CHAT_CHANGED']) {
         if (!events[name]) continue;
         const handle = host.bindEvent(events[name], () => {
-          if (name === 'CHAT_CHANGED') clear();
+          if (name === 'CHAT_CHANGED') { generating = false; clear(); }
           schedule();
         });
         if (handle) subscriptions.push(handle);

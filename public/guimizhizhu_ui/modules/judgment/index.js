@@ -13,9 +13,13 @@
   const SVG_DEFS = "<svg style=\"display: none;\" aria-hidden=\"true\">\r\n      <defs>\r\n        <!-- 神秘符文图案 -->\r\n        <symbol id=\"rune-seal\" viewBox=\"0 0 100 100\">\r\n          <circle cx=\"50\" cy=\"50\" r=\"45\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" />\r\n          <path d=\"M50 10 L50 90 M10 50 L90 50\" stroke=\"currentColor\" stroke-width=\"2\" />\r\n          <circle cx=\"50\" cy=\"50\" r=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" />\r\n          <path d=\"M50 30 L65 50 L50 70 L35 50 Z\" fill=\"currentColor\" opacity=\"0.3\" />\r\n        </symbol>\r\n        <!-- 心形图标 (HP/活力) -->\r\n        <symbol id=\"icon-heart\" viewBox=\"0 0 24 24\">\r\n          <path d=\"M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z\" fill=\"currentColor\" />\r\n        </symbol>\r\n        <!-- 火焰图标 (灵性/MP) -->\r\n        <symbol id=\"icon-flame\" viewBox=\"0 0 24 24\">\r\n          <path d=\"M12 2c-1.5 4.5-3 6-3 9 0 2.5 1.5 4 3 4s3-1.5 3-4c0-3-1.5-4.5-3-9zm0 18c-3.5 0-6-2.5-6-6 0-4 2.5-6.5 4-9 1.5 2.5 4 5 4 9 0 3.5-2.5 6-6 6z\" fill=\"currentColor\" />\r\n        </symbol>\r\n        <!-- 大脑图标 (理智/SAN) -->\r\n        <symbol id=\"icon-brain\" viewBox=\"0 0 24 24\">\r\n          <path d=\"M12 2C9.5 2 7.5 4 7.5 6.5c0 1-0.5 2-1 2.5-1 1-1.5 2.5-1.5 4 0 2 1 3.5 2.5 4.5 0.5 0.5 1 1 1 2 0 1.5 1 2.5 2.5 2.5h2c1.5 0 2.5-1 2.5-2.5 0-1 0.5-1.5 1-2 1.5-1 2.5-2.5 2.5-4.5 0-1.5-0.5-3-1.5-4-0.5-0.5-1-1.5-1-2.5C16.5 4 14.5 2 12 2z\" fill=\"currentColor\" />\r\n        </symbol>\r\n        <!-- 剑形图标 (物理攻击) -->\r\n        <symbol id=\"icon-sword\" viewBox=\"0 0 24 24\">\r\n          <path d=\"M6.92 5L5 6.92l7.07 7.07-2.12 2.12L8.5 14.66 6.92 16.24l3.54 3.54 1.58-1.58-1.45-1.45 2.12-2.12L20 7.34 18.66 6l-7.29 7.29L6.92 5z\" fill=\"currentColor\" />\r\n        </symbol>\r\n        <!-- 盾牌图标 (防御) -->\r\n        <symbol id=\"icon-shield\" viewBox=\"0 0 24 24\">\r\n          <path d=\"M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm6 9.09c0 4-2.55 7.7-6 8.83-3.45-1.13-6-4.82-6-8.83V6.31l6-2.12 6 2.12v4.78z\" fill=\"currentColor\" />\r\n        </symbol>\r\n        <!-- 眼睛图标 (恐惧/感知) -->\r\n        <symbol id=\"icon-eye\" viewBox=\"0 0 24 24\">\r\n          <path d=\"M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z\" fill=\"currentColor\" />\r\n        </symbol>\r\n        <!-- SVG滤镜定义 -->\r\n        <!-- 噪点滤镜 -->\r\n        <filter id=\"noise-texture\">\r\n          <feTurbulence type=\"fractalNoise\" baseFrequency=\"0.9\" numOctaves=\"4\" result=\"noise\" />\r\n          <feColorMatrix in=\"noise\" type=\"saturate\" values=\"0\" />\r\n          <feBlend in=\"SourceGraphic\" in2=\"noise\" mode=\"multiply\" result=\"blend\" />\r\n          <feComposite in=\"blend\" in2=\"SourceAlpha\" operator=\"in\" />\r\n        </filter>\r\n        <!-- 色差分离滤镜 (大失败用) -->\r\n        <filter id=\"chromatic-aberration\">\r\n          <feOffset in=\"SourceGraphic\" dx=\"2\" dy=\"0\" result=\"red\" />\r\n          <feOffset in=\"SourceGraphic\" dx=\"-2\" dy=\"0\" result=\"blue\" />\r\n          <feBlend in=\"red\" in2=\"SourceGraphic\" mode=\"screen\" result=\"blend1\" />\r\n          <feBlend in=\"blue\" in2=\"blend1\" mode=\"screen\" />\r\n        </filter>\r\n        <!-- 发光滤镜 -->\r\n        <filter id=\"glow-effect\">\r\n          <feGaussianBlur stdDeviation=\"3\" result=\"blur\" />\r\n          <feMerge>\r\n            <feMergeNode in=\"blur\" />\r\n            <feMergeNode in=\"SourceGraphic\" />\r\n          </feMerge>\r\n        </filter>\r\n      </defs>\r\n    </svg>";
 
   const records = new Map(), subscriptions = [], particleSystems = new Map();
-  let session = null, observer = null, pending = null, disposed = false, hostDocument = null;
+  let session = null, observer = null, pending = null, generating = false, disposed = false, hostDocument = null;
   let symbols = null, simplified = false, serial = 0, currentStyle = 'axis';
   let particleObserver = null, visibilityCleanup = null;
+
+  function isGenerating() {
+    return generating || Boolean(modules[HOST_KEY]?.isGenerating?.());
+  }
 
   const OUTCOME_PARTICLES = {
     'crit-success': { hi: '#ffe596', ambient: 9, fail: false },
@@ -36,8 +40,19 @@
   }
 
   function scheduleParticleFrame(block, sys) {
-    if (disposed || sys.raf || !sys.visible || sys.doc.hidden || !block.isConnected) return;
+    if (disposed || isGenerating() || sys.raf || !sys.visible || sys.doc.hidden || !block.isConnected) return;
     sys.raf = sys.view.requestAnimationFrame(sys.loop);
+  }
+
+  function pauseAllParticles() {
+    for (const sys of particleSystems.values()) pauseParticleFrame(sys);
+  }
+
+  function resumeVisibleParticles() {
+    if (disposed || isGenerating()) return;
+    for (const [block, sys] of particleSystems.entries()) {
+      if (sys.visible && !sys.doc.hidden && block.isConnected) scheduleParticleFrame(block, sys);
+    }
   }
 
   function ensureParticleObservers(doc) {
@@ -115,7 +130,7 @@
         stopParticles(block);
         return;
       }
-      if (doc.hidden || !sys.visible) {
+      if (doc.hidden || !sys.visible || isGenerating()) {
         pauseParticleFrame(sys);
         return;
       }
@@ -384,7 +399,7 @@
   }
 
   function scanAll() {
-    if (disposed) return;
+    if (disposed || isGenerating()) return;
     const doc = getHostDocument();
     if (doc !== hostDocument) {
       clear();
@@ -404,9 +419,12 @@
       catch (error) { console.warn(`[${KEY}] 判定展示失败，保留原文`, error); }
     }
   }
-  function schedule() {
-    if (disposed || pending !== null) return;
-    pending = window.setTimeout(() => { pending = null; scanAll(); }, 250);
+  function schedule(delay = 250) {
+    if (disposed || isGenerating() || pending !== null) return;
+    pending = window.setTimeout(() => {
+      pending = null;
+      if (!disposed && !isGenerating()) scanAll();
+    }, delay);
   }
   function observe() {
     if (observer || !hostDocument?.body) return;
@@ -414,6 +432,7 @@
     const target = hostDocument.querySelector('#chat') || hostDocument.body;
     // 流式输出期间逐字的 characterData 变化不处理；渲染完成后由 MESSAGE_* 事件和楼层增删触发扫描。
     observer = new Observer(changes => {
+      if (disposed || isGenerating()) return;
       if (changes.some(change => {
         const element = change.target.nodeType === 1 ? change.target : change.target.parentElement;
         if (element?.closest('.crypt-lord-judgment-mount,#crypt-lord-judgment-svg-symbols')) return false;
@@ -436,11 +455,29 @@
     observe();
     if (!subscriptions.length) {
       const host = modules[HOST_KEY], events = host?.tavernEvents?.() || {};
+      if (events.GENERATION_STARTED) {
+        const handle = host.bindEvent(events.GENERATION_STARTED, (type, options, dryRun) => {
+          if (['quiet', 'quiet_prompt', 'dryRun'].includes(type) || dryRun || options?.dryRun || options?.quiet_prompt) return;
+          generating = true;
+          if (pending !== null) { window.clearTimeout(pending); pending = null; }
+          pauseAllParticles();
+        });
+        if (handle) subscriptions.push(handle);
+      }
+      for (const name of ['GENERATION_ENDED', 'GENERATION_STOPPED']) {
+        if (!events[name]) continue;
+        const handle = host.bindEvent(events[name], () => {
+          generating = false;
+          resumeVisibleParticles();
+          schedule(120);
+        });
+        if (handle) subscriptions.push(handle);
+      }
       for (const name of ['MESSAGE_RECEIVED', 'CHARACTER_MESSAGE_RENDERED', 'MESSAGE_SWIPED', 'MESSAGE_UPDATED',
         'MESSAGE_EDITED', 'MESSAGE_DELETED', 'CHAT_CHANGED']) {
         if (!events[name]) continue;
         const handle = host.bindEvent(events[name], () => {
-          if (name === 'CHAT_CHANGED') clear();
+          if (name === 'CHAT_CHANGED') { generating = false; clear(); }
           schedule();
         });
         if (handle) subscriptions.push(handle);

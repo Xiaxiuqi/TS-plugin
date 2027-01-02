@@ -24,10 +24,14 @@
   const topStacks = new Map();
   const inFlightReads = new Map();
   const chatListeners = new Set();
+  const MAX_PENDING_CHAT_RECORDS = 128;
   let chatObserver = null;
   let chatObserverDoc = null;
   let chatObserverTimer = null;
   let pendingChatRecords = [];
+  let nativeGenerating = false;
+  let dirtyDuringGeneration = false;
+  let generationSubscriptions = [];
   let cachedHost = null;
   let disposed = false;
 
@@ -402,10 +406,11 @@
 
   function bindEvent(name, handler) {
     if (!name || typeof handler !== 'function') return null;
-    // Side requests (hostApi.generateRaw), quiet prompts and dry runs re-emit generation start events.
+    // Side requests (hostApi.generateRaw), quiet prompts and dry runs re-emit generation lifecycle events.
     // Drop them here so every module sees the same definition of a native turn.
     const events = tavernEvents();
-    if (events && (name === events.GENERATION_STARTED || name === events.GENERATION_AFTER_COMMANDS)) {
+    if (events && (name === events.GENERATION_STARTED || name === events.GENERATION_AFTER_COMMANDS ||
+      name === events.GENERATION_ENDED || name === events.GENERATION_STOPPED)) {
       const inner = handler;
       handler = (...args) => {
         if (isSideGeneration(...args)) return undefined;
@@ -439,10 +444,57 @@
     return null;
   }
 
+  function flushDirtyChat() {
+    if (disposed || nativeGenerating || !dirtyDuringGeneration || !chatListeners.size) return;
+    dirtyDuringGeneration = false;
+    if (chatObserverTimer !== null) return;
+    chatObserverTimer = setTimeout(() => {
+      chatObserverTimer = null;
+      const batch = pendingChatRecords.splice(0);
+      if (disposed || nativeGenerating || !chatListeners.size) return;
+      const payload = batch.length
+        ? batch
+        : [{ type: 'childList', target: getHost()?.document?.querySelector?.('#chat') || null, addedNodes: [], removedNodes: [] }];
+      for (const listener of Array.from(chatListeners)) {
+        try { listener(payload); } catch { /* Listener isolation */ }
+      }
+    }, 150);
+  }
+
+  function ensureGenerationTracking() {
+    if (disposed || generationSubscriptions.length) return generationSubscriptions.length > 0;
+    const events = tavernEvents();
+    if (!events) return false;
+    const track = (eventName, handler) => {
+      if (!eventName) return;
+      const sub = bindEvent(eventName, handler);
+      if (sub) generationSubscriptions.push(sub);
+    };
+    track(events.GENERATION_STARTED, () => {
+      nativeGenerating = true;
+    });
+    for (const endEvent of new Set([events.GENERATION_ENDED, events.GENERATION_STOPPED].filter(Boolean))) {
+      track(endEvent, () => {
+        nativeGenerating = false;
+        flushDirtyChat();
+      });
+    }
+    track(events.CHAT_CHANGED, () => {
+      nativeGenerating = false;
+      dirtyDuringGeneration = false;
+    });
+    return generationSubscriptions.length > 0;
+  }
+
+  function isGenerating() {
+    return Boolean(nativeGenerating);
+  }
+
   function disconnectChatObserver() {
     if (chatObserverTimer !== null) clearTimeout(chatObserverTimer);
     chatObserverTimer = null;
     pendingChatRecords = [];
+    dirtyDuringGeneration = false;
     chatObserver?.disconnect();
     chatObserver = null;
     chatObserverDoc = null;
@@ -450,6 +502,7 @@
 
   function ensureChatObserver() {
     if (disposed || !chatListeners.size) return false;
+    ensureGenerationTracking();
     const doc = getHost()?.document;
     const chat = doc?.querySelector?.('#chat');
     const Observer = doc?.defaultView?.MutationObserver || window.MutationObserver;
@@ -459,18 +512,30 @@
     chatObserverDoc = doc;
     chatObserver = new Observer(records => {
       if (disposed || !chatListeners.size) return;
-      const relevant = records.some(item => item.type === 'attributes' ||
-        !item.target?.closest?.('.crypt-lord-after-native-stack,.crypt-lord-before-native-stack,.crypt-lord-judgment-mount') &&
-        [...(item.addedNodes || []), ...(item.removedNodes || [])].some(node => node.nodeType === 1 &&
+      if (nativeGenerating) {
+        dirtyDuringGeneration = true;
+        return;
+      }
+      const relevant = records.some(item => {
+        if (item.type === 'attributes') return true;
+        const target = item.target;
+        if (target?.closest?.('.mes_text,.custom-mes_text,.crypt-lord-after-native-stack,.crypt-lord-before-native-stack,.crypt-lord-judgment-mount')) {
+          return false;
+        }
+        return [...(item.addedNodes || []), ...(item.removedNodes || [])].some(node => node.nodeType === 1 &&
           !node.matches?.('[class^="crypt-lord-"]') &&
-          (node.matches?.('.mes,.mes_text,.custom-mes_text') || node.querySelector?.('.mes,.mes_text,.custom-mes_text'))));
+          (node.matches?.('.mes,.mes_text,.custom-mes_text') || node.querySelector?.('.mes,.mes_text,.custom-mes_text')));
+      });
       if (!relevant) return;
-      pendingChatRecords.push(...records);
+      for (const item of records) {
+        if (pendingChatRecords.length >= MAX_PENDING_CHAT_RECORDS) break;
+        pendingChatRecords.push(item);
+      }
       if (chatObserverTimer !== null) return;
       chatObserverTimer = setTimeout(() => {
         chatObserverTimer = null;
         const batch = pendingChatRecords.splice(0);
-        if (disposed || !batch.length) return;
+        if (disposed || nativeGenerating || !batch.length) return;
         for (const listener of Array.from(chatListeners)) {
           try { listener(batch); } catch { /* Listener isolation */ }
         }
@@ -533,9 +598,13 @@
     bindEvent,
     observeChat,
     isSideGeneration,
+    isGenerating,
     dispose() {
       if (disposed) return true;
       disposed = true;
+      nativeGenerating = false;
+      dirtyDuringGeneration = false;
+      generationSubscriptions.splice(0).forEach(sub => { try { sub?.stop?.(); } catch {} });
       chatListeners.clear();
       disconnectChatObserver();
       inFlightReads.clear();
@@ -550,4 +619,5 @@
   modules[KEY] = api;
   contract.initializeGlobal(KEY, api);
   resolveHost();
+  ensureGenerationTracking();
 })();

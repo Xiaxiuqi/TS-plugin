@@ -472,7 +472,7 @@
     if (!isTransactionValid(txn)) return;
     const seconds = Number(txn.watchdogSeconds);
     if (!Number.isFinite(seconds) || seconds <= 0) return;
-    const current = { timerId: null, seconds, generationId: txn.generationId };
+    const current = { timerId: null, seconds, generationId: txn.generationId, armedAt: Date.now() };
     state.watchdog = current;
     current.timerId = setTimeout(() => {
       if (state.watchdog !== current || !isTransactionValid(txn)) return;
@@ -493,7 +493,10 @@
 
   function onStreamToken(text, generationId) {
     const txn = state.active;
-    if (!isTransactionValid(txn) || generationId !== txn.generationId || !txn.shouldStream || !text || !state.watchdog) return false;
+    if (!txn || state.disposed || generationId !== txn.generationId || !txn.shouldStream || !text || !state.watchdog) return false;
+    const throttleMs = Math.min(1000, Math.floor((state.watchdog.seconds || 0) * 250));
+    if (throttleMs > 0 && state.watchdog.generationId === generationId && Date.now() - (state.watchdog.armedAt || 0) < throttleMs) return true;
+    if (!isTransactionValid(txn)) return false;
     armWatchdog(txn); return true;
   }
 

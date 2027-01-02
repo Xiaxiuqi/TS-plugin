@@ -1865,14 +1865,33 @@
     };
 
     const qrSelector = '#qr--bar, #qr--popout';
+    let qrTimer = null;
+    const schedulePlaceQrButton = (delay = 150) => {
+      if (state.disposed || qrTimer !== null) return;
+      qrTimer = view.setTimeout(() => {
+        qrTimer = null;
+        if (!state.disposed && !state.battleGenerating && !afterNative.isGenerating?.()) placeQrButton();
+      }, delay);
+    };
     const qrObserver = view.MutationObserver
       ? new view.MutationObserver(mutations => {
-        if (mutations.some(mutation => mutation.target.closest?.(qrSelector) ||
-          [...mutation.addedNodes, ...mutation.removedNodes].some(node => node.nodeType === 1 &&
-            (node.matches?.(qrSelector) || node.querySelector?.(qrSelector))))) placeQrButton();
+        if (state.disposed || state.battleGenerating || afterNative.isGenerating?.()) return;
+        if (mutations.some(mutation => {
+          const target = mutation.target;
+          if (target?.nodeType === 1 && target.closest?.('#chat')) return false;
+          if (target?.nodeType === 3 && target.parentElement?.closest?.('#chat')) return false;
+          return Boolean(target?.closest?.(qrSelector)) ||
+            [...mutation.addedNodes, ...mutation.removedNodes].some(node => node.nodeType === 1 &&
+              !node.closest?.('#chat') &&
+              (node.matches?.(qrSelector) || node.querySelector?.(qrSelector)));
+        })) schedulePlaceQrButton(150);
       })
       : null;
     const syncQrButton = () => {
+      if (qrTimer !== null) {
+        view.clearTimeout?.(qrTimer);
+        qrTimer = null;
+      }
       qrObserver?.disconnect();
       if (isQrLauncherMode() && qrObserver && hostDoc.body) {
         qrObserver.observe(hostDoc.body, {
@@ -2009,6 +2028,8 @@
     state.cleanups.push(() => {
       view.clearTimeout?.(triggerClickTimer);
       view.clearTimeout?.(exMenuTimer);
+      view.clearTimeout?.(qrTimer);
+      qrTimer = null;
       hostDoc.getElementById('crypt-lord-extensions-menu-item')?.remove();
       qrObserver?.disconnect();
       qrButton.remove();
@@ -2161,7 +2182,7 @@
   }
 
   async function refresh() {
-    if (state.disposed) return false;
+    if (state.disposed || state.battleGenerating || afterNative.isGenerating?.()) return false;
     const token = ++state.refreshToken;
     const previousId = state.current?.message_id;
     const messages = await afterNative.listAssistantMessages();
@@ -2268,16 +2289,30 @@
         cancelBattleAuto();
         updateBattleControls();
       });
+      let eventRefreshTimer = null;
+      const scheduleEventRefresh = (delay = 120) => {
+        if (state.disposed || state.battleGenerating || afterNative.isGenerating?.()) return;
+        if (eventRefreshTimer !== null) clearTimeout(eventRefreshTimer);
+        eventRefreshTimer = setTimeout(() => {
+          eventRefreshTimer = null;
+          if (!state.disposed && !state.battleGenerating && !afterNative.isGenerating?.()) void refresh();
+        }, delay);
+      };
+      state.cleanups.push(() => {
+        if (eventRefreshTimer !== null) clearTimeout(eventRefreshTimer);
+        eventRefreshTimer = null;
+      });
       const endBattleGeneration = () => {
         state.battleGenerating = false;
         if (state.modal?.dataset.open === 'true' && state.modalTitle?.textContent === '战斗系统')
           void renderBattleSystem();
+        scheduleEventRefresh(120);
       };
       bind(events.GENERATION_ENDED, endBattleGeneration);
       bind(events.GENERATION_STOPPED, endBattleGeneration);
-      bind(events.CHARACTER_MESSAGE_RENDERED, () => { void refresh(); });
-      bind(events.MESSAGE_UPDATED, () => { void refresh(); });
-      bind(events.MESSAGE_DELETED, () => { void refresh(); });
+      bind(events.CHARACTER_MESSAGE_RENDERED, () => { scheduleEventRefresh(120); });
+      bind(events.MESSAGE_UPDATED, () => { scheduleEventRefresh(120); });
+      bind(events.MESSAGE_DELETED, () => { scheduleEventRefresh(120); });
       bind(events.CHAT_CHANGED, () => {
         if (state.modalTitle?.textContent === '战斗系统') closeModal(true);
         closeCommandPanel();
