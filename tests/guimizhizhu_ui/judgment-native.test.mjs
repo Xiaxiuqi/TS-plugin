@@ -52,6 +52,16 @@ assert.equal(session.complete(combat), true);
 assert.equal(session.complete(ability.replace(/【判定结果[^】]+】/, '')), false);
 assert.equal(session.complete(combat.replace(/新防方投骰[^\n]+/, '')), false);
 assert.equal(session.complete(ability.replace('【判定请求', '判定请求').replace('寻找线索】', '寻找线索>')), true);
+const variant = `【判定请求 | 闻郁鸣以水银色八面小银骰占卜今日下午坐馆单数与收工时间】
+> 类型：常规判定
+> 目标难度(DC)：序列7基准总值1000 × 常规事务系数0.16 = 160
+> 场景：在梧桐支巷14号二楼主卧床边掷出八面小银骰卜问下午黄水晶室客流与下班钟点
+> 角色：闻郁鸣
+> 属性选择：灵性(382) + 理智(91)
+> 骰子结果：[29]
+> 成功率阈值：40 + 40 × (473 ÷ 160 - 1) + 20 × (1 - 1 ÷ (1 + 0.005 × 596)) = 133
+> 【判定结果：完美掌控（完胜）】`;
+assert.equal(session.complete(variant), true);
 assert.equal(state.logs(`${ability}\n${critical}\n${combat}`).length, 3);
 assert.deepEqual(plain(state.logs(`<think>${ability}</think>\n${combat}\n<UpdateVariable>${ability}</UpdateVariable>`)), [combat]);
 assert.equal(state.logs(`<thinking>${ability}`).length, 0);

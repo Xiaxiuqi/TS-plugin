@@ -2770,8 +2770,12 @@
     const initialized = new WeakSet();
     const checker = Object.create(classes.JudgmentBeautifier.prototype);
     // Use original completeness rules without starting its gametxt observer or global body preferences.
-    const complete = text => checker.isJudgmentComplete(String(text)
-      .replace(/类型([：:]\s*)非凡对抗/g, '类型$1对抗'));
+    const normalize = text => String(text || '')
+      .replace(/类型([：:]\s*)非凡对抗/g, '类型$1对抗')
+      .replace(/^(\s*(?:>\s*)?)场景(\s*[:：])/gm, '$1情景$2')
+      .replace(/^(\s*(?:>\s*)?)属性选择(\s*[:：])/gm, '$1属性选取$2')
+      .replace(/^(\s*(?:>\s*)?)骰子结果(\s*[:：])/gm, '$1投骰结果$2');
+    const complete = text => checker.isJudgmentComplete(normalize(text));
     const reveal = interactor.triggerRevealEffect.bind(interactor);
     interactor.triggerRevealEffect = (block, event) => { if (!simplified) reveal(block, event); };
     for (const method of ['expand', 'collapse']) {
@@ -2802,7 +2806,7 @@
       parser, complete, initialize,
       render(text) {
         if (disposed || !complete(text)) return null;
-        const data = parser.parse(text), block = renderer.render(data);
+        const data = parser.parse(normalize(text)), block = renderer.render(data);
         if (!block) return null;
         initialize(block);
         const body = block.querySelector('.j-body') || block.querySelector('.judgment-details');
